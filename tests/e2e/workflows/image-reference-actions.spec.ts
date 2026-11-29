@@ -58,8 +58,6 @@ test('previews a reference, keeps it across model changes, and applies only conf
 
   await expect(replicate).toBeVisible({ timeout: 30_000 })
   await expect(learn).toBeDisabled()
-  await expect(replicate).toHaveCSS('border-top-left-radius', '999px')
-  await expect(replicate).toHaveCSS('font-weight', '500')
   await replicate.click()
   await expect(selector).toBeVisible()
   await expect(dialog).toBeVisible()

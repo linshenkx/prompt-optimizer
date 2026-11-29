@@ -3,10 +3,7 @@ import type { Page } from '@playwright/test'
 export async function addTextConnectionFixture(page: Page): Promise<string> {
   return page.evaluate(async () => {
     const workspace = document.querySelector('[data-testid="workspace"], [data-testid="arena-workspace"]') as any
-    const app = (document.querySelector('#app') as any).__vue_app__
-    // The production extension omits Vue's DOM component pointer.
-    const component = workspace.__vueParentComponent ?? app._container._vnode.component.subTree.component
-    const { modelManager } = component.provides.services.value
+    const { modelManager } = workspace.__vueParentComponent.provides.services.value
     const id = 'e2e-text-connection'
     await modelManager.addModel(id, {
       id,

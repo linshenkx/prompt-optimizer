@@ -75,11 +75,11 @@ async function addExampleParameter(page: Page, key: string, value: string): Prom
   await page.getByTestId('favorite-repro-example-add-parameter').click();
 }
 
-async function closeFavoritesDrawerIfOpen(page: Page): Promise<void> {
-  const closeButton = page.locator('.n-drawer .n-base-close:visible').last();
-  if (await closeButton.count()) {
-    await closeButton.dispatchEvent('click');
-    await expect(page.locator('.n-drawer-mask')).toBeHidden({ timeout: 10000 });
+async function closeFavoritePanelIfOpen(page: Page): Promise<void> {
+  const panel = page.locator('.favorite-asset-panel__shell');
+  if (await panel.isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
   }
 }
 
@@ -104,7 +104,7 @@ async function createFavoriteWithReproData(
     exampleInputImageUpload: string;
   }
 ): Promise<void> {
-  await closeFavoritesDrawerIfOpen(page);
+  await closeFavoritePanelIfOpen(page);
   await page.getByTestId('favorites-manager-add').click();
   await expect(page.getByTestId('favorite-editor-title')).toBeVisible({ timeout: 10000 });
 
@@ -113,7 +113,7 @@ async function createFavoriteWithReproData(
   await fillFieldByTestId(page, 'favorite-editor-content', data.content);
   await uploadFavoriteImage(page, data.image);
 
-  await page.getByTestId('favorite-repro-add-variable-empty').click();
+  await page.getByTestId('favorite-repro-add-variable').click();
   await fillFieldByTestId(page, 'favorite-repro-variable-name', data.variableName);
   await fillFieldByTestId(page, 'favorite-repro-variable-default', data.variableDefault);
   await fillFieldByTestId(page, 'favorite-repro-variable-description', data.variableDescription);
@@ -133,11 +133,11 @@ async function createFavoriteWithReproData(
   await expect(detailPanel).toBeVisible({ timeout: 15000 });
   await expect(detailPanel).toContainText(data.title);
   await expect(detailPanel).toContainText(data.variableName);
-  await expect(detailPanel).toContainText(data.exampleId);
+  await expect(detailPanel).toContainText(data.exampleText);
 }
 
 async function selectFavoriteByTitle(page: Page, title: string): Promise<void> {
-  await closeFavoritesDrawerIfOpen(page);
+  await closeFavoritePanelIfOpen(page);
   await page.locator('.favorites-manager-search input').fill(title);
   const listItem = page.getByTestId('favorite-workspace-list-item').filter({ hasText: title }).first();
   await expect(listItem).toBeVisible({ timeout: 10000 });
@@ -581,29 +581,6 @@ test.describe('导入导出功能', () => {
   });
 });
 
-/**
- * 收藏管理数据持久化测试
- */
-test.describe('收藏数据持久化', () => {
-  test('本地存储能够正常工作', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForLoadState('networkidle');
-
-    // 检查 localStorage 是否可用
-    const localStorageAvailable = await page.evaluate(() => {
-      try {
-        localStorage.setItem('test', 'test');
-        localStorage.removeItem('test');
-        return true;
-      } catch (e) {
-        return false;
-      }
-    });
-
-    expect(localStorageAvailable).toBe(true);
-  });
-});
-
 test.describe('收藏夹图片、变量和示例流程', () => {
   test('能够创建、编辑切换并使用带图片/变量/示例的收藏', async ({ page }) => {
     test.setTimeout(90000);
@@ -652,19 +629,20 @@ test.describe('收藏夹图片、变量和示例流程', () => {
 
     await selectFavoriteByTitle(page, firstFavorite.title);
     await expect(page.getByTestId('favorite-detail-panel')).toContainText(firstFavorite.variableName);
-    await expect(page.getByTestId('favorite-detail-panel')).toContainText(firstFavorite.exampleId);
+    await expect(page.getByTestId('favorite-detail-panel')).toContainText(firstFavorite.exampleText);
 
     await page.getByTestId('favorite-detail-edit').click();
     await expect(page.getByTestId('favorite-editor-title')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-testid="favorite-editor-title"] input')).toHaveValue(firstFavorite.title);
 
     await page.getByTestId('favorite-editor-cancel').click();
-    await closeFavoritesDrawerIfOpen(page);
+    await closeFavoritePanelIfOpen(page);
     await selectFavoriteByTitle(page, secondFavorite.title);
     await page.getByTestId('favorite-detail-edit').click();
     await expect(page.locator('[data-testid="favorite-editor-title"] input')).toHaveValue(secondFavorite.title);
     await expect(page.locator('[data-testid="favorite-editor-content"] textarea')).toHaveValue(secondFavorite.content);
     await expect(page.locator('[data-testid="favorite-repro-variable-name"] input')).toHaveValue(secondFavorite.variableName);
+    await page.getByTestId('favorite-repro-edit-example').click();
     await expect(page.locator('[data-testid="favorite-repro-example-id"] input')).toHaveValue(secondFavorite.exampleId);
 
     await fillFieldByTestId(page, 'favorite-editor-description', '蓝色图片收藏已通过 E2E 编辑验证');
@@ -673,7 +651,7 @@ test.describe('收藏夹图片、变量和示例流程', () => {
     await expect(detailPanel).toBeVisible({ timeout: 15000 });
     await expect(detailPanel).toContainText('蓝色图片收藏已通过 E2E 编辑验证');
     await expect(detailPanel).toContainText(secondFavorite.variableName);
-    await expect(detailPanel).toContainText(secondFavorite.exampleId);
+    await expect(detailPanel).toContainText(secondFavorite.exampleText);
 
     await page.getByTestId('favorite-detail-use').click();
     await expect(page).toHaveURL(/\/#\/basic\/system$/, { timeout: 20000 });
@@ -683,10 +661,8 @@ test.describe('收藏夹图片、变量和示例流程', () => {
 
     await openFavoritesPage(page);
     await selectFavoriteByTitle(page, secondFavorite.title);
-    page.once('dialog', async (dialog) => {
-      await dialog.accept();
-    });
     await page.getByTestId('favorite-detail-delete').click();
+    await page.getByRole('button', { name: /^(Confirm|确认|確認|确定|確定)$/i }).click();
     await expect(page.getByTestId('favorite-workspace-list-item').filter({ hasText: secondFavorite.title })).toHaveCount(0, {
       timeout: 10000,
     });

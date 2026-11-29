@@ -1,10 +1,13 @@
+const uiSmoke = [
+  'tests/e2e/regression/model-configuration-smoke.spec.ts',
+]
+
 const groups = {
-  uiSmoke: [
-    'tests/e2e/regression/model-configuration-smoke.spec.ts',
-  ],
+  uiSmoke,
   // These regressions seed local sessions and exercise real UI/IndexedDB behavior.
   // They need neither provider credentials nor VCR recordings.
   workspaceRegression: [
+    ...uiSmoke,
     'tests/e2e/regression/output-architecture.spec.ts',
     'tests/e2e/regression/output-source-wrapping.spec.ts',
     'tests/e2e/regression/settings-and-variable-extraction.spec.ts',

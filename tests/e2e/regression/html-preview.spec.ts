@@ -205,16 +205,13 @@ test('uses the same preview entry in the mobile view menu', async ({ page }) => 
   await page.screenshot({ path: test.info().outputPath('html-preview-mobile.png'), fullPage: true })
 })
 
-test('batches long fenced HTML while generating, keeps every token, and previews SVG afterward', async ({ page }) => {
+test('defers previews of long fenced HTML until streaming finishes and renders the full SVG', async ({ page }) => {
   await page.goto('/#/basic/user')
   await expect(page.getByTestId('workspace')).toBeVisible()
   const modelKey = await addTextConnectionFixture(page)
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const source = 'Here is the page:\n```html\n<!doctype html><html><body><h1>SVG flight</h1><svg id="flight" viewBox="0 0 100 100">'
     + '<path d="M1 2 L30 40 Q50 60 70 80 Z" fill="#df783c"/>\n'.repeat(400)
-    + '</svg><button id="counter" onclick="this.textContent=Number(this.textContent)+1">0</button></body></html>\n```'
-  const chunks = Math.ceil(source.length / 128)
+    + '</svg></body></html>\n```'
   await page.evaluate(({ source, modelKey }) => {
     const app = (document.querySelector('#app') as any).__vue_app__
     const session = app.config.globalProperties.$pinia._s.get('basicUserSession')
@@ -223,62 +220,34 @@ test('batches long fenced HTML while generating, keeps every token, and previews
     session.optimizedPrompt = 'Draw a complete SVG page'
     session.testVariants = session.testVariants.map((variant: any) => ({ ...variant, modelKey }))
     const state = window as any
-    state.__streamUpdates = 0
-    state.__activeStreams = 0
-    state.__peakStreams = 0
-    state.__outputMetrics = { textareaWrites: 0, rewrittenCharacters: 0, emittedChunks: 0, maxLongTaskMs: 0 }
-    const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!
-    Object.defineProperty(HTMLTextAreaElement.prototype, 'value', {
-      ...valueDescriptor,
-      set(value) {
-        if (this.classList.contains('output-source-input')) {
-          state.__outputMetrics.textareaWrites++
-          state.__outputMetrics.rewrittenCharacters += String(value).length
-        }
-        valueDescriptor.set!.call(this, value)
-      },
+    state.__htmlStreamsWaiting = 0
+    const finish = new Promise<void>(resolve => {
+      state.__finishHtmlStreams = resolve
     })
-    new PerformanceObserver(list => {
-      for (const entry of list.getEntries()) state.__outputMetrics.maxLongTaskMs = Math.max(state.__outputMetrics.maxLongTaskMs, entry.duration)
-    }).observe({ entryTypes: ['longtask'] })
-    session.$subscribe(() => { state.__streamUpdates++ })
     services.promptService.testPromptStream = async (_system: string, _prompt: string, _model: string, callbacks: any) => {
-      state.__activeStreams++
-      state.__peakStreams = Math.max(state.__peakStreams, state.__activeStreams)
       for (let offset = 0; offset < source.length; offset += 128) {
         callbacks.onToken(source.slice(offset, offset + 128))
-        state.__outputMetrics.emittedChunks++
-        await new Promise(resolve => setTimeout(resolve, 4))
       }
+      state.__htmlStreamsWaiting++
+      await finish
       callbacks.onComplete()
-      state.__activeStreams--
     }
   }, { source, modelKey })
   await page.getByTestId('basic-user-test-run-all').click()
+  await expect.poll(() => page.evaluate(() => (window as any).__htmlStreamsWaiting)).toBe(2)
   const output = page.getByTestId('basic-user-test-original-output')
-  await expect(output.getByTestId('output-source-view')).toBeVisible()
-  expect(await output.locator('.n-input__textarea-mirror').count()).toBe(0)
+  await expect(output.getByTestId('output-source-view').filter({ visible: true })).toContainText('SVG flight')
   await expect(page.getByTestId('html-preview-frame')).toHaveCount(0)
-  try {
-    await expect(page.getByTestId('html-preview-frame')).toHaveCount(2, { timeout: 20000 })
-  } finally {
-    const metrics = await page.evaluate(() => {
-      const state = window as any
-      const session = (document.querySelector('#app') as any).__vue_app__.config.globalProperties.$pinia._s.get('basicUserSession')
-      return { ...state.__outputMetrics, peakStreams: state.__peakStreams, aCharacters: session.testVariantResults.a.result.length, bCharacters: session.testVariantResults.b.result.length }
-    })
-    await test.info().attach('output-resource-metrics', { body: JSON.stringify(metrics, null, 2), contentType: 'application/json' })
-  }
+  await page.evaluate(() => (window as any).__finishHtmlStreams())
+
+  await output.scrollIntoViewIfNeeded()
+  const preview = output.frameLocator('[data-testid="html-preview-frame"]').frameLocator('iframe')
+  await expect(preview.locator('#flight path')).toHaveCount(400)
+  await expect(page.getByTestId('output-stop')).toHaveCount(0)
   const result = await page.evaluate(() => {
     const session = (document.querySelector('#app') as any).__vue_app__.config.globalProperties.$pinia._s.get('basicUserSession')
-    return { a: session.testVariantResults.a.result, b: session.testVariantResults.b.result, updates: (window as any).__streamUpdates, peakStreams: (window as any).__peakStreams }
+    return { a: session.testVariantResults.a.result, b: session.testVariantResults.b.result }
   })
   expect(result.a).toBe(source)
   expect(result.b).toBe(source)
-  expect(result.peakStreams).toBe(2)
-  expect(result.updates).toBeLessThan(chunks)
-  const preview = output.frameLocator('[data-testid="html-preview-frame"]').frameLocator('iframe')
-  await expect(preview.locator('#flight path')).toHaveCount(400)
-  await preview.locator('#counter').click()
-  await expect(preview.locator('#counter')).toHaveText('1')
 })

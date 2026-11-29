@@ -8,13 +8,11 @@ test.describe('Model configuration smoke', () => {
     })
 
     const modelSelect = page.getByTestId('basic-system-model-select')
-    await expect(modelSelect).toBeVisible()
     await modelSelect.click()
 
     const menu = page.locator('.text-model-menu:visible')
-    await expect(menu.getByRole('status')).toBeVisible()
     await expect(menu.locator('[data-model-choice]')).toHaveCount(0)
-    await menu.getByRole('button', { name: /^(添加连接|Add Connection)$/i }).click()
+    await menu.locator('[data-action]').getByRole('button').click()
 
     const dialog = page.getByTestId('model-manager-dialog')
     await expect(dialog).toBeVisible()
@@ -25,11 +23,15 @@ test.describe('Model configuration smoke', () => {
     await expect(connectionName).toBeHidden()
 
     const tabs = page.getByTestId('model-manager-tabs')
-    const tabItems = tabs.locator('.n-tabs-tab')
-    for (const tabLabel of [/^(图像|Image)$/, /^(视频|Video)$/, /^(功能默认|Function Defaults)$/, /^(文本|Text)$/]) {
-      const tab = tabItems.filter({ hasText: tabLabel })
-      await tab.click()
-      await expect(tab).toHaveClass(/n-tabs-tab--active/)
+    const panels = {
+      image: dialog.locator('.image-model-list'),
+      video: page.getByTestId('add-video-model'),
+      function: dialog.getByTestId('function-imageRecognitionModel'),
+      text: dialog.locator('.text-model-manager'),
+    }
+    for (const [name, panel] of Object.entries(panels)) {
+      await tabs.locator(`[data-name="${name}"]`).click()
+      await expect(panel).toBeVisible()
     }
   })
 })

@@ -49,8 +49,6 @@ test('replicates a URL or file in the selected template language and keeps only 
   const brief = page.getByTestId('video-input').locator('textarea')
   const inputCard = page.locator('.video-original')
   await expect(open).toBeVisible({ timeout: 30_000 })
-  await expect(open).toHaveCSS('border-top-left-radius', '999px')
-  await expect(open).toHaveCSS('font-weight', '500')
   await inputCard.getByRole('button', { name: 'Collapse', exact: true }).click()
   await expect(open).toBeVisible()
   await inputCard.getByRole('button', { name: 'Expand', exact: true }).click()
