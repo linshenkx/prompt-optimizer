@@ -236,10 +236,18 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   assert.equal(replicated.output, 'A cat leaps onto a wooden desk in warm morning light.');
   assert.equal(JSON.stringify(replicated.input).includes(inlineBytes), false);
 
+  const initialVideoOptTemplates = await query('templates', 'listTemplatesByType', ['videoOptimize']);
+  assert.ok(initialVideoOptTemplates.result.length > 0);
+  await mutate('templates', 'changeBuiltinTemplateLanguage', ['en-US'], 'switch-template-lang-en');
+  const videoOptTemplates = await query('templates', 'listTemplatesByType', ['videoOptimize']);
+  assert.ok(videoOptTemplates.result.length > 0);
+  const videoIterateTemplates = await query('templates', 'listTemplatesByType', ['videoIterate']);
+  assert.ok(videoIterateTemplates.result.length > 0);
+
   const videoOpt = await finish((await start({
     kind: 'optimize',
     inputRunId: replicated.runId,
-    request: { optimizationMode: 'user', modelKey: 'fixture', templateId: 'video-natural' },
+    request: { optimizationMode: 'user', modelKey: 'fixture', templateId: videoOptTemplates.result[0].id },
   }, 'video-opt-once')).runId);
   assert.equal(videoOpt.status, 'succeeded', JSON.stringify(videoOpt));
   const savedVideoHistory = await call('po_runs_save', { connectionId, runId: videoOpt.runId, target: 'history' });
@@ -249,7 +257,7 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   const chainedIterate = await finish((await start({
     kind: 'iterate',
     inputRunId: videoOpt.runId,
-    request: { iterateInput: 'Make camera pan slower', modelKey: 'fixture', templateId: 'video-feedback' },
+    request: { iterateInput: 'Make camera pan slower', modelKey: 'fixture', templateId: videoIterateTemplates.result[0].id },
   }, 'video-iterate-once')).runId);
   assert.equal(chainedIterate.status, 'succeeded', JSON.stringify(chainedIterate));
 
