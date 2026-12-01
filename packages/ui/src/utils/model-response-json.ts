@@ -9,8 +9,8 @@ export function parseModelJsonObject(rawText: string): Record<string, unknown> {
     ? trimmed
     : trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)?.[1]?.trim() || trimmed
   const start = candidate.indexOf('{')
-  const end = candidate.lastIndexOf('}')
-  const jsonText = start >= 0 && end >= start ? candidate.slice(start, end + 1) : candidate
+  const end = start >= 0 ? findObjectEnd(candidate, start) : -1
+  const jsonText = end >= 0 ? candidate.slice(start, end + 1) : candidate
 
   let parsed: unknown
   try {
@@ -20,4 +20,23 @@ export function parseModelJsonObject(rawText: string): Record<string, unknown> {
   }
   if (!isRecord(parsed)) throw new Error('Model response is not a valid JSON object')
   return parsed
+}
+
+function findObjectEnd(text: string, start: number): number {
+  let depth = 0
+  let inString = false
+  for (let i = start; i < text.length; i++) {
+    const char = text[i]
+    if (inString) {
+      if (char === '\\') i++
+      else if (char === '"') inString = false
+    } else if (char === '"') {
+      inString = true
+    } else if (char === '{') {
+      depth++
+    } else if (char === '}' && --depth === 0) {
+      return i
+    }
+  }
+  return text.lastIndexOf('}')
 }
