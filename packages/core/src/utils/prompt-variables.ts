@@ -115,12 +115,12 @@ export const hashString = (input: string): string => {
 };
 
 export const stableStringifyVars = (vars: Record<string, string>): string => {
-  const keys = Object.keys(vars).sort();
-  let out = '';
-  for (const key of keys) {
-    out += `${key}=${vars[key] ?? ''}\n`;
+  const entries = Object.keys(vars).sort().map((key) => [key, String(vars[key] ?? '')] as const);
+  // Preserve existing fingerprints where the legacy separators are unambiguous.
+  if (entries.some(([key, value]) => /[=\n]/u.test(key) || value.includes('\n'))) {
+    return JSON.stringify(entries);
   }
-  return out;
+  return entries.map(([key, value]) => `${key}=${value}\n`).join('');
 };
 
 export const hashVariables = (vars: Record<string, string>): string => {
