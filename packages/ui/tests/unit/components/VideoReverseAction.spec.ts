@@ -5,11 +5,34 @@ import { ref } from 'vue'
 import VideoReverseAction from '../../../src/components/video-mode/VideoReverseAction.vue'
 import { useVideoCreateSession } from '../../../src/stores/session/useVideoCreateSession'
 
-const { toastMock, effectiveModel, initModelsMock, refreshModelsMock } = vi.hoisted(() => ({
+const {
+  toastMock,
+  effectiveVideoModel,
+  effectiveImageModel,
+  initModelsMock,
+  refreshModelsMock,
+  extractSampledVideoFramesMock,
+  fetchReferenceVideoFileMock,
+  readOrTrimReferenceVideoMock,
+} = vi.hoisted(() => ({
   toastMock: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
-  effectiveModel: { value: 'dashscope::qwen-vl-max' },
+  effectiveVideoModel: { value: 'dashscope::qwen-vl-max' },
+  effectiveImageModel: { value: '' },
   initModelsMock: vi.fn(async () => {}),
   refreshModelsMock: vi.fn(async () => {}),
+  extractSampledVideoFramesMock: vi.fn(async (_file: File, options?: { range?: { start: number; end: number } | null }) => ({
+    frames: [
+      { b64: 'frame-1', mimeType: 'image/jpeg', timestamp: options?.range?.start ?? 0 },
+      { b64: 'frame-2', mimeType: 'image/jpeg', timestamp: options?.range?.end ?? 5 },
+    ],
+    effectiveRange: options?.range ?? { start: 0, end: 5 },
+  })),
+  fetchReferenceVideoFileMock: vi.fn(async () => new File([new Uint8Array(64)], 'remote.mp4', { type: 'video/mp4' })),
+  readOrTrimReferenceVideoMock: vi.fn(async (file: File) => ({
+    kind: 'inline' as const,
+    mimeType: file.type || 'video/mp4',
+    data: 'trimmed-or-raw-base64',
+  })),
 }))
 
 vi.mock('vue-i18n', async (importOriginal) => {
@@ -17,7 +40,8 @@ vi.mock('vue-i18n', async (importOriginal) => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string, params?: { model: string }) => params?.model || key,
+      t: (key: string, params?: Record<string, unknown>) =>
+        typeof params?.model === 'string' ? params.model : key,
     }),
   }
 })
@@ -30,9 +54,20 @@ vi.mock('../../../src/composables/model/useFunctionModelManager', () => ({
   useFunctionModelManager: () => ({
     initialize: initModelsMock,
     refresh: refreshModelsMock,
-    effectiveVideoUnderstandingModel: effectiveModel,
+    effectiveVideoUnderstandingModel: effectiveVideoModel,
+    effectiveImageRecognitionModel: effectiveImageModel,
   }),
 }))
+
+vi.mock('../../../src/services/video-prompt-from-reference', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/services/video-prompt-from-reference')>()
+  return {
+    ...actual,
+    extractSampledVideoFrames: extractSampledVideoFramesMock,
+    fetchReferenceVideoFile: fetchReferenceVideoFileMock,
+    readOrTrimReferenceVideo: readOrTrimReferenceVideoMock,
+  }
+})
 
 const createDragEvent = (
   type: string,
@@ -57,7 +92,8 @@ describe('VideoReverseAction', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
-    effectiveModel.value = 'dashscope::qwen-vl-max'
+    effectiveVideoModel.value = 'dashscope::qwen-vl-max'
+    effectiveImageModel.value = ''
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }))
   })
 
@@ -67,20 +103,34 @@ describe('VideoReverseAction', () => {
 
   function mountComponent(overrides: {
     sendVideoUnderstanding?: ReturnType<typeof vi.fn>
+    understandImages?: ReturnType<typeof vi.fn>
     openModels?: ReturnType<typeof vi.fn>
   } = {}) {
     const sendVideoUnderstanding = overrides.sendVideoUnderstanding ?? vi.fn(async () => ({
       content: JSON.stringify({ prompt: 'A steady close-up of a sailboat.' }),
     }))
+    const understandImages = overrides.understandImages ?? vi.fn(async () => ({
+      content: JSON.stringify({ prompt: 'A sampled-frame dolly shot along the pier.' }),
+    }))
     const openModels = overrides.openModels ?? vi.fn()
     const services = ref({
       modelManager: {
-        getModel: vi.fn(async () => ({
-          id: 'dashscope',
-          name: '阿里云百炼',
-          modelId: 'qwen-vl-max',
-          modelMeta: { id: 'qwen-vl-max' },
-        })),
+        getModel: vi.fn(async (key: string) => {
+          if (key.startsWith('openai')) {
+            return {
+              id: 'openai',
+              name: 'OpenAI',
+              modelId: 'gpt-4o',
+              modelMeta: { id: 'gpt-4o' },
+            }
+          }
+          return {
+            id: 'dashscope',
+            name: '阿里云百炼',
+            modelId: 'qwen-vl-max',
+            modelMeta: { id: 'qwen-vl-max' },
+          }
+        }),
       },
       templateManager: {
         getTemplate: vi.fn(async () => ({
@@ -91,6 +141,10 @@ describe('VideoReverseAction', () => {
         })),
       },
       llmService: { sendVideoUnderstanding },
+      imageUnderstandingService: {
+        understand: understandImages,
+        understandStream: vi.fn(),
+      },
     })
 
     const session = useVideoCreateSession()
@@ -109,15 +163,21 @@ describe('VideoReverseAction', () => {
             emits: ['update:show'],
             template: '<div v-if="show" data-testid="modal-stub"><slot /><slot name="action" /></div>',
           },
+          NSlider: {
+            props: ['value', 'min', 'max', 'step', 'disabled'],
+            emits: ['update:value'],
+            template: '<div data-testid="video-reverse-trim-slider" />',
+          },
         },
       },
     })
 
-    return { wrapper, session, sendVideoUnderstanding, openModels }
+    return { wrapper, session, sendVideoUnderstanding, understandImages, openModels }
   }
 
-  it('ignores a missing-model check from a dismissed picker and prompts once on the next opening', async () => {
-    effectiveModel.value = ''
+  it('ignores a missing-model check from a dismissed picker and prompts once on the next opening when both slots are empty', async () => {
+    effectiveVideoModel.value = ''
+    effectiveImageModel.value = ''
     let finishCheck!: () => void
     initModelsMock.mockImplementationOnce(() => new Promise<void>(resolve => { finishCheck = resolve }))
     const { wrapper, openModels } = mountComponent()
@@ -135,6 +195,46 @@ describe('VideoReverseAction', () => {
     await flushPromises()
     expect(openModels).toHaveBeenCalledTimes(1)
     expect(wrapper.get('[data-testid="video-reverse-choose"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('auto-selects keyframe sampling without jumping to settings when only the image recognition model is configured', async () => {
+    effectiveVideoModel.value = ''
+    effectiveImageModel.value = 'openai::gpt-4o'
+    const { wrapper, session, understandImages, sendVideoUnderstanding, openModels } = mountComponent()
+
+    await wrapper.get('[data-testid="video-reverse-open"]').trigger('click')
+    await flushPromises()
+
+    expect(openModels).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="video-reverse-model"]').text()).toContain('OpenAI · gpt-4o')
+    expect(wrapper.get('[data-testid="video-reverse-mode-hint"]').text()).toBe('video.reverse.modeFramesHint')
+
+    // Switching manually to an unconfigured mode should not hijack focus by opening settings immediately.
+    await wrapper.get('[data-testid="video-reverse-native-mode"] input').setValue(true)
+    await flushPromises()
+    expect(openModels).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="video-reverse-mode-hint"]').text()).toBe('video.reverse.modeNativeHint')
+
+    // Switch back to keyframe sampling and generate from a local clip.
+    await wrapper.get('[data-testid="video-reverse-frames-mode"] input').setValue(true)
+    await flushPromises()
+    const clip = new File([new Uint8Array(1024)], 'dolly.mp4', { type: 'video/mp4' })
+    wrapper.get('[data-testid="video-reverse-dropzone"]').element.dispatchEvent(
+      createDragEvent('drop', { files: [clip], types: ['Files'] }),
+    )
+    await flushPromises()
+
+    await wrapper.get('[data-testid="video-reverse-generate"]').trigger('click')
+    await flushPromises()
+
+    expect(extractSampledVideoFramesMock).toHaveBeenCalledTimes(1)
+    expect(understandImages).toHaveBeenCalledTimes(1)
+    expect(understandImages.mock.calls[0][0].images).toHaveLength(2)
+    expect(understandImages.mock.calls[0][0].userPrompt).toContain('Describe this video.')
+    expect(sendVideoUnderstanding).not.toHaveBeenCalled()
+    expect(session.state.originalPrompt).toBe('A sampled-frame dolly shot along the pier.')
+
     wrapper.unmount()
   })
 
@@ -181,6 +281,74 @@ describe('VideoReverseAction', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="video-reverse-preview-card"]').exists()).toBe(false)
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-video-preview')
+
+    wrapper.unmount()
+  })
+
+  it('supports clip range trimming in native mode, hides large-file warning once trimmed, and downloads URLs for keyframe sampling', async () => {
+    effectiveImageModel.value = 'openai::gpt-4o'
+    const { wrapper, session, sendVideoUnderstanding, understandImages } = mountComponent()
+
+    await wrapper.get('[data-testid="video-reverse-open"]').trigger('click')
+    await flushPromises()
+
+    const bigFile = new File(['x'], 'large-clip.mp4', { type: 'video/mp4' })
+    Object.defineProperty(bigFile, 'size', { value: 25 * 1024 * 1024 })
+    wrapper.get('[data-testid="video-reverse-dropzone"]').element.dispatchEvent(
+      createDragEvent('drop', { files: [bigFile], types: ['Files'] }),
+    )
+    await flushPromises()
+
+    const videoEl = wrapper.get('video').element as HTMLVideoElement
+    Object.defineProperty(videoEl, 'duration', { value: 20, configurable: true })
+    videoEl.dispatchEvent(new Event('loadedmetadata'))
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="video-reverse-trim"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="video-reverse-size-warning"]').exists()).toBe(true)
+
+    const slider = wrapper.findComponent('[data-testid="video-reverse-trim-slider"]')
+    slider.vm.$emit('update:value', [4, 10])
+    await flushPromises()
+
+    expect(videoEl.currentTime).toBe(10)
+    expect(wrapper.find('[data-testid="video-reverse-size-warning"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="video-reverse-trim-reset"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="video-reverse-generate"]').trigger('click')
+    await flushPromises()
+
+    expect(readOrTrimReferenceVideoMock).toHaveBeenCalledWith(
+      bigFile,
+      expect.objectContaining({ range: { start: 4, end: 10 }, duration: 20 }),
+    )
+    expect(sendVideoUnderstanding).toHaveBeenCalledTimes(1)
+
+    // Reopen and verify URL + keyframe sampling downloads the URL and surfaces failure hints only on error.
+    await wrapper.get('[data-testid="video-reverse-open"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="video-reverse-url-mode"] input').setValue(true)
+    await wrapper.get('[data-testid="video-reverse-frames-mode"] input').setValue(true)
+    await flushPromises()
+    expect(wrapper.get('[data-testid="video-reverse-frames-mode"] input').attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="video-reverse-mode-hint"]').text()).toBe('video.reverse.modeFramesHint')
+
+    fetchReferenceVideoFileMock.mockRejectedValueOnce(new Error('video.reverse.urlCorsBlocked'))
+    await wrapper.get('[data-testid="video-reverse-url"] input').setValue('https://blocked.example.invalid/clip.mp4')
+    await wrapper.get('[data-testid="video-reverse-generate"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="video-reverse-error"]').text()).toBe('video.reverse.urlCorsBlocked')
+
+    await wrapper.get('[data-testid="video-reverse-url"] input').setValue('https://cdn.example.invalid/clip.mp4')
+    await wrapper.get('[data-testid="video-reverse-generate"]').trigger('click')
+    await flushPromises()
+    expect(fetchReferenceVideoFileMock).toHaveBeenCalledWith(
+      'https://cdn.example.invalid/clip.mp4',
+      expect.any(Object),
+    )
+    expect(extractSampledVideoFramesMock).toHaveBeenCalledTimes(1)
+    expect(understandImages).toHaveBeenCalledTimes(1)
+    expect(session.state.originalPrompt).toBe('A sampled-frame dolly shot along the pier.')
 
     wrapper.unmount()
   })
@@ -241,7 +409,7 @@ describe('VideoReverseAction', () => {
     expect(wrapper.find('[data-testid="modal-stub"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="video-reverse-preview-card"]').text()).toContain('keep-me.mp4')
 
-    effectiveModel.value = ''
+    effectiveVideoModel.value = ''
     await wrapper.get('[data-testid="video-reverse-generate"]').trigger('click')
     await flushPromises()
     expect(openModels).toHaveBeenCalledTimes(2)

@@ -2,7 +2,7 @@
   <ReferenceActionButton
     :label="t('video.reverse.action')" :description="t('video.reverse.hint')"
     :disabled="disabled || !services"
-    data-testid="video-reverse-open" @click="show = true"
+    data-testid="video-reverse-open" @click="openModal"
   >
     <template #icon><Clapperboard /></template>
   </ReferenceActionButton>
@@ -29,7 +29,41 @@
             <NRadioButton value="url" data-testid="video-reverse-url-mode">{{ t('video.reverse.url') }}</NRadioButton>
           </NRadioGroup>
 
-          <ReferenceModelSwitch v-if="show" kind="video" test-id="video-reverse" :disabled="busy" @change="openModels('function')" />
+          <ReferenceModelSwitch
+            v-if="show"
+            :kind="activeModelKind"
+            :auto-prompt="false"
+            test-id="video-reverse"
+            :disabled="busy"
+            @change="handleConfigureModel"
+          />
+        </div>
+
+        <div class="video-reverse-mode">
+          <div class="video-reverse-mode__row">
+            <NText depth="2" class="video-reverse-mode__label">{{ t('video.reverse.modeLabel') }}</NText>
+            <NRadioGroup
+              :value="effectiveAnalysisMode"
+              size="small"
+              :disabled="busy"
+              :aria-label="t('video.reverse.modeLabel')"
+              data-testid="video-reverse-analysis-mode"
+              @update:value="setAnalysisMode"
+            >
+              <NRadioButton value="native" data-testid="video-reverse-native-mode">
+                {{ t('video.reverse.modeNative') }}
+              </NRadioButton>
+              <NRadioButton
+                value="frames"
+                data-testid="video-reverse-frames-mode"
+              >
+                {{ t('video.reverse.modeFrames') }}
+              </NRadioButton>
+            </NRadioGroup>
+          </div>
+          <NText depth="3" class="video-reverse-mode__hint" data-testid="video-reverse-mode-hint">
+            {{ modeHintText }}
+          </NText>
         </div>
 
         <NInput
@@ -81,6 +115,7 @@
           <div v-else class="video-file-card" data-testid="video-reverse-preview-card">
             <div v-if="previewUrl" class="video-file-card__player-wrap">
               <video
+                ref="videoRef"
                 :key="previewUrl"
                 :src="previewUrl"
                 controls
@@ -116,6 +151,40 @@
                 </NButton>
               </div>
             </div>
+
+            <div v-if="canTrimClip" class="video-clip-range" data-testid="video-reverse-trim">
+              <div class="video-clip-range__header">
+                <div class="video-clip-range__meta">
+                  <NText depth="2" class="video-clip-range__label">{{ t('video.reverse.clipLabel') }}</NText>
+                  <NText depth="3" class="video-clip-range__summary" data-testid="video-reverse-trim-summary">
+                    {{ clipSummaryText }}
+                  </NText>
+                </div>
+                <NButton
+                  v-if="isTrimmed"
+                  text
+                  size="tiny"
+                  type="primary"
+                  :disabled="busy"
+                  data-testid="video-reverse-trim-reset"
+                  @click="resetClipRange"
+                >
+                  {{ t('video.reverse.resetClip') }}
+                </NButton>
+              </div>
+
+              <NSlider
+                :value="sliderRange"
+                range
+                :min="0"
+                :max="sliderMax"
+                :step="0.5"
+                :tooltip="false"
+                :disabled="busy"
+                data-testid="video-reverse-trim-slider"
+                @update:value="onClipRangeUpdate"
+              />
+            </div>
           </div>
 
           <div v-if="externalDragOver" class="video-drop-overlay" role="status">
@@ -130,7 +199,7 @@
 
         <div v-if="busy" class="video-reverse-status" role="status" data-testid="video-reverse-analyzing">
           <NSpin size="small" />
-          <NText depth="2">{{ t('video.reverse.analyzing') }}</NText>
+          <NText depth="2">{{ busyStatusText }}</NText>
         </div>
       </template>
 
@@ -163,22 +232,52 @@
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
-import { NAlert, NButton, NInput, NRadioButton, NRadioGroup, NSpace, NSpin, NText } from 'naive-ui'
+import { defaultWindow, useEventListener } from '@vueuse/core'
+import { NAlert, NButton, NInput, NRadioButton, NRadioGroup, NSlider, NSpace, NSpin, NText } from 'naive-ui'
 import { Clapperboard, Film, Upload, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { TemplateProcessor } from '@prompt-optimizer/core'
+import {
+  createImageUnderstandingService,
+  ElectronImageUnderstandingServiceProxy,
+  isRunningInElectron,
+  TemplateProcessor,
+  type IImageUnderstandingService,
+} from '@prompt-optimizer/core'
 import { useFunctionModelManager } from '../../composables/model/useFunctionModelManager'
 import { useToast } from '../../composables/ui/useToast'
 import { useVideoCreateSession } from '../../stores/session/useVideoCreateSession'
-import { extractVideoPrompt, readReferenceVideo } from '../../services/video-prompt-from-reference'
+import {
+  buildSampledFramesPrompt,
+  estimateSampleFrameCount,
+  extractSampledVideoFrames,
+  extractVideoPrompt,
+  fetchReferenceVideoFile,
+  MIN_CLIP_SECONDS,
+  normalizeClipRange,
+  readOrTrimReferenceVideo,
+  type VideoClipRange,
+} from '../../services/video-prompt-from-reference'
 import { getI18nErrorMessage } from '../../utils/error'
 import type { AppServices } from '../../types/services'
 import AdaptiveModal from '../common/AdaptiveModal.vue'
 import ReferenceActionButton from '../media/ReferenceActionButton.vue'
 import ReferenceModelSwitch from '../media/ReferenceModelSwitch.vue'
 
+type ReverseAnalysisMode = 'native' | 'frames'
+type ReverseBusyStage = 'downloading' | 'analyzing' | 'trimming' | 'sampling'
+
 const LARGE_VIDEO_WARNING_BYTES = 20 * 1024 * 1024
 const VIDEO_FILE_EXTENSION_RE = /\.(?:mp4|webm|mov|m4v|mkv|avi|mpeg|mpg|ogv|3gp|flv|ts|wmv)$/i
+const KNOWN_REVERSE_ERROR_KEYS = new Set([
+  'video.reverse.urlCorsBlocked',
+  'video.reverse.urlNotVideo',
+  'video.reverse.urlTooLarge',
+  'video.reverse.urlFetchFailed',
+  'video.reverse.noVideoTrack',
+  'video.reverse.noFramesExtracted',
+  'video.reverse.trimUnsupported',
+  'video.reverse.webcodecsUnavailable',
+])
 
 withDefaults(defineProps<{ disabled: boolean; compact?: boolean }>(), { compact: false })
 
@@ -192,21 +291,74 @@ const { t } = useI18n()
 
 const show = ref(false)
 const busy = ref(false)
+const busyStage = ref<ReverseBusyStage>('analyzing')
 const sourceKind = ref<'file' | 'url'>('file')
+const analysisMode = ref<ReverseAnalysisMode>('native')
+const preferredLocalMode = ref<ReverseAnalysisMode | null>(null)
 const picker = ref<HTMLInputElement | null>(null)
 const urlInput = ref<InstanceType<typeof NInput> | null>(null)
+const videoRef = ref<HTMLVideoElement | null>(null)
 const file = shallowRef<File | null>(null)
 const previewUrl = ref('')
 const durationSeconds = ref<number | null>(null)
+const clipRange = ref<[number, number] | null>(null)
 const url = ref('')
 const error = ref('')
 const pendingResult = ref('')
 const dragDepth = ref(0)
 let revision = 0
+let promptOnOpen = false
+let activeCancel: (() => Promise<void>) | null = null
 
 const source = computed(() => sourceKind.value === 'url' ? url.value.trim() : file.value)
+const effectiveAnalysisMode = computed<ReverseAnalysisMode>(() => analysisMode.value)
+const activeModelKind = computed<'video' | 'image'>(() =>
+  effectiveAnalysisMode.value === 'frames' ? 'image' : 'video',
+)
 const externalDragOver = computed(() => dragDepth.value > 0 && !busy.value)
-const isLargeFile = computed(() => sourceKind.value === 'file' && !!file.value && file.value.size > LARGE_VIDEO_WARNING_BYTES)
+
+const sliderMax = computed(() => {
+  const duration = durationSeconds.value
+  if (!duration || !Number.isFinite(duration) || duration <= 0) return 0
+  return Math.max(MIN_CLIP_SECONDS, Number(duration.toFixed(1)))
+})
+
+const canTrimClip = computed(() =>
+  sourceKind.value === 'file' && durationSeconds.value !== null && durationSeconds.value > MIN_CLIP_SECONDS + 0.5,
+)
+
+const sliderRange = computed<[number, number]>(() => {
+  if (clipRange.value) return clipRange.value
+  return [0, sliderMax.value]
+})
+
+const activeClipRange = computed<VideoClipRange | null>(() => {
+  if (!canTrimClip.value || !clipRange.value) return null
+  return normalizeClipRange({ start: clipRange.value[0], end: clipRange.value[1] }, durationSeconds.value)
+})
+
+const isTrimmed = computed(() => activeClipRange.value !== null)
+
+const isLargeFile = computed(() =>
+  sourceKind.value === 'file'
+  && effectiveAnalysisMode.value === 'native'
+  && !isTrimmed.value
+  && !!file.value
+  && file.value.size > LARGE_VIDEO_WARNING_BYTES,
+)
+
+const modeHintText = computed(() =>
+  effectiveAnalysisMode.value === 'frames'
+    ? t('video.reverse.modeFramesHint')
+    : t('video.reverse.modeNativeHint'),
+)
+
+const busyStatusText = computed(() => {
+  if (busyStage.value === 'downloading') return t('video.reverse.downloading')
+  if (busyStage.value === 'trimming') return t('video.reverse.trimming')
+  if (busyStage.value === 'sampling') return t('video.reverse.samplingFrames')
+  return t('video.reverse.analyzing')
+})
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -222,11 +374,43 @@ function formatDuration(seconds: number): string {
   return `${mins}:${secs}`
 }
 
+function formatClipTimestamp(seconds: number): string {
+  const safe = Math.max(0, seconds)
+  const mins = Math.floor(safe / 60)
+  const rem = safe - mins * 60
+  const whole = Math.floor(rem)
+  const tenths = Math.round((rem - whole) * 10)
+  const adjustedWhole = tenths === 10 ? whole + 1 : whole
+  const adjustedTenths = tenths === 10 ? 0 : tenths
+  const finalMins = adjustedWhole >= 60 ? mins + 1 : mins
+  const finalSecs = adjustedWhole >= 60 ? adjustedWhole - 60 : adjustedWhole
+  return `${finalMins}:${String(finalSecs).padStart(2, '0')}.${adjustedTenths}`
+}
+
 const fileStats = computed(() => {
   if (!file.value) return ''
   const parts = [formatFileSize(file.value.size)]
   if (durationSeconds.value !== null) parts.push(formatDuration(durationSeconds.value))
   return parts.join(' · ')
+})
+
+const clipSummaryText = computed(() => {
+  const [start, end] = sliderRange.value
+  const span = Math.max(0, end - start)
+  const startText = formatClipTimestamp(start)
+  const endText = formatClipTimestamp(end)
+  if (effectiveAnalysisMode.value === 'frames') {
+    const count = estimateSampleFrameCount(durationSeconds.value, activeClipRange.value)
+    return t('video.reverse.clipSummaryFrames', { start: startText, end: endText, count })
+  }
+  if (!isTrimmed.value) {
+    return t('video.reverse.clipSummaryFull', { start: startText, end: endText })
+  }
+  return t('video.reverse.clipSummaryTrimmed', {
+    start: startText,
+    end: endText,
+    duration: `${span.toFixed(1)}s`,
+  })
 })
 
 function isVideoFile(candidate: File): boolean {
@@ -245,12 +429,86 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function hasVideoModel(): boolean {
+  return Boolean(models.effectiveVideoUnderstandingModel?.value)
+}
+
+function hasImageModel(): boolean {
+  return Boolean(models.effectiveImageRecognitionModel?.value)
+}
+
+function setAnalysisMode(value: string | number) {
+  const mode: ReverseAnalysisMode = value === 'frames' ? 'frames' : 'native'
+  analysisMode.value = mode
+  preferredLocalMode.value = mode
+  error.value = ''
+}
+
+function handleConfigureModel() {
+  promptOnOpen = false
+  openModels('function')
+}
+
+async function openModal() {
+  if (show.value) return
+  const at = ++revision
+  show.value = true
+  promptOnOpen = true
+  try {
+    await models.initialize()
+    if (!show.value || at !== revision || !promptOnOpen) return
+    const hasVideo = hasVideoModel()
+    const hasImage = hasImageModel()
+    if (!hasVideo && hasImage) {
+      analysisMode.value = 'frames'
+      promptOnOpen = false
+      return
+    }
+    if (hasVideo && !hasImage) {
+      analysisMode.value = 'native'
+      promptOnOpen = false
+      return
+    }
+    if (hasVideo && hasImage) {
+      analysisMode.value = preferredLocalMode.value ?? 'native'
+      promptOnOpen = false
+      return
+    }
+    analysisMode.value = 'native'
+    promptOnOpen = false
+    toast.info(t('video.reverse.noUnderstandingModel'))
+    openModels('function')
+  } catch (cause) {
+    if (show.value && at === revision && promptOnOpen) {
+      toast.error(getI18nErrorMessage(cause))
+    }
+  }
+}
+
+const syncAfterModelRefresh = async () => {
+  if (!show.value) return
+  try {
+    await models.refresh()
+  } catch { /* Keep the current selection if refresh fails. */ }
+  if (
+    show.value
+    && !preferredLocalMode.value
+    && !hasVideoModel()
+    && hasImageModel()
+  ) {
+    analysisMode.value = 'frames'
+  }
+}
+useEventListener(defaultWindow, 'video-workspace-refresh-models', syncAfterModelRefresh)
+useEventListener(defaultWindow, 'image-workspace-refresh-text-models', syncAfterModelRefresh)
+
 function revokePreview() {
   if (previewUrl.value) {
     URL.revokeObjectURL(previewUrl.value)
     previewUrl.value = ''
   }
   durationSeconds.value = null
+  clipRange.value = null
 }
 
 function setSelectedFile(candidate: File | null) {
@@ -289,7 +547,41 @@ function onLoadedMetadata(event: Event) {
   const media = event.target as HTMLVideoElement
   if (Number.isFinite(media.duration) && media.duration > 0) {
     durationSeconds.value = media.duration
+    clipRange.value = [0, Math.max(MIN_CLIP_SECONDS, Number(media.duration.toFixed(1)))]
   }
+}
+
+function resetClipRange() {
+  if (!durationSeconds.value) return
+  clipRange.value = [0, sliderMax.value]
+  try {
+    if (videoRef.value) videoRef.value.currentTime = 0
+  } catch { /* Ignore media seek errors in non-media test environments. */ }
+}
+
+function onClipRangeUpdate(value: number | number[]) {
+  if (!Array.isArray(value) || value.length < 2 || !durationSeconds.value) return
+  const max = sliderMax.value
+  const [prevStart, prevEnd] = sliderRange.value
+  let nextStart = Math.max(0, Math.min(value[0], max))
+  let nextEnd = Math.max(0, Math.min(value[1], max))
+  if (nextStart > nextEnd) [nextStart, nextEnd] = [nextEnd, nextStart]
+
+  const startDelta = Math.abs(nextStart - prevStart)
+  const endDelta = Math.abs(nextEnd - prevEnd)
+  if (nextEnd - nextStart < MIN_CLIP_SECONDS) {
+    if (startDelta >= endDelta) {
+      nextStart = Math.max(0, Number((nextEnd - MIN_CLIP_SECONDS).toFixed(1)))
+    } else {
+      nextEnd = Math.min(max, Number((nextStart + MIN_CLIP_SECONDS).toFixed(1)))
+    }
+  }
+  clipRange.value = [Number(nextStart.toFixed(1)), Number(nextEnd.toFixed(1))]
+
+  const seekTarget = startDelta >= endDelta ? nextStart : nextEnd
+  try {
+    if (videoRef.value) videoRef.value.currentTime = Math.min(seekTarget, durationSeconds.value)
+  } catch { /* Ignore media seek errors in non-media test environments. */ }
 }
 
 function hasDraggedFiles(event: DragEvent): boolean {
@@ -352,10 +644,20 @@ function onUrlEnter() {
   if (source.value && !busy.value) void generate()
 }
 
+function cancelActiveProcessing() {
+  if (!activeCancel) return
+  const cancel = activeCancel
+  activeCancel = null
+  void cancel().catch(() => {})
+}
+
 function close() {
   revision++
+  promptOnOpen = false
+  cancelActiveProcessing()
   show.value = false
   busy.value = false
+  busyStage.value = 'analyzing'
   dragDepth.value = 0
   revokePreview()
   file.value = null
@@ -391,6 +693,21 @@ onBeforeUnmount(() => {
 watch(() => session.state, close, { flush: 'sync' })
 watch(source, () => { error.value = '' })
 
+function resolveErrorText(cause: unknown): string {
+  if (cause instanceof Error && KNOWN_REVERSE_ERROR_KEYS.has(cause.message)) {
+    return t(cause.message)
+  }
+  return getI18nErrorMessage(cause)
+}
+
+function resolveImageUnderstandingService(app: AppServices): IImageUnderstandingService {
+  const injected = (app as AppServices & { imageUnderstandingService?: IImageUnderstandingService }).imageUnderstandingService
+  if (injected) return injected
+  return isRunningInElectron()
+    ? new ElectronImageUnderstandingServiceProxy()
+    : createImageUnderstandingService({ registry: app.textAdapterRegistry })
+}
+
 async function apply(prompt: string) {
   session.state.originalPrompt = prompt
   close()
@@ -413,34 +730,97 @@ async function generate() {
     return
   }
   const at = revision
+  const mode = effectiveAnalysisMode.value
+  const clip = activeClipRange.value
   const brief = session.state.originalPrompt
   busy.value = true
+  busyStage.value = 'analyzing'
   error.value = ''
   try {
     await models.initialize()
     if (at !== revision) return
-    const key = models.effectiveVideoUnderstandingModel.value
-    if (!key) {
-      toast.info(t('functionModel.noVideoUnderstandingModel'))
-      openModels('function')
-      return
+
+    let responseContent = ''
+    if (mode === 'frames') {
+      const key = models.effectiveImageRecognitionModel?.value ?? ''
+      const modelConfig = key ? await app.modelManager?.getModel(key) : null
+      if (at !== revision) return
+      if (!key || !modelConfig) {
+        toast.info(t('functionModel.noImageRecognitionModel'))
+        handleConfigureModel()
+        return
+      }
+      let targetFile: File
+      if (typeof selected === 'string') {
+        busyStage.value = 'downloading'
+        targetFile = await fetchReferenceVideoFile(selected, {
+          onCancelRegister: cancel => { activeCancel = cancel },
+        })
+        activeCancel = null
+        if (at !== revision) return
+      } else {
+        targetFile = selected
+      }
+      busyStage.value = 'sampling'
+      const { frames, effectiveRange } = await extractSampledVideoFrames(targetFile, {
+        range: typeof selected === 'string' ? null : clip,
+        isCancelled: () => at !== revision,
+        onCancelRegister: cancel => { activeCancel = cancel },
+      })
+      activeCancel = null
+      if (at !== revision) return
+
+      busyStage.value = 'analyzing'
+      const template = await app.templateManager.getTemplate('video-prompt-from-reference')
+      if (at !== revision) return
+      const [instruction] = TemplateProcessor.processTemplate(template, {})
+      const userPrompt = buildSampledFramesPrompt(instruction.content, frames, effectiveRange)
+      const understanding = resolveImageUnderstandingService(app)
+      const response = await understanding.understand({
+        modelConfig,
+        userPrompt,
+        images: frames.map(({ b64, mimeType }) => ({ b64, mimeType })),
+      })
+      responseContent = response.content
+    } else {
+      const key = models.effectiveVideoUnderstandingModel?.value ?? ''
+      if (!key) {
+        toast.info(t('functionModel.noVideoUnderstandingModel'))
+        handleConfigureModel()
+        return
+      }
+      busyStage.value = typeof selected !== 'string' && clip ? 'trimming' : 'analyzing'
+      const [template, video] = await Promise.all([
+        app.templateManager.getTemplate('video-prompt-from-reference'),
+        typeof selected === 'string'
+          ? Promise.resolve({ kind: 'url' as const, url: selected })
+          : readOrTrimReferenceVideo(selected, {
+              range: clip,
+              duration: durationSeconds.value,
+              onCancelRegister: cancel => { activeCancel = cancel },
+            }),
+      ])
+      activeCancel = null
+      if (at !== revision) return
+      busyStage.value = 'analyzing'
+      const [instruction] = TemplateProcessor.processTemplate(template, {})
+      const response = await app.llmService.sendVideoUnderstanding({ prompt: instruction.content, video }, key)
+      responseContent = response.content
     }
-    const [template, video] = await Promise.all([
-      app.templateManager.getTemplate('video-prompt-from-reference'),
-      typeof selected === 'string' ? { kind: 'url' as const, url: selected } : readReferenceVideo(selected),
-    ])
+
     if (at !== revision) return
-    const [instruction] = TemplateProcessor.processTemplate(template, {})
-    const response = await app.llmService.sendVideoUnderstanding({ prompt: instruction.content, video }, key)
-    if (at !== revision) return
-    const result = extractVideoPrompt(response.content)
+    const result = extractVideoPrompt(responseContent)
     if (!result) throw new Error(t('video.reverse.invalidResult'))
     if (brief === session.state.originalPrompt) await apply(result)
     else pendingResult.value = result
   } catch (cause) {
-    if (at === revision) error.value = getI18nErrorMessage(cause)
+    if (at === revision) error.value = resolveErrorText(cause)
   } finally {
-    if (at === revision) busy.value = false
+    activeCancel = null
+    if (at === revision) {
+      busy.value = false
+      busyStage.value = 'analyzing'
+    }
   }
 }
 </script>
@@ -457,6 +837,30 @@ async function generate() {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
+}
+
+.video-reverse-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.video-reverse-mode__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.video-reverse-mode__label {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.video-reverse-mode__hint {
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .video-drop-surface {
@@ -584,6 +988,39 @@ async function generate() {
   align-items: center;
   gap: 4px;
   flex: none;
+}
+
+.video-clip-range {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--n-divider-color);
+}
+
+.video-clip-range__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.video-clip-range__meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.video-clip-range__label {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.video-clip-range__summary {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .video-drop-overlay {

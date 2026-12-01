@@ -1433,6 +1433,75 @@ function setupIPC() {
       return createErrorResponse(new Error('Could not start video download'));
     }
   });
+  const isPrivateReferenceHost = (hostname) => {
+    const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (!host || host === 'localhost' || host === '::1' || host === '0.0.0.0' || host.endsWith('.local')) return true;
+    if (/^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host)) return true;
+    if (/^(?:fc|fd|fe80:)/i.test(host)) return true;
+    return false;
+  };
+  const parseAllowedRemoteVideoUrl = (rawUrl) => {
+    const parsed = new URL(rawUrl);
+    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password) {
+      throw new Error('video.reverse.invalidUrl');
+    }
+    if (isPrivateReferenceHost(parsed.hostname)) {
+      throw new Error('video.reverse.urlFetchFailed');
+    }
+    return parsed;
+  };
+  ipcMain.handle('video-fetchReference', withModelNetwork(async (event, url) => {
+    const MAX_REMOTE_VIDEO_BYTES = 100 * 1024 * 1024;
+    try {
+      if (!mainWindow || event.sender !== mainWindow.webContents || !event.senderFrame ||
+          event.senderFrame !== event.sender.mainFrame || typeof url !== 'string') {
+        throw new Error('video.reverse.urlFetchFailed');
+      }
+      const destination = parseAllowedRemoteVideoUrl(url);
+      const response = await fetch(destination.toString(), {
+        signal: AbortSignal.timeout(45_000),
+        redirect: 'follow',
+      });
+      if (response.url) parseAllowedRemoteVideoUrl(response.url);
+      if (!response.ok) throw new Error('video.reverse.urlFetchFailed');
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('text/html')) throw new Error('video.reverse.urlNotVideo');
+      const declaredLength = Number(response.headers.get('content-length') || 0);
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_VIDEO_BYTES) {
+        throw new Error('video.reverse.urlTooLarge');
+      }
+      const chunks = [];
+      let totalBytes = 0;
+      if (response.body && typeof response.body.getReader === 'function') {
+        const reader = response.body.getReader();
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (!value) continue;
+            totalBytes += value.byteLength;
+            if (totalBytes > MAX_REMOTE_VIDEO_BYTES) {
+              await reader.cancel().catch(() => {});
+              throw new Error('video.reverse.urlTooLarge');
+            }
+            chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+          }
+        } finally {
+          reader.releaseLock();
+        }
+      } else {
+        const buffer = Buffer.from(await response.arrayBuffer());
+        totalBytes = buffer.byteLength;
+        if (totalBytes > MAX_REMOTE_VIDEO_BYTES) throw new Error('video.reverse.urlTooLarge');
+        if (totalBytes > 0) chunks.push(buffer);
+      }
+      if (totalBytes === 0) throw new Error('video.reverse.urlFetchFailed');
+      const mimeType = contentType.split(';')[0].trim() || 'video/mp4';
+      return createSuccessResponse({ bytes: new Uint8Array(Buffer.concat(chunks, totalBytes)), mimeType });
+    } catch (error) {
+      return createErrorResponse(error instanceof Error ? error : new Error('video.reverse.urlFetchFailed'));
+    }
+  }));
 
   // ===== Image Service handlers =====
   ipcMain.handle('image-generate', withModelNetwork(async (e, request) => {

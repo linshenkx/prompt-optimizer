@@ -250,7 +250,10 @@ interface ElectronAPI {
   updater: UpdaterAPI
   shell: ShellAPI
   llm: LlmAPI
-  video: import('@prompt-optimizer/core').VideoService & { downloadResult?(url: string): Promise<void> }
+  video: import('@prompt-optimizer/core').VideoService & {
+    downloadResult?(url: string): Promise<void>
+    fetchReference?(url: string): Promise<{ bytes: Uint8Array; mimeType: string }>
+  }
   imageUnderstanding: ImageUnderstandingAPI
   image: ImageAPI
   imageModel: ImageModelAPI

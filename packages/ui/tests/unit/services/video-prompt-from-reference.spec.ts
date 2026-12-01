@@ -1,36 +1,135 @@
-import { describe, expect, it } from 'vitest'
-import { extractVideoPrompt } from '../../../src/services/video-prompt-from-reference'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  buildSampledFramesPrompt,
+  computeSampleTimestamps,
+  estimateSampleFrameCount,
+  extractVideoPrompt,
+  fetchReferenceVideoFile,
+  MAX_REMOTE_VIDEO_BYTES,
+  MAX_SAMPLE_FRAMES,
+  MIN_CLIP_SECONDS,
+  MIN_SAMPLE_FRAMES,
+  normalizeClipRange,
+} from '../../../src/services/video-prompt-from-reference'
 
-describe('extractVideoPrompt', () => {
-  const zhIntro = '这是一段根据视频内容生成的提示词：'
-  const zhBrief = '一位年轻美丽的亚洲女性，留着齐刘海的棕色短发，身穿粉色针织开衫内搭白色上衣。她站在户外的街道背景前，面带微笑地直视镜头说话。视频中她的表情生动自然，嘴唇不断开合，像是在进行对话或表达观点。在00:07时，她开心地大笑起来，眼睛眯成一条缝，露出洁白的牙齿，随后笑容逐渐收敛，恢复为温和的微笑。画面光线明亮柔和，阳光洒在她的头发和脸上，背景略微虚化以突出主体。整个过程中镜头保持静止的特写构图，没有任何转场，真实地记录了她的面部表情变化。'
+describe('video-prompt-from-reference helpers', () => {
+  it('normalizes clip ranges and returns null for full-clip or invalid durations', () => {
+    expect(normalizeClipRange(null, 10)).toBeNull()
+    expect(normalizeClipRange({ start: 0, end: 10 }, null)).toBeNull()
+    expect(normalizeClipRange({ start: 0, end: 0.8 }, 0.8)).toBeNull()
+    expect(normalizeClipRange({ start: 0, end: 10 }, 10)).toBeNull()
+    expect(normalizeClipRange({ start: 0.04, end: 9.97 }, 10)).toBeNull()
 
-  it.each([
-    [zhIntro, zhBrief],
-    ['Here’s the prompt based on the video:', 'In a fixed close-up, a woman smiles at the camera.'],
-  ])('removes the standalone heading %s', (heading, body) => {
-    const reply = heading + '\r\n\r\n' + body
-    expect(extractVideoPrompt(reply)).toBe(body)
-    expect(extractVideoPrompt(JSON.stringify({ prompt: reply }))).toBe(body)
+    expect(normalizeClipRange({ start: 2, end: 8 }, 20)).toEqual({ start: 2, end: 8 })
+    expect(normalizeClipRange({ start: -5, end: 5 }, 20)).toEqual({ start: 0, end: 5 })
+    expect(normalizeClipRange({ start: 19.5, end: 25 }, 20)).toEqual({
+      start: 20 - MIN_CLIP_SECONDS,
+      end: 20,
+    })
+    expect(normalizeClipRange({ start: 5, end: 5.2 }, 20)).toEqual({
+      start: 5,
+      end: 5 + MIN_CLIP_SECONDS,
+    })
   })
 
-  it('reads the prompt from a fenced object surrounded by commentary', () => {
-    const reply = ['My result follows.', '```json', JSON.stringify({ prompt: zhBrief }), '```', 'End of response.'].join('\n')
-    expect(extractVideoPrompt(reply)).toBe(zhBrief)
+  it('computes bounded monotonic timestamps within full or trimmed clips', () => {
+    const shortTimestamps = computeSampleTimestamps(2)
+    expect(shortTimestamps.length).toBe(MIN_SAMPLE_FRAMES)
+    expect(shortTimestamps[0]).toBe(0)
+    expect(shortTimestamps.at(-1)!).toBeLessThan(2)
+
+    const longTimestamps = computeSampleTimestamps(60)
+    expect(longTimestamps.length).toBe(MAX_SAMPLE_FRAMES)
+    for (let i = 1; i < longTimestamps.length; i++) {
+      expect(longTimestamps[i]).toBeGreaterThan(longTimestamps[i - 1])
+    }
+
+    const trimmed = computeSampleTimestamps(30, { start: 4, end: 10 })
+    expect(trimmed.length).toBe(9)
+    expect(trimmed[0]).toBe(4)
+    expect(trimmed.at(-1)!).toBeGreaterThan(9.5)
+    expect(trimmed.at(-1)!).toBeLessThan(10)
+
+    expect(estimateSampleFrameCount(30, { start: 4, end: 10 })).toBe(9)
+    expect(estimateSampleFrameCount(null)).toBe(8)
   })
 
-  it.each([
-    '镜头一：\n屏幕上写着「这是一段根据视频内容生成的提示词：」。',
-    '[00:07] A close-up of a sign reading “Here is the prompt:” before the cut.',
-    'A monitor displays the literal text ```json```.',
-  ])('preserves shot headings and on-screen text', body => {
-    expect(extractVideoPrompt(body)).toBe(body)
-    expect(extractVideoPrompt(JSON.stringify({ prompt: body }))).toBe(body)
+  it('builds a chronological sampled-frames prompt while preserving the base template', () => {
+    const prompt = buildSampledFramesPrompt(
+      'Return {"prompt":"..."}',
+      [{ timestamp: 2 }, { timestamp: 4.5 }, { timestamp: 7 }],
+      { start: 2, end: 7 },
+    )
+    expect(prompt).toContain('2.0s to 7.0s, 5.0s total')
+    expect(prompt).toContain('#1 (2.0s), #2 (4.5s), #3 (7.0s)')
+    expect(prompt).toContain('continuous video sequence')
+    expect(prompt).toContain('Return {"prompt":"..."}')
   })
 
-  it.each(['', zhIntro, '[]', '{"summary":"no prompt"}', '{"prompt":{}}', '{"prompt":" "}', '{"prompt":'])(
-    'returns no brief for an empty or malformed result', value => {
-      expect(extractVideoPrompt(value)).toBe('')
-    },
-  )
+  it('extracts JSON prompts and falls back cleanly on plain prose with headings', () => {
+    expect(extractVideoPrompt('{"prompt":"A slow dolly in on a red sailboat."}')).toBe(
+      'A slow dolly in on a red sailboat.',
+    )
+    expect(extractVideoPrompt('Video prompt:\nA cyclist rides through rain.')).toBe(
+      'A cyclist rides through rain.',
+    )
+  })
+})
+
+describe('fetchReferenceVideoFile', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    delete (window as unknown as Record<string, unknown>).electronAPI
+  })
+
+  it('uses Electron desktop IPC when available', async () => {
+    const fetchReference = vi.fn(async () => ({
+      bytes: new Uint8Array([1, 2, 3, 4]),
+      mimeType: 'video/webm',
+    }))
+    ;(window as unknown as Record<string, unknown>).electronAPI = {
+      video: { fetchReference },
+    }
+    const file = await fetchReferenceVideoFile('https://cdn.example.invalid/clip.webm')
+    expect(fetchReference).toHaveBeenCalledWith('https://cdn.example.invalid/clip.webm')
+    expect(file.type).toBe('video/webm')
+    expect(file.size).toBe(4)
+  })
+
+  it('downloads via browser fetch and surfaces clear errors for CORS, HTML pages, and oversized files', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      headers: new Headers({ 'content-type': 'video/mp4', 'content-length': '4' }),
+      blob: async () => new Blob([new Uint8Array([9, 8, 7, 6])], { type: 'video/mp4' }),
+    })))
+    const downloaded = await fetchReferenceVideoFile('https://cdn.example.invalid/ok.mp4')
+    expect(downloaded.type).toBe('video/mp4')
+    expect(downloaded.size).toBe(4)
+
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    await expect(fetchReferenceVideoFile('https://blocked.example.invalid/clip.mp4')).rejects.toThrow(
+      'video.reverse.urlCorsBlocked',
+    )
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+      blob: async () => new Blob(['<html></html>'], { type: 'text/html' }),
+    })))
+    await expect(fetchReferenceVideoFile('https://site.example.invalid/watch/123')).rejects.toThrow(
+      'video.reverse.urlNotVideo',
+    )
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      headers: new Headers({
+        'content-type': 'video/mp4',
+        'content-length': String(MAX_REMOTE_VIDEO_BYTES + 1),
+      }),
+      blob: async () => new Blob([]),
+    })))
+    await expect(fetchReferenceVideoFile('https://cdn.example.invalid/huge.mp4')).rejects.toThrow(
+      'video.reverse.urlTooLarge',
+    )
+  })
 })

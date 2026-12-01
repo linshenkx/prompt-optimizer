@@ -22,13 +22,24 @@ import { useToast } from '../../composables/ui/useToast'
 import { getI18nErrorMessage } from '../../utils/error'
 import type { AppServices } from '../../types/services'
 
-const props = defineProps<{ kind: 'image' | 'video'; testId: string; disabled: boolean }>()
+const props = withDefaults(defineProps<{
+  kind: 'image' | 'video'
+  testId: string
+  disabled: boolean
+  autoPrompt?: boolean
+}>(), {
+  autoPrompt: true,
+})
 const emit = defineEmits<{ change: [] }>()
 const { t } = useI18n()
 const toast = useToast()
 const services = inject<Ref<AppServices | null>>('services', ref(null))
 const models = useFunctionModelManager(services)
-const key = computed(() => props.kind === 'image' ? models.effectiveImageRecognitionModel.value : models.effectiveVideoUnderstandingModel.value)
+const key = computed(() =>
+  props.kind === 'image'
+    ? (models.effectiveImageRecognitionModel?.value ?? '')
+    : (models.effectiveVideoUnderstandingModel?.value ?? ''),
+)
 const revision = ref(0)
 const label = ref('')
 
@@ -42,22 +53,24 @@ onScopeDispose(() => { promptOnOpen = false })
 onMounted(async () => {
   try {
     await models.initialize()
-    if (promptOnOpen && !key.value && !props.disabled) {
+    if (props.autoPrompt && promptOnOpen && !key.value && !props.disabled) {
       toast.info(t(props.kind === 'image' ? 'functionModel.noImageRecognitionModel' : 'functionModel.noVideoUnderstandingModel'))
       openSettings()
     }
   } catch (cause) {
-    if (promptOnOpen) toast.error(getI18nErrorMessage(cause))
+    if (props.autoPrompt && promptOnOpen) toast.error(getI18nErrorMessage(cause))
   }
 })
 
 // Editing the connection can change its display name or default model without changing its key.
-useEventListener(defaultWindow, props.kind === 'image' ? 'image-workspace-refresh-text-models' : 'video-workspace-refresh-models', async () => {
+const handleModelRefresh = async () => {
   try {
     await models.refresh()
   } catch { /* Keep the last selection if settings could not be reloaded. */ }
   revision.value++
-})
+}
+useEventListener(defaultWindow, 'image-workspace-refresh-text-models', handleModelRefresh)
+useEventListener(defaultWindow, 'video-workspace-refresh-models', handleModelRefresh)
 
 watch([key, revision], async ([selection], _, onCleanup) => {
   const decoded = decodeTextModelSelection(selection)
