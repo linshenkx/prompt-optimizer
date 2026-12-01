@@ -60,10 +60,10 @@ Current workflow mode: {{generationGoal}}`
       content: `Please use this reference image to perform style transfer on the current prompt, and directly return the final result.
 
 Current original prompt:
-{{originalPrompt}}
+{{{originalPrompt}}}
 
 Additional requirements:
-- {{promptRequirement}}
+- {{{promptRequirement}}}
 - Preserve what the current prompt truly wants to depict, and insert it into the existing template of the reference image.
 - Identify the reference image's visual focus first, then decide which parts must be preserved and which slots can be replaced.
 - Prefer natural integration over mechanical replacement so the new subject feels native to the same image.
