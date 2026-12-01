@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.17.3] - 2026-12-01
+
+- EN: Manage video connections, turn reference clips into prompts, and run video generation through MCP (`0.2.0-beta.5`). Improve autonomous MCP tool ergonomics and keep explicit constraints intact in general prompt optimization. [Release notes](releases/v2.17.3.en.md)
+- 中文：MCP（`0.2.0-beta.5`）新增视频模型管理、参考视频复刻与视频生成支持，完善 AI 自主调用时的状态、标识与错误提示，并增强默认通用优化模板的约束保留与防重复表现。[版本说明](releases/v2.17.3.zh-CN.md)
+
 ## [2.17.2] - 2026-11-28
 
 - EN: Connect a ChatGPT subscription to use eligible text models in the desktop app. Turn a reference video into an editable prompt, manage text, image and video connections from one place, and recover the workspace when storage initialization is slow. [Release notes](releases/v2.17.2.en.md)

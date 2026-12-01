@@ -4,9 +4,9 @@ MCP 连接已有的桌面或网页资料，使用同一套工具查询和编辑�
 
 ## 安装和选择资料
 
-从 0.2.0-beta.4 起，使用 Node.js 24、25 或 26，在 MCP 客户端将启动命令设为 `npx -y @prompt-optimizer/mcp-server@beta`。若需分别填写，命令为 `npx`（Windows 可用 `npx.cmd`），参数依次为 `-y` 和包名（含 `@beta`）。也可以追加下文的资料参数。
+从 0.2.0-beta.5 起，使用 Node.js 24、25 或 26，在 MCP 客户端将启动命令设为 `npx -y @prompt-optimizer/mcp-server@beta`。若需分别填写，命令为 `npx`（Windows 可用 `npx.cmd`），参数依次为 `-y` 和包名（含 `@beta`）。也可以追加下文的资料参数。
 
-在发布前试用本地构建时，在仓库根目录运行 `pnpm mcp:pack`，再用 `npx -y file:./dist/npm/prompt-optimizer-mcp-server-0.2.0-beta.4.tgz` 启动该包。从源码构建 Core 和 MCP 后，也可以直接运行下列命令。
+在发布前试用本地构建时，在仓库根目录运行 `pnpm mcp:pack`，再用 `npx -y file:./dist/npm/prompt-optimizer-mcp-server-0.2.0-beta.5.tgz` 启动该包。从源码构建 Core 和 MCP 后，也可以直接运行下列命令。
 
 ```powershell
 node packages/mcp-server/bin/prompt-optimizer-product-mcp.cjs

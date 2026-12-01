@@ -6,7 +6,7 @@
 
 ## 接入 AI 助手
 
-从 `0.2.0-beta.4` 起，使用 Node.js 24、25 或 26，在 MCP 客户端填写以下 `stdio` 启动命令。
+从 `0.2.0-beta.5` 起，使用 Node.js 24、25 或 26，在 MCP 客户端填写以下 `stdio` 启动命令。
 
 ```sh
 npx -y @prompt-optimizer/mcp-server@beta
