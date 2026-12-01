@@ -514,7 +514,7 @@ const buildEvaluationFingerprint = (
 ): string => {
     const prompt = (props.optimizedPrompt || "").trim();
     if (type === "prompt-iterate") {
-        return `${prompt}::${currentIterationNote.value.trim()}`;
+        return JSON.stringify([prompt, currentIterationNote.value.trim()]);
     }
     return prompt;
 };

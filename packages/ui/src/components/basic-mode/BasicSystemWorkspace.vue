@@ -547,6 +547,7 @@ import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
 import { resolveSourceAssetRef } from '../../utils/source-asset'
 import { beginOutputStream } from '../../utils/output-document'
 import { setOutputTokenUsage } from '../../utils/token-usage'
+import { hashString } from '../../utils/prompt-variables'
 import TestInputSection from '../TestInputSection.vue'
 import TestImageAttachmentControl from '../TestImageAttachmentControl.vue'
 import OutputDisplay from '../OutputDisplay.vue'
@@ -928,15 +929,6 @@ const getVariantResult = (id: TestVariantId) => variantResults.value[id]
 const hasVariantResult = (id: TestVariantId) => {
   const result = variantResults.value[id]
   return !!result?.result.trim() && (!result.status || result.status === 'complete')
-}
-
-// 用于 stale 判定：生成短且稳定的指纹，避免把长文本写入持久化存储
-const hashString = (input: string): string => {
-  let hash = 5381
-  for (let i = 0; i < input.length; i++) {
-    hash = ((hash << 5) + hash) ^ input.charCodeAt(i)
-  }
-  return (hash >>> 0).toString(36)
 }
 
 // 图片最多可达 5 MiB；只在图片本身变化时计算一次，避免每次渲染、每列 stale 检查都重复扫描 base64。
