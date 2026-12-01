@@ -84,7 +84,7 @@ export function parseCustomValue(value: string): unknown {
   }
 
   // 浮点数
-  if (/^-?\d+\.\d+$/.test(trimmed)) {
+  if (/^-?(\d*\.\d+|\d+(\.\d+)?e[+-]?\d+)$/i.test(trimmed)) {
     const num = parseFloat(trimmed)
     if (Number.isFinite(num)) return num
   }

@@ -130,6 +130,9 @@ describe('parameter-utils', () => {
       expect(parseCustomValue('null')).toBe(null)
       expect(parseCustomValue('42')).toBe(42)
       expect(parseCustomValue('3.14')).toBe(3.14)
+      expect(parseCustomValue('1e-5')).toBe(1e-5)
+      expect(parseCustomValue('.5')).toBe(0.5)
+      expect(parseCustomValue('-2.5E3')).toBe(-2500)
     })
 
     it('returns plain string for non-special input', () => {
