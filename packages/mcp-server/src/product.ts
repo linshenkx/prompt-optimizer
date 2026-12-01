@@ -35,6 +35,15 @@ function tool(name: string, description: string, properties: Record<string, obje
   return { name, description, inputSchema: { type: 'object', properties, required, additionalProperties: false } };
 }
 
+const PRODUCT_ERROR_HINTS: Readonly<Record<string, string>> = {
+  BUSINESS_ACCESS_REQUIRED: 'Write access is required. Open a write connection with po_sources_open({ access: "write" }) (for browser sources, authorize with access: "write" first).',
+  ACCESS_MISMATCH: 'Source is already open with a different access mode. Call po_sources_close on the existing connection first, then call po_sources_open with the desired access ("read" or "write").',
+  SOURCE_NOT_FOUND: 'Unknown sourceId. Call po_sources_list to inspect available sources, or omit sourceId in po_sources_open to use defaultSourceId.',
+  SOURCE_OFFLINE: 'Browser source is offline. Call po_sources_authorize with its sourceId and approve the link in that browser profile.',
+  SOURCE_CLOSING: 'The MCP session is closing; active runs are cancelled when the MCP stdio client disconnects. Keep the client connected while polling po_runs_get until a terminal status.',
+  CONNECTION_CLOSED: 'Invalid or closed connectionId. Call po_sources_open to obtain an active connectionId.',
+};
+
 export function createProductServer(
   profiles: DesktopProfile[] = [defaultDesktopProfile()],
   productUrl?: string,
@@ -45,9 +54,9 @@ export function createProductServer(
   const connections = new Map<string, Connection>();
   const businessTools = desktopBusinessTools.filter(spec => 'sourceId' in (spec.inputSchema.properties ?? {}));
   const tools = [
-    tool('po_sources_list', 'List configured desktop sources and previously authorized browser sources, including offline ones. For a new browser source, ask for the product URL and use po_sources_authorize.', {}),
+    tool('po_sources_list', 'List configured desktop sources and previously authorized browser sources, including offline ones. Returned desktop and remembered browser sourceIds are stable across restarts; defaultSourceId can also be opened directly by omitting sourceId in po_sources_open. For a new browser source, ask for the product URL and use po_sources_authorize.', {}),
     tool('po_sources_authorize', 'Create a one-use link. Use sourceId to reconnect a remembered browser profile, or productUrl to add a profile. With neither, use the configured web default. If several profiles match, select one by sourceId. Open the link in that profile and approve.', { sourceId: text, productUrl: text, access }),
-    tool('po_sources_open', 'Open the selected sourceId or the configured default. Returns the connectionId used by all product tools. A requested permission never exceeds page authorization.', { sourceId: text, access }),
+    tool('po_sources_open', 'Open the selected sourceId, or omit sourceId to open defaultSourceId. Pass access: "write" for mutations and model runs (po_mutate, po_runs_start/save/cancel/delete, po_resources, po_data_export_file), or "read" for read-only inspection. Returns connectionId used by all product tools. A requested permission never exceeds page authorization.', { sourceId: text, access }),
     tool('po_sources_close', 'Close the connection. The source can be reopened while it remains available.', { connectionId: text }, ['connectionId']),
     tool('po_catalog', 'Discover the shared product operations and kinds of model runs for desktop and browser sources.', { domain: text }),
     ...businessTools.map(spec => {
@@ -182,7 +191,9 @@ export function createProductServer(
       const payload = await call(request.params.name, request.params.arguments ?? {}) as Record<string, unknown>;
       return { structuredContent: payload, content: [{ type: 'text', text: JSON.stringify(payload) }] };
     } catch (error) {
-      const payload = { error: { code: publicBrowserError(error) } };
+      const code = publicBrowserError(error);
+      const message = PRODUCT_ERROR_HINTS[code];
+      const payload = { error: { code, ...(message ? { message } : {}) } };
       return { isError: true, structuredContent: payload, content: [{ type: 'text', text: JSON.stringify(payload) }] };
     }
   });

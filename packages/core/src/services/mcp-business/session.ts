@@ -25,20 +25,21 @@ export function createProductBusiness(storage: BusinessStorage, sourceId: string
     portableRevisionKey: globalThis.crypto.getRandomValues(new Uint8Array(32)),
   };
   const runs = new ProductRuns(storage, sourceId, options.owner, revisionKeys);
+  const withRunId = <T extends { id: string }>(run: T): T & { runId: string } => ({ ...run, runId: run.id });
   async function call(name: string, args: Record<string, unknown>, readOnly = false): Promise<unknown> {
     options.assertActive?.();
-    if (name === 'po_runs_get') return runs.get(args.runId as string, !readOnly);
-    if (name === 'po_runs_cancel') return runs.cancel(args.runId as string);
+    if (name === 'po_runs_get') return withRunId(await runs.get(args.runId as string, !readOnly));
+    if (name === 'po_runs_cancel') return withRunId(await runs.cancel(args.runId as string));
     if (name === 'po_runs_save') {
       if (args.target !== undefined && !['archive', 'history'].includes(args.target as string)) throw new DesktopBusinessError('INVALID_INPUT');
-      return runs.save(args.runId as string, args.target as 'archive' | 'history' | undefined);
+      return withRunId(await runs.save(args.runId as string, args.target as 'archive' | 'history' | undefined));
     }
     if (name === 'po_runs_delete') {
       if (!Number.isSafeInteger(args.expectedUpdatedAt) || (args.expectedUpdatedAt as number) < 0) throw new DesktopBusinessError('INVALID_INPUT');
       await runs.delete(args.runId as string, args.expectedUpdatedAt as number); return { deleted: true };
     }
     if (name === 'po_runs_list') return { runs: (await runs.list(!readOnly)).filter(run => !run.deleted && (!args.savedOnly || run.saved))
-      .map(({ id, kind, status, createdAt, updatedAt, saved }) => ({ id, kind, status, createdAt, updatedAt, saved })) };
+      .map(({ id, kind, status, createdAt, updatedAt, saved }) => ({ id, runId: id, kind, status, createdAt, updatedAt, saved })) };
     const snapshot = new Map(await storage.getAllEntries());
     const revision = snapshotRevision(snapshot, sourceId);
     const stage = new BusinessStage(snapshot);
@@ -86,7 +87,7 @@ export function createProductBusiness(storage: BusinessStorage, sourceId: string
     if (name === 'po_runs_start') {
       const previous = (await runs.repository.list()).find(run => run.requestKey === args.requestKey);
       if (!previous && revision !== args.expectedRevision) throw new DesktopBusinessError('REVISION_CONFLICT');
-      return runs.start(args.input as unknown as RunInput, args.requestKey as string, snapshot);
+      return withRunId(await runs.start(args.input as unknown as RunInput, args.requestKey as string, snapshot));
     }
     if (revision !== args.expectedRevision) throw new DesktopBusinessError('REVISION_CONFLICT');
     await options.beforeMutation?.(args.domain as string);

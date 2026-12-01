@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, normalize } from 'node:path';
 import {
   AssetReadError, createReadonlyAssetReader, type AssetReadPagination, type AssetReadStorage, type IReadonlyAssetReader,
@@ -56,7 +56,11 @@ interface Source {
   failure?: DesktopSourceErrorCode;
 }
 
-const identity = { scope: 'mcp-process', sourceEpoch: 'open-lease', inPlaceReplacementDetection: false, stableAcrossRestart: false };
+export function desktopSourceId(normalizedPathKey: string): string {
+  return 'desktop-' + createHash('sha256').update(JSON.stringify(['desktop-profile-v1', normalizedPathKey])).digest('hex');
+}
+
+const identity = { scope: 'mcp-process', sourceEpoch: 'open-lease', inPlaceReplacementDetection: false, stableAcrossRestart: true };
 const noOpener: DesktopReadonlyOpener = async () => { throw new DesktopSourceError('DESKTOP_OPENER_UNAVAILABLE'); };
 
 function createDesktopRouter(
@@ -72,7 +76,7 @@ function createDesktopRouter(
     const pathKey = process.platform === 'win32' ? path.toLowerCase() : path;
     if (paths.has(pathKey)) throw new DesktopSourceError('INVALID_INPUT');
     paths.add(pathKey);
-    return { id: randomUUID(), profile: { label: profile.label, userDataPath: path } };
+    return { id: desktopSourceId(pathKey), profile: { label: profile.label, userDataPath: path } };
   });
   const connections = new Map<string, Connection>();
   const leases = new Set<Connection>();

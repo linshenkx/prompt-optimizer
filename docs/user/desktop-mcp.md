@@ -14,7 +14,7 @@ node packages/mcp-server/bin/prompt-optimizer-product-mcp.cjs
 
 无参数时使用当前用户的默认桌面资料。用 `--desktop-profile=<绝对 userData 目录>` 指定已迁移的桌面资料，可传多个。也可用 `--product-url=<产品网页 URL>` 将网页设为默认来源，在实际网页打开一次性链接授权。MCP 只访问已存在的桌面 SQLite，网页通过明确授权的产品页面读写本地存储。
 
-用 `po_sources_list` 按网址、浏览器和资料标签选择来源。第一次授权后，MCP 在当前用户的应用数据目录保存网页网址和资料标识。关闭浏览器或重启 MCP 后，这些条目显示为 `offline`。用它的 `sourceId` 调用 `po_sources_authorize`，在原浏览器资料里打开链接并确认。重连时会核对已登记的资料标识。同一网址匹配多份资料时须明确选择。
+用 `po_sources_list` 按网址、浏览器和资料标签选择来源；返回的桌面与已登记网页 `sourceId` 跨重启保持稳定，打开默认来源时也可以在 `po_sources_open` 中省略 `sourceId`。写操作和模型运行需以 `access: "write"` 打开连接。第一次授权后，MCP 在当前用户的应用数据目录保存网页网址和资料标识。关闭浏览器或重启 MCP 后，这些条目显示为 `offline`。用它的 `sourceId` 调用 `po_sources_authorize`，在原浏览器资料里打开链接并确认。重连时会核对已登记的资料标识。同一网址匹配多份资料时须明确选择。
 
 只用网页版时，把常用的 Prompt Optimizer 完整入口地址交给助手，或在 MCP 启动参数中设置 `--product-url=<网址>`，包括自部署的子路径。首次连接时，在存有目标资料的浏览器中打开助手给出的一次性链接，核对站点和权限，点击「允许连接」。可选填「工作」等资料名称，方便今后区分。操作期间保持标签页打开。点击「MCP 已连接 · 断开连接」或关闭标签页即可结束授权。普通访问不会出现 MCP 入口。
 
@@ -85,7 +85,7 @@ HTTPS 部署需要包含网页授权组件，并允许网页连接本机 MCP 的
 
 `source` 是 `{favoriteId, assetId, versionId, expectedRevision}`，必须来自当前连接重新查询的资产目录。它可替代 optimize 的 targetPrompt、iterate 的 originalPrompt、test 的指定 promptField（默认 systemPrompt）或 evaluate 的工作提示词。`test-batch` 在每个候选里分别放 `source/promptField`。版本或 revision 不匹配即拒绝，不偷偷换用当前版本。test 的变量先校验再一次性替换，值中的占位符不会递归展开。
 
-`inputRunId` 可以将成功优化的文本直接交给 test，或将成功测试的原输入/输出快照交给 result 评估。先 `po_runs_start`，再轮询 `po_runs_get`；成功启动不代表执行成功。批次顶层 succeeded 代表编排结束，还须检查每个候选的 status。取消会保留已收到的文本，但不能保证服务商停止已提交的工作/计费。失败不伪装成成功结果。
+`inputRunId` 可以将成功优化的文本直接交给 test，或将成功测试的原输入/输出快照交给 result 评估。先 `po_runs_start`（返回 `{ id, runId, status, updatedAt, ... }`，其中 `id` 与 `runId` 等价，后续传入 `po_runs_get/save/cancel/delete` 的 `runId` 参数），再轮询 `po_runs_get`；成功启动不代表执行成功。`status` 进行中为 `running`，终态为 `succeeded`、`failed`、`cancelled` 或 `interrupted`（不是 `completed`）。任务在当前 MCP 进程内执行，客户端须保持连接直至轮询到终态；提前退出或断开客户端会主动中止未完成任务并返回 `SOURCE_CLOSING`。批次顶层 succeeded 代表编排结束，还须检查每个候选的 status。取消会保留已收到的文本，但不能保证服务商停止已提交的工作/计费。失败不伪装成成功结果。
 
 `po_runs_save` 默认将结果归档到当前资料，可用 `po_runs_list(savedOnly=true)` 与 `po_runs_get` 回看。要让优化或迭代结果随产品备份迁移，保存时传入 `target: "history"` 写入「历史记录」。也可通过 `po_mutate` 将定稿提示词写入「收藏夹」，随完整 ZIP 迁移。删除归档须带最新的 `expectedUpdatedAt`，删除后保留防重标记。最多可保留 200 条未删除记录，总载荷上限为 32 MiB，达到上限时返回错误。
 

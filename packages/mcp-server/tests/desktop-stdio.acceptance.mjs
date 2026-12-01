@@ -113,7 +113,14 @@ test('built MCP stdio discovers and reads actual SQLite profiles without mutatio
   const mcp = await connect(t, paths, context);
   const tools = (await mcp.client.listTools()).tools;
   assert.ok(tools.some(tool => tool.name === 'po_query'));
-  assert.ok(tools.some(tool => tool.name === 'po_runs_start'));
+  const runsStartTool = tools.find(tool => tool.name === 'po_runs_start');
+  const runsGetTool = tools.find(tool => tool.name === 'po_runs_get');
+  assert.ok(runsStartTool?.description?.includes('access: "write"'));
+  assert.ok(runsStartTool?.description?.includes('SOURCE_CLOSING'));
+  assert.ok(runsStartTool?.description?.includes('runId'));
+  for (const status of ['running', 'succeeded', 'failed', 'cancelled', 'interrupted']) {
+    assert.ok(runsGetTool?.description?.includes(status), `po_runs_get missing status ${status}`);
+  }
   assert.ok(!tools.some(tool => tool.name === 'optimize-user-prompt'));
   const listed = data(await mcp.call('po_sources_list'));
   assert.equal(listed.sources.length, 6); assert.ok(listed.sources.every(source => source.kind === 'desktop')); assert.equal(existsSync(missing), false);
@@ -191,8 +198,10 @@ test('unified desktop read access supports product queries while another process
     assert.ok(Array.isArray(templates.result));
     assert.deepEqual(data(await mcp.call('po_runs_list', { connectionId })).runs, []);
     failure(await mcp.call('po_comparisons_list', { connectionId }), 'UNKNOWN_TOOL');
-    failure(await mcp.call('po_mutate', { connectionId, domain: 'favorites', operation: 'deleteFavorite',
-      arguments: ['favorite-shared'], expectedRevision: templates.revision, requestKey: 'readonly' }), 'BUSINESS_ACCESS_REQUIRED');
+    const deniedMutate = await mcp.call('po_mutate', { connectionId, domain: 'favorites', operation: 'deleteFavorite',
+      arguments: ['favorite-shared'], expectedRevision: templates.revision, requestKey: 'readonly' });
+    failure(deniedMutate, 'BUSINESS_ACCESS_REQUIRED');
+    assert.match(deniedMutate.structuredContent.error.message, /po_sources_open.*access: "write"/);
     data(await mcp.call('po_sources_close', { connectionId }));
     failure(await mcp.call('po_runs_list', { connectionId }), 'CONNECTION_CLOSED');
   } finally {
@@ -245,4 +254,20 @@ test('desktop startup rejects HTTP and keeps invalid private arguments out of st
   const [code] = await once(child, 'close');
   assert.equal(code, 1); assert.equal(stdout, ''); assert.match(stderr, /^MCP startup failed \(INVALID_CONFIGURATION_OR_SOURCE\)\./);
   noPrivateOutput(stderr, [missing]); assert.equal(existsSync(missing), false);
+});
+
+test('desktop startup reports clear version requirement on unsupported Node.js', { timeout: 10000 }, async t => {
+  const context = isolated(t);
+  const child = spawn(
+    process.execPath,
+    ['-e', `Object.defineProperty(process.versions, 'node', { value: '22.14.0' }); require(${JSON.stringify(binary)});`],
+    { cwd: context.root, env: context.env, windowsHide: true },
+  );
+  context.cleanups.push(async () => { if (child.exitCode === null) { child.kill('SIGKILL'); await once(child, 'close'); } });
+  let stdout = '', stderr = '';
+  child.stdout.on('data', chunk => { stdout += chunk; }); child.stderr.on('data', chunk => { stderr += chunk; });
+  const [code] = await once(child, 'close');
+  assert.equal(code, 1);
+  assert.equal(stdout, '');
+  assert.match(stderr, /^MCP startup failed \(UNSUPPORTED_NODE_VERSION\): detected Node\.js v22\.14\.0, requires Node\.js >=24 <27\./);
 });

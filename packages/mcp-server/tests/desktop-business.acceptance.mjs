@@ -132,7 +132,9 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   const optimized = await start({ kind: 'optimize', source, request: {
     optimizationMode: 'system', modelKey: 'fixture', templateId: templates.result[0].id,
   } }, 'optimize-once');
-  const optimizedResult = await finish(optimized.id);
+  assert.equal(optimized.runId, optimized.id);
+  const optimizedResult = await finish(optimized.runId);
+  assert.equal(optimizedResult.runId, optimized.id);
   assert.equal(optimizedResult.status, 'succeeded', JSON.stringify(optimizedResult));
   assert.equal(optimizedResult.output, 'Synthetic optimized prompt');
   const savedHistory = await call('po_runs_save', { connectionId, runId: optimized.id, target: 'history' });
@@ -182,7 +184,9 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   assert.equal(discovered.status, 'succeeded', JSON.stringify(discovered));
   for (const runId of [optimized.id, tested.id, evaluated.id]) assert.equal((await call('po_runs_save', { connectionId, runId })).saved, true);
   await client.close(); await transport.close(); connectionId = await connect();
-  assert.equal((await call('po_runs_list', { connectionId, savedOnly: true })).runs.length, 3);
+  const savedRuns = (await call('po_runs_list', { connectionId, savedOnly: true })).runs;
+  assert.equal(savedRuns.length, 3);
+  assert.ok(savedRuns.every(run => run.runId === run.id));
   assert.equal((await call('po_runs_get', { connectionId, runId: evaluated.id })).output.score.overall, 88);
   hold = true;
   const cancelled = await start({ kind: 'test', request: { systemPrompt: 'Hold', userPrompt: 'Partial', modelKey: 'fixture' } }, 'cancel-once');

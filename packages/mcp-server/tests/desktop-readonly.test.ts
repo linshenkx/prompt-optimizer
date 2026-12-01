@@ -56,6 +56,9 @@ describe('desktop launch and source routing', () => {
     expect((await router.listModels(first.connectionId, {})).items[0].name).toBe('A');
     expect((await router.listModels(second.connectionId, {})).items[0].name).toBe('B');
     const anotherOwner = createDesktopReadonlyRouter(profiles, opener);
+    expect(anotherOwner.listSources().sources.map(source => source.sourceId)).toEqual(
+      list.sources.map(source => source.sourceId)
+    );
     await expect(anotherOwner.listModels(first.connectionId, {})).rejects.toMatchObject({ code: 'CONNECTION_CLOSED' });
     await router.close(first.connectionId);
     await expect(router.listModels(first.connectionId, {})).rejects.toMatchObject({ code: 'CONNECTION_CLOSED' });
