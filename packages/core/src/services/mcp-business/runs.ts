@@ -1,4 +1,5 @@
 import { v4 as randomUUID } from 'uuid';
+import { jsonrepair } from 'jsonrepair';
 import { hashText } from '../../utils/portable-crypto';
 import { createDesktopRunRepository, type DesktopRun } from '../desktop-runs/repository';
 import { createRunArchive } from '../desktop-runs/archive';
@@ -7,11 +8,68 @@ import { decodeTextModelSelection } from '../model/selection';
 import { buildPromptExecutionContext, scanVariableNames, type StreamHandlers } from '../../index';
 import { createReadonlyAssetReader, type AssetReaderRevisionKeys } from '../asset-reader/reader';
 import type { AssetVersionSelection } from '../asset-reader/types';
+import type { PromptRecordType } from '../history/types';
+import type { IPreferenceService } from '../preference/types';
+import { createVideoService } from '../video/service';
+import type { VideoCapabilityMode, VideoParams, VideoReference } from '../video/types';
+import { resolveVideoConfigModel, videoWireModel } from '../video-model/catalog';
+import type { VideoModelConfig } from '../video-model/manager';
 import { BusinessStage, redactConfiguration, type BusinessStorage, type Snapshot } from './services';
 import { DesktopBusinessError, assertJson, publicBusinessError } from './catalog';
 
 export const runKinds = ['optimize', 'optimize-message', 'iterate', 'test', 'test-conversation', 'evaluate', 'image', 'test-batch',
-  'extract-variables', 'generate-variable-values', 'model-list', 'model-test', 'image-model-list', 'image-model-test', 'image-understand'] as const;
+  'extract-variables', 'generate-variable-values', 'model-list', 'model-test', 'image-model-list', 'image-model-test', 'image-understand',
+  'video', 'video-model-test', 'video-understand'] as const;
+
+function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function isValidVideoUnderstandingSource(video: unknown): boolean {
+  if (!video || typeof video !== 'object' || Array.isArray(video)) return false;
+  const source = video as Record<string, unknown>;
+  if (source.kind === 'url') {
+    if (typeof source.url !== 'string' || !source.url.trim()) return false;
+    try {
+      const parsed = new URL(source.url);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch { return false; }
+  }
+  if (source.kind === 'inline') {
+    return typeof source.mimeType === 'string' && source.mimeType.trim().length > 0 &&
+      typeof source.data === 'string' && source.data.length > 0 && source.data.length <= 28 * 1024 * 1024;
+  }
+  return false;
+}
+
+function extractReplicatedVideoPrompt(content: string): string {
+  const trimmed = content.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  if (candidate.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(candidate) as { prompt?: unknown };
+      if (typeof parsed?.prompt === 'string' && parsed.prompt.trim()) return parsed.prompt.trim();
+    } catch {
+      try {
+        const parsed = JSON.parse(jsonrepair(candidate)) as { prompt?: unknown };
+        if (typeof parsed?.prompt === 'string' && parsed.prompt.trim()) return parsed.prompt.trim();
+      } catch { /* Fall back to raw trimmed response text. */ }
+    }
+  }
+  return trimmed;
+}
 export interface RunInput {
   kind: typeof runKinds[number];
   request: Record<string, unknown>;
@@ -66,14 +124,29 @@ export class ProductRuns {
       if (dependency.status !== 'succeeded') throw new DesktopBusinessError('INPUT_RUN_NOT_SUCCEEDED');
       const output = dependency.output ?? dependency.partial;
       if (typeof output !== 'string' || !output.trim()) throw new DesktopBusinessError('INPUT_RUN_NOT_TEXT');
+      const original = (dependency.input as { request?: Record<string, unknown> })?.request ?? {};
       if (input.kind === 'test') request[input.promptField ?? 'systemPrompt'] = output;
-      else if (input.kind === 'evaluate') {
-        const original = (dependency.input as { request: Record<string, unknown> }).request;
-        request.target ??= { workspacePrompt: dependency.kind === 'optimize' ? output : original.systemPrompt || original.userPrompt };
+      else if (input.kind === 'optimize') request.targetPrompt ??= output;
+      else if (input.kind === 'iterate') {
+        request.originalPrompt ??= original.targetPrompt ?? original.originalPrompt ?? output;
+        request.lastOptimizedPrompt ??= output;
+      } else if (input.kind === 'image' || input.kind === 'video') {
+        request.prompt ??= output;
+      } else if (input.kind === 'evaluate') {
         if (request.type === 'result') {
+          request.target ??= { workspacePrompt: dependency.kind === 'optimize' ? output : original.systemPrompt || original.userPrompt };
           request.testCase = { id: dependency.id, input: { kind: 'text', label: 'MCP test input', content: original.userPrompt ?? '' } };
           request.snapshot = { id: dependency.id, label: 'MCP test result', testCaseId: dependency.id,
             promptRef: { kind: 'custom' }, promptText: original.systemPrompt ?? '', output, modelKey: original.modelKey };
+        } else {
+          const refPrompt = original.targetPrompt ?? original.originalPrompt;
+          const baseTarget = request.target && typeof request.target === 'object' && !Array.isArray(request.target)
+            ? request.target as Record<string, unknown> : {};
+          request.target = {
+            ...baseTarget,
+            workspacePrompt: baseTarget.workspacePrompt ?? output,
+            ...(typeof refPrompt === 'string' && refPrompt && baseTarget.referencePrompt === undefined ? { referencePrompt: refPrompt } : {}),
+          };
         }
       } else throw new DesktopBusinessError('INPUT_RUN_NOT_SUPPORTED');
     }
@@ -84,6 +157,7 @@ export class ProductRuns {
       if (input.kind === 'optimize') request.targetPrompt = text;
       else if (input.kind === 'iterate') request.originalPrompt = text;
       else if (input.kind === 'test') request[input.promptField ?? 'systemPrompt'] = text;
+      else if (input.kind === 'image' || input.kind === 'video') request.prompt = text;
       else if (input.kind === 'evaluate') request.target = { ...(request.target as object ?? {}), workspacePrompt: text };
       else throw new DesktopBusinessError('SOURCE_NOT_SUPPORTED_FOR_RUN');
     }
@@ -132,21 +206,50 @@ export class ProductRuns {
     const candidates = input.kind === 'test-batch' ? request.candidates as Record<string, unknown>[] : [request];
     const executionModels = [];
     const imageKind = ['image', 'image-model-list', 'image-model-test'].includes(input.kind);
+    const videoKind = ['video', 'video-model-test'].includes(input.kind);
     for (const candidate of candidates) {
+      if (videoKind) {
+        const key = candidate.configId ?? candidate.modelKey;
+        if (typeof key !== 'string' || !key.trim()) throw new DesktopBusinessError('INVALID_MODEL_KEY');
+        const config = await (await stage.service('videoModels')).getConfig(key) as VideoModelConfig;
+        if (input.kind === 'video') {
+          if (!config.enabled) throw new DesktopBusinessError('MODEL_DISABLED');
+          if (candidate.modelId !== undefined && (typeof candidate.modelId !== 'string' || !resolveVideoConfigModel(config, candidate.modelId))) {
+            throw new DesktopBusinessError('MODEL_NOT_FOUND');
+          }
+          if (typeof candidate.prompt !== 'string' || !candidate.prompt.trim()) throw new DesktopBusinessError('INVALID_INPUT');
+        }
+        executionModels.push(redactConfiguration({ configKey: key, name: config.name, providerId: config.providerId,
+          modelId: (candidate.modelId as string | undefined) ?? config.modelId, coverage: 'frozen-saved-config' }));
+        continue;
+      }
       const key = candidate.modelKey ?? candidate.evaluationModelKey ?? candidate.extractionModelKey ?? candidate.generationModelKey ?? candidate.configId;
       if (typeof key !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
+      if (input.kind === 'image' && !candidate.configId) candidate.configId = key;
       const stored = JSON.parse(snapshot.get(imageKind ? 'image-models' : 'models') ?? '{}') as Record<string, unknown>;
       const configKey = imageKind ? key : decodeTextModelSelection(key)?.configId ?? key;
       if (!Object.prototype.hasOwnProperty.call(stored, configKey)) throw new DesktopBusinessError('MODEL_NOT_CONFIGURED');
       const config = await (await stage.service(imageKind ? 'imageModels' : 'models'))[imageKind ? 'getConfig' : 'getModel'](key) as Record<string, unknown> | null;
       if (!config) throw new DesktopBusinessError('MODEL_NOT_FOUND');
+      if (!imageKind && (config.providerId === 'chatgpt-subscription' ||
+        (config.providerMeta as { id?: string } | undefined)?.id === 'chatgpt-subscription' ||
+        configKey.startsWith('chatgpt-subscription:'))) {
+        throw new DesktopBusinessError('SUBSCRIPTION_AUTH_UNAVAILABLE');
+      }
       executionModels.push(redactConfiguration({ configKey, name: config.name, providerId: config.providerId,
         modelId: config.modelId, paramOverrides: config.paramOverrides, coverage: 'frozen-saved-config' }));
     }
+    if (input.kind === 'video-understand' && !isValidVideoUnderstandingSource(request.video)) {
+      throw new DesktopBusinessError('INVALID_VIDEO_INPUT');
+    }
+    const persistedRequest = input.kind === 'video-understand' &&
+      request.video && typeof request.video === 'object' && (request.video as { kind?: unknown }).kind === 'inline'
+      ? { ...request, video: { kind: 'inline', mimeType: (request.video as { mimeType?: unknown }).mimeType, data: '[INLINE_VIDEO_OMITTED]' } }
+      : request;
     const state: DesktopRun = {
       id: randomUUID(), requestKey, requestHash, ownerId: this.owner.id, kind: input.kind,
       status: 'running', createdAt: Date.now(), updatedAt: Date.now(), saved: false,
-      input: redactConfiguration({ ...input, request, executionModels, sourceRevision: input.source?.expectedRevision }), partial: '', reasoning: '',
+      input: redactConfiguration({ ...input, request: persistedRequest, executionModels, sourceRevision: input.source?.expectedRevision }), partial: '', reasoning: '',
     };
     if (this.closing) throw new DesktopBusinessError('SOURCE_CLOSING');
     for (const run of runs) await this.reconcile(run, true);
@@ -159,7 +262,8 @@ export class ProductRuns {
     const controller = new AbortController();
     const active: ActiveRun = { controller, state, task: Promise.resolve() };
     this.active.set(state.id, active);
-    active.task = this.execute(stage, input.kind, request, controller, state, input.timeoutMs ?? 180_000)
+    const defaultTimeoutMs = input.kind === 'video' ? 300_000 : 180_000;
+    active.task = this.execute(stage, input.kind, request, controller, state, input.timeoutMs ?? defaultTimeoutMs)
       .finally(() => { if (state.error?.code !== 'RUN_PERSISTENCE_FAILED') this.active.delete(state.id); });
     return structuredClone(state);
   }
@@ -230,11 +334,85 @@ export class ProductRuns {
       await service.testConnection(request.modelKey); return { connected: true };
     }
     if (kind === 'image-model-list' || kind === 'image-model-test') {
-      if (typeof request.modelKey !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
-      const config = await (await stage.service('imageModels')).getConfig(request.modelKey) as { providerId: string; connectionConfig: unknown } | null;
+      const key = request.modelKey ?? request.configId;
+      if (typeof key !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
+      const config = await (await stage.service('imageModels')).getConfig(key) as { providerId: string; connectionConfig: unknown } | null;
       if (!config) throw new DesktopBusinessError('MODEL_NOT_FOUND');
       const service = await stage.service('image');
       return kind === 'image-model-list' ? service.getDynamicModels(config.providerId, config.connectionConfig) : service.testConnection(config);
+    }
+    if (kind === 'video-model-test') {
+      const configId = request.configId ?? request.modelKey;
+      if (typeof configId !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
+      const preferences = await stage.service('settings') as unknown as IPreferenceService;
+      const videoService = createVideoService(preferences, (url, init) => globalThis.fetch(url, init));
+      await videoService.testConnection(configId);
+      return { connected: true };
+    }
+    if (kind === 'video-understand') {
+      if (typeof request.modelKey !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
+      const customPrompt = typeof request.prompt === 'string' && request.prompt.trim() ? request.prompt : undefined;
+      let prompt = customPrompt;
+      if (!prompt) {
+        const tpl = await (await stage.service('templates')).getTemplate('video-prompt-from-reference') as { content: string | Array<{ content: string }> };
+        prompt = typeof tpl.content === 'string' ? tpl.content : tpl.content[0]?.content ?? '';
+      }
+      const response = await (await stage.service('llm')).sendVideoUnderstanding(
+        { prompt, video: request.video },
+        request.modelKey,
+      ) as { content?: string };
+      const text = String(response?.content ?? '');
+      return customPrompt ? text : extractReplicatedVideoPrompt(text);
+    }
+    if (kind === 'video') {
+      const configId = (request.configId ?? request.modelKey) as string;
+      const preferences = await stage.service('settings') as unknown as IPreferenceService;
+      const saved = await (await stage.service('videoModels')).getConfig(configId) as VideoModelConfig;
+      const effective = typeof request.modelId === 'string' ? resolveVideoConfigModel(saved, request.modelId) : saved;
+      if (!effective) throw new DesktopBusinessError('MODEL_NOT_FOUND');
+      const wireModel = videoWireModel(effective);
+      const identity = { providerId: effective.providerId, modelId: effective.modelId, configModelId: saved.modelId, model: wireModel };
+      const videoService = createVideoService(preferences, (url, init) => globalThis.fetch(url, init));
+      const references = Array.isArray(request.references) ? request.references as VideoReference[] : [];
+      const params = request.params && typeof request.params === 'object' && !Array.isArray(request.params)
+        ? request.params as VideoParams : {};
+      const taskId = await videoService.create({
+        model: wireModel, modelId: effective.modelId, configModelId: saved.modelId, providerId: effective.providerId,
+        capabilityMode: request.capabilityMode as VideoCapabilityMode | undefined,
+        prompt: request.prompt as string, params, references, configId, baseURL: effective.baseURL,
+      });
+      let finished = false;
+      const onAbort = () => {
+        if (!finished) void videoService.cancel(taskId, configId, effective.baseURL, identity).catch(() => {});
+      };
+      handlers.signal?.addEventListener('abort', onAbort, { once: true });
+      try {
+        const delays = [200, 500, 1000, 2000];
+        let attempt = 0;
+        while (true) {
+          handlers.signal?.throwIfAborted();
+          const waitMs = delays[Math.min(attempt++, delays.length - 1)];
+          await abortableDelay(waitMs, handlers.signal);
+          handlers.signal?.throwIfAborted();
+          const result = await videoService.query(taskId, configId, effective.baseURL, identity);
+          if (state) state.partial = result.status;
+          if (result.status === 'succeeded') {
+            finished = true;
+            return { taskId: result.id, status: result.status, videoUrl: result.videoUrl, expiresAt: result.expiresAt, usage: result.usage };
+          }
+          if (result.status === 'cancelled') {
+            finished = true;
+            throw new DesktopBusinessError('RUN_CANCELLED');
+          }
+          if (result.status === 'failed' || result.status === 'expired') {
+            finished = true;
+            throw new DesktopBusinessError(result.status === 'expired' ? 'VIDEO_TASK_EXPIRED' : 'VIDEO_GENERATION_FAILED');
+          }
+        }
+      } finally {
+        finished = true;
+        handlers.signal?.removeEventListener('abort', onAbort);
+      }
     }
     if (kind === 'image-understand') {
       if (typeof request.modelKey !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
@@ -346,10 +524,27 @@ export class ProductRuns {
         !['optimize', 'optimize-message', 'iterate'].includes(run.kind)) throw new DesktopBusinessError('RUN_NOT_HISTORY_COMPATIBLE');
       const stage = new BusinessStage(new Map(await this.provider.getAllEntries()));
       const input = (run.input as { request: Record<string, unknown> }).request;
+      const templateId = typeof input.templateId === 'string' ? input.templateId : '';
+      let recordType: PromptRecordType = run.kind === 'optimize-message'
+        ? 'conversationMessageOptimize'
+        : input.optimizationMode === 'user' ? 'userOptimize' : 'optimize';
+      if (templateId) {
+        try {
+          const tpl = await (await stage.service('templates')).getTemplate(templateId) as { metadata?: { templateType?: string } };
+          const tplType = tpl?.metadata?.templateType;
+          if (tplType === 'videoOptimize' || tplType === 'videoIterate') recordType = 'videoOptimize';
+          else if (tplType === 'text2imageOptimize') recordType = 'text2imageOptimize';
+          else if (tplType === 'image2imageOptimize') recordType = 'image2imageOptimize';
+          else if (tplType === 'multiimageOptimize') recordType = 'multiimageOptimize';
+          else if (tplType === 'imageIterate') recordType = 'imageOptimize';
+          else if (tplType === 'contextUserOptimize') recordType = 'contextUserOptimize';
+          else if (tplType === 'conversationMessageOptimize') recordType = 'conversationMessageOptimize';
+        } catch { /* Fallback to optimizationMode when template is no longer present. */ }
+      }
       const chain = await (await stage.service('history')).createNewChain({
         id: randomUUID(), originalPrompt: input.targetPrompt ?? input.originalPrompt ?? '', optimizedPrompt: run.output,
-        type: input.optimizationMode === 'user' ? 'userOptimize' : 'optimize', timestamp: Date.now(),
-        modelKey: input.modelKey, templateId: input.templateId ?? '', metadata: { desktopRunId: run.id },
+        type: recordType, timestamp: Date.now(),
+        modelKey: input.modelKey, templateId, metadata: { desktopRunId: run.id },
       }) as { chainId: string };
       const saved = await createDesktopRunRepository(stage).update(id, { saved: true, historyChainId: chain.chainId });
       await stage.commit(this.provider);

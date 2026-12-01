@@ -40,6 +40,57 @@ describe('desktop business services against isolated real SQLite', () => {
     const stage = new BusinessStage(new Map());
     for (const operation of businessOperations) expect(typeof (await stage.service(operation.domain))[operation.operation],
       `${operation.domain}.${operation.operation}`).toBe('function');
+    const catalog = await host.call('po_desktop_catalog', {}) as { runKinds: string[]; runContracts: Record<string, { modelKeyField: string; required: string[]; optional: string[] }> };
+    for (const kind of catalog.runKinds) {
+      expect(catalog.runContracts[kind], `missing runContract for ${kind}`).toMatchObject({
+        modelKeyField: expect.any(String),
+        required: expect.any(Array),
+        optional: expect.any(Array),
+      });
+    }
+  });
+  it('manages videoProviders and videoModels with redaction, cost estimation, and secret-preserving updates', async () => {
+    const providers = (await query('videoProviders', 'getAllProviders')).result as Array<{ id: string }>;
+    expect(providers.map(item => item.id)).toEqual(expect.arrayContaining(['ark', 'byteplus', 'minimax', 'minimax-intl']));
+    const arkModels = (await query('videoProviders', 'getStaticModels', ['ark'])).result as Array<{ id: string; capabilities: unknown; params: unknown[] }>;
+    expect(arkModels.length).toBeGreaterThan(0);
+    expect(() => JSON.stringify(arkModels)).not.toThrow();
+    expect(JSON.stringify(arkModels)).not.toContain('function');
+
+    await mutate('videoModels', 'addConfig', [{
+      id: 'ark-test',
+      providerId: 'ark',
+      name: 'Ark Test',
+      modelId: 'doubao-seedance-2-0-fast-260128',
+      baseURL: 'https://ark.cn-beijing.volces.com/api/v3',
+      apiKey: 'synthetic-video-secret',
+      enabled: true,
+    }]);
+    const list = (await query('videoModels', 'getEnabledConfigs')).result as Array<{ id: string; configured: boolean; baseURL: string }>;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: 'ark-test', configured: true });
+    expect(JSON.stringify(list)).not.toContain('synthetic-video-secret');
+
+    const redacted = (await query('videoModels', 'getConfig', ['ark-test'])).result as { apiKey: string; baseURL: string };
+    expect(redacted.apiKey).toBe('[REDACTED]');
+    expect(redacted.baseURL).toContain('[REDACTED]');
+
+    const estimate = (await query('videoModels', 'estimateCost', ['ark-test', {
+      params: { duration: 4, resolution: '480p', ratio: '16:9' },
+      references: [],
+    }])).result as { compatible: boolean; estimate: { amount: number; currency: string } | null };
+    expect(estimate.compatible).toBe(true);
+    expect(estimate.estimate?.currency).toBe('CNY');
+    expect(estimate.estimate?.amount).toBeGreaterThan(0);
+
+    await mutate('videoModels', 'updateConfig', ['ark-test', { name: 'Ark Renamed' }]);
+    const storedAfterUpdate = JSON.parse((await peer.provider.getItem('pref:video-model/seedance'))!) as Array<{ id: string; name: string; apiKey: string }>;
+    expect(storedAfterUpdate[0]).toMatchObject({ id: 'ark-test', name: 'Ark Renamed', apiKey: 'synthetic-video-secret' });
+
+    await mutate('videoModels', 'setEnabled', ['ark-test', false]);
+    expect((await query('videoModels', 'getEnabledConfigs')).result).toHaveLength(0);
+    await mutate('videoModels', 'deleteConfig', ['ark-test']);
+    expect((await query('videoModels', 'getAllConfigs')).result).toHaveLength(0);
   });
   it('creates, finds and edits a favorite, replays a write without duplication, and rejects key reuse', async () => {
     const { revision } = await query('favorites', 'getFavorites');

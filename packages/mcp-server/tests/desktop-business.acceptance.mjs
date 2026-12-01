@@ -33,11 +33,28 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
       if (request.url === '/v1/models') {
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ object: 'list', data: [{ id: 'fixture-model', object: 'model' }] })); return;
       }
+      if (request.url === '/ark/contents/generations/tasks?page_size=1' && request.method === 'GET') {
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ items: [] })); return;
+      }
+      if (request.url === '/ark/contents/generations/tasks' && request.method === 'POST') {
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: 'vid-task-1' })); return;
+      }
+      if (request.url === '/ark/contents/generations/tasks/vid-task-1' && request.method === 'GET') {
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          id: 'vid-task-1', status: 'succeeded',
+          content: { video_url: 'https://video.example.invalid/out.mp4' },
+          usage: { completion_tokens: 1000, total_tokens: 1000 },
+        })); return;
+      }
       if (fail) {
         response.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: credential } }));
         return;
       }
-      const answer = evaluate ? JSON.stringify(evaluation) : hold ? 'partial retained' : 'Synthetic optimized prompt';
+      const isVideoUnderstand = Array.isArray(body.messages) && body.messages.some(m =>
+        Array.isArray(m.content) && m.content.some(part => part.type === 'video_url'));
+      const answer = evaluate ? JSON.stringify(evaluation)
+        : isVideoUnderstand ? JSON.stringify({ prompt: 'A cat leaps onto a wooden desk in warm morning light.' })
+        : hold ? 'partial retained' : 'Synthetic optimized prompt';
       if (!body.stream) {
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: 'fixture', model: body.model,
           choices: [{ index: 0, message: { role: 'assistant', content: answer }, finish_reason: 'stop' }] })); return;
@@ -59,6 +76,13 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   const modelConfigs = JSON.parse(await profiles.provider.getItem('models'));
   modelConfigs.second = { ...modelConfigs.fixture, id: 'second', name: 'Second isolated model', modelId: 'fixture-second',
     modelMeta: { ...modelConfigs.fixture.modelMeta, id: 'fixture-second' } };
+  modelConfigs['chatgpt-subscription:acct-1'] = {
+    id: 'chatgpt-subscription:acct-1', name: 'ChatGPT Subscription', enabled: true,
+    providerId: 'chatgpt-subscription', modelId: 'gpt-5',
+    providerMeta: { id: 'chatgpt-subscription', requiresApiKey: false },
+    modelMeta: { id: 'gpt-5', providerId: 'chatgpt-subscription', parameterDefinitions: [], capabilities: { supportsTools: false, supportsReasoning: false } },
+    connectionConfig: { subscriptionRef: 'acct-1' }, paramOverrides: {},
+  };
   await profiles.provider.setItem('models', JSON.stringify(modelConfigs));
   const guard = join(root, 'loopback.cjs');
   await writeFile(guard, `const original = global.fetch; global.fetch = (input, options) => {
@@ -182,10 +206,76 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   assert.equal(connected.status, 'succeeded'); assert.equal(connected.output.connected, true);
   const discovered = await finish((await start({ kind: 'model-list', request: { modelKey: 'fixture' } }, 'model-list-once')).id);
   assert.equal(discovered.status, 'succeeded', JSON.stringify(discovered));
+
+  // ChatGPT subscription connection fails fast with an explicit diagnostic code.
+  const subDenied = await call('po_runs_start', {
+    connectionId,
+    expectedRevision: (await query('favorites', 'getFavorites')).revision,
+    requestKey: 'chatgpt-sub-denied',
+    input: { kind: 'test', request: { modelKey: 'chatgpt-subscription:acct-1', userPrompt: 'hi' } },
+  });
+  assert.equal(subDenied.failed, true);
+  assert.equal(subDenied.error.code, 'SUBSCRIPTION_AUTH_UNAVAILABLE');
+  assert.match(subDenied.error.message, /API-key/i);
+
+  // Video model management, test, video-understand -> video optimize (history type) -> iterate -> prompt-only evaluate -> video generation.
+  await mutate('videoModels', 'addConfig', [{
+    id: 'ark-loopback', providerId: 'ark', name: 'Loopback Ark', modelId: 'doubao-seedance-2-0-fast-260128',
+    baseURL: origin + '/ark', apiKey: credential, enabled: true,
+  }], 'add-video-model');
+  const videoConn = await finish((await start({ kind: 'video-model-test', request: { configId: 'ark-loopback' } }, 'video-model-test-once')).runId);
+  assert.equal(videoConn.status, 'succeeded', JSON.stringify(videoConn));
+  assert.equal(videoConn.output.connected, true);
+
+  const inlineBytes = 'GkXfow==';
+  const replicated = await finish((await start({
+    kind: 'video-understand',
+    request: { modelKey: 'fixture', video: { kind: 'inline', mimeType: 'video/webm', data: inlineBytes } },
+  }, 'video-understand-once')).runId);
+  assert.equal(replicated.status, 'succeeded', JSON.stringify(replicated));
+  assert.equal(replicated.output, 'A cat leaps onto a wooden desk in warm morning light.');
+  assert.equal(JSON.stringify(replicated.input).includes(inlineBytes), false);
+
+  const videoOpt = await finish((await start({
+    kind: 'optimize',
+    inputRunId: replicated.runId,
+    request: { optimizationMode: 'user', modelKey: 'fixture', templateId: 'video-natural' },
+  }, 'video-opt-once')).runId);
+  assert.equal(videoOpt.status, 'succeeded', JSON.stringify(videoOpt));
+  const savedVideoHistory = await call('po_runs_save', { connectionId, runId: videoOpt.runId, target: 'history' });
+  const savedVideoChain = (await query('history', 'getChain', [savedVideoHistory.historyChainId])).result;
+  assert.equal(savedVideoChain.rootRecord.type, 'videoOptimize');
+
+  const chainedIterate = await finish((await start({
+    kind: 'iterate',
+    inputRunId: videoOpt.runId,
+    request: { iterateInput: 'Make camera pan slower', modelKey: 'fixture', templateId: 'video-feedback' },
+  }, 'video-iterate-once')).runId);
+  assert.equal(chainedIterate.status, 'succeeded', JSON.stringify(chainedIterate));
+
+  evaluate = true;
+  const videoEval = await finish((await start({
+    kind: 'evaluate',
+    inputRunId: videoOpt.runId,
+    request: { type: 'prompt-only', evaluationModelKey: 'fixture', mode: { functionMode: 'video', subMode: 'create' } },
+  }, 'video-eval-once')).runId);
+  assert.equal(videoEval.status, 'succeeded', JSON.stringify(videoEval));
+  assert.equal(videoEval.output.score.overall, 88);
+  evaluate = false;
+
+  const videoGen = await finish((await start({
+    kind: 'video',
+    inputRunId: videoOpt.runId,
+    request: { configId: 'ark-loopback', params: { duration: 4, resolution: '480p', ratio: '16:9' } },
+  }, 'video-gen-once')).runId);
+  assert.equal(videoGen.status, 'succeeded', JSON.stringify(videoGen));
+  assert.equal(videoGen.output.taskId, 'vid-task-1');
+  assert.equal(videoGen.output.videoUrl, 'https://video.example.invalid/out.mp4');
+
   for (const runId of [optimized.id, tested.id, evaluated.id]) assert.equal((await call('po_runs_save', { connectionId, runId })).saved, true);
   await client.close(); await transport.close(); connectionId = await connect();
   const savedRuns = (await call('po_runs_list', { connectionId, savedOnly: true })).runs;
-  assert.equal(savedRuns.length, 3);
+  assert.equal(savedRuns.length, 4);
   assert.ok(savedRuns.every(run => run.runId === run.id));
   assert.equal((await call('po_runs_get', { connectionId, runId: evaluated.id })).output.score.overall, 88);
   hold = true;

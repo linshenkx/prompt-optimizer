@@ -5,7 +5,7 @@ import { version } from '../package.json';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import {
-  assertJson, BrowserBridgeError, productBusinessCatalog, publicBrowserError, type BrowserAccess,
+  assertJson, BrowserBridgeError, BUSINESS_ERROR_HINTS, productBusinessCatalog, publicBrowserError, type BrowserAccess,
 } from '@prompt-optimizer/core/bridge-protocol';
 import { createBrowserTransport } from './browser-transport.js';
 import { browserSourceId, createBrowserRegistry } from './browser-source-registry.js';
@@ -36,6 +36,7 @@ function tool(name: string, description: string, properties: Record<string, obje
 }
 
 const PRODUCT_ERROR_HINTS: Readonly<Record<string, string>> = {
+  ...BUSINESS_ERROR_HINTS,
   BUSINESS_ACCESS_REQUIRED: 'Write access is required. Open a write connection with po_sources_open({ access: "write" }) (for browser sources, authorize with access: "write" first).',
   ACCESS_MISMATCH: 'Source is already open with a different access mode. Call po_sources_close on the existing connection first, then call po_sources_open with the desired access ("read" or "write").',
   SOURCE_NOT_FOUND: 'Unknown sourceId. Call po_sources_list to inspect available sources, or omit sourceId in po_sources_open to use defaultSourceId.',

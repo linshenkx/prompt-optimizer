@@ -44,8 +44,8 @@ HTTPS 部署需要包含网页授权组件，并允许网页连接本机 MCP 的
 | `favorites` | 收藏查询/搜索、增改删、使用次数、版本切换/删除；分类与标签管理；导入校验/导入/导出 |
 | `assets`（只读） | `listAssets`、`listAssetVersions`、`getAssetVersion`；精确选择收藏、资产和版本 |
 | `templates` | 模板列表、类型过滤、读取、保存、删除、单模板导入导出及内置模板语言 |
-| `models` / `imageModels` | 已保存的文本/图像模型配置增改删、文本模型启停 |
-| `providers` / `imageProviders` | 提供商元数据和静态模型目录；动态发现及连接测试见 runs |
+| `models` / `imageModels` / `videoModels` | 已保存的文本/图像/视频模型配置增改删、启停及视频预估费用 `estimateCost` |
+| `providers` / `imageProviders` / `videoProviders` | 提供商元数据和静态模型目录（含视频参数规格）；动态发现及连接测试见 runs |
 | `contexts` | 多消息上下文的列表、创建、复制、改名、保存/更新、删除、当前上下文及导入导出 |
 | `history` | 优化记录与迭代链的列表、读取、新建、追加、删除和清空 |
 | `variables` | 全局变量的列表、读取、设置和删除；与 UI 共用名称规则，不覆盖其余变量管理状态 |
@@ -79,13 +79,16 @@ HTTPS 部署需要包含网页授权组件，并允许网页连接本机 MCP 的
 | `extract-variables` | `promptContent, extractionModelKey, existingVariableNames?` |
 | `generate-variable-values` | `promptContent, variables, generationModelKey, contextVariables?` |
 | `model-list` / `model-test` | `modelKey`；复用已存连接的动态发现/连接检查 |
-| `image-model-list` / `image-model-test` | `modelKey` 为已存图像配置 ID |
-| `image` | 原 `ImageRequest`：`prompt, configId, inputImage?/inputImages?, modelId?` |
+| `image-model-list` / `image-model-test` | `modelKey`（或 `configId`）为已存图像配置 ID |
+| `image` | 原 `ImageRequest`：`prompt, configId`（或 `modelKey`），可选 `inputImage?/inputImages?, modelId?` |
 | `image-understand` | `modelKey` 加原图片理解请求的字段，连接配置由已存模型注入 |
+| `video-model-test` | `configId`（或 `modelKey`）为已存视频模型配置 ID |
+| `video-understand` | `modelKey, video: { kind: "url", url } \| { kind: "inline", mimeType, data }, prompt?`；省略 `prompt` 时默认使用内置视频复刻模板并提取提示词正文 |
+| `video` | `prompt, configId`（或 `modelKey`），可选 `modelId?, capabilityMode?, params?, references?`；默认超时 300 秒、不自动重试，返回临时 `videoUrl / expiresAt / usage`（不保存视频字节） |
 
-`source` 是 `{favoriteId, assetId, versionId, expectedRevision}`，必须来自当前连接重新查询的资产目录。它可替代 optimize 的 targetPrompt、iterate 的 originalPrompt、test 的指定 promptField（默认 systemPrompt）或 evaluate 的工作提示词。`test-batch` 在每个候选里分别放 `source/promptField`。版本或 revision 不匹配即拒绝，不偷偷换用当前版本。test 的变量先校验再一次性替换，值中的占位符不会递归展开。
+`source` 是 `{favoriteId, assetId, versionId, expectedRevision}`，必须来自当前连接重新查询的资产目录。它可替代 optimize 的 targetPrompt、iterate 的 originalPrompt、test 的指定 promptField（默认 systemPrompt）、image/video 的 prompt 或 evaluate 的工作提示词。`test-batch` 在每个候选里分别放 `source/promptField`。版本或 revision 不匹配即拒绝，不偷偷换用当前版本。test 的变量先校验再一次性替换，值中的占位符不会递归展开。
 
-`inputRunId` 可以将成功优化的文本直接交给 test，或将成功测试的原输入/输出快照交给 result 评估。先 `po_runs_start`（返回 `{ id, runId, status, updatedAt, ... }`，其中 `id` 与 `runId` 等价，后续传入 `po_runs_get/save/cancel/delete` 的 `runId` 参数），再轮询 `po_runs_get`；成功启动不代表执行成功。`status` 进行中为 `running`，终态为 `succeeded`、`failed`、`cancelled` 或 `interrupted`（不是 `completed`）。任务在当前 MCP 进程内执行，客户端须保持连接直至轮询到终态；提前退出或断开客户端会主动中止未完成任务并返回 `SOURCE_CLOSING`。批次顶层 succeeded 代表编排结束，还须检查每个候选的 status。取消会保留已收到的文本，但不能保证服务商停止已提交的工作/计费。失败不伪装成成功结果。
+`inputRunId` 可以将成功产出的文本（`optimize / iterate / video-understand` 等）直接串联交给 `test`、`optimize`、`iterate`、`image`、`video` 或 `evaluate`（含 `prompt-only` 和由 `test` 串联的 `result` 评估）。先 `po_runs_start`（返回 `{ id, runId, status, updatedAt, ... }`，其中 `id` 与 `runId` 等价，后续传入 `po_runs_get/save/cancel/delete` 的 `runId` 参数），再轮询 `po_runs_get`；成功启动不代表执行成功。`status` 进行中为 `running`，终态为 `succeeded`、`failed`、`cancelled` 或 `interrupted`（不是 `completed`）。任务在当前 MCP 进程内执行，客户端须保持连接直至轮询到终态；提前退出或断开客户端会主动中止未完成任务并返回 `SOURCE_CLOSING`。批次顶层 succeeded 代表编排结束，还须检查每个候选的 status。取消会保留已收到的文本（视频生成在模型支持取消时同步取消远端任务），但不能保证服务商停止已提交的工作/计费。失败不伪装成成功结果。各 `runKind` 的精确必填/选填字段见 `po_catalog` 返回的 `runContracts`。
 
 `po_runs_save` 默认将结果归档到当前资料，可用 `po_runs_list(savedOnly=true)` 与 `po_runs_get` 回看。要让优化或迭代结果随产品备份迁移，保存时传入 `target: "history"` 写入「历史记录」。也可通过 `po_mutate` 将定稿提示词写入「收藏夹」，随完整 ZIP 迁移。删除归档须带最新的 `expectedUpdatedAt`，删除后保留防重标记。最多可保留 200 条未删除记录，总载荷上限为 32 MiB，达到上限时返回错误。
 

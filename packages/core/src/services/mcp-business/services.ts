@@ -33,6 +33,20 @@ export function redactConfiguration(value: unknown): unknown {
   return value;
 }
 
+async function withVideoModelErrors<T>(action: () => Promise<T> | T): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof DesktopBusinessError) throw error;
+    const message = error instanceof Error ? error.message : '';
+    if (message === 'video.error.configMissing') throw new DesktopBusinessError('MODEL_NOT_FOUND');
+    if (message === 'video.error.configChanged') throw new DesktopBusinessError('REVISION_CONFLICT');
+    if (message === 'video.error.configInUse') throw new DesktopBusinessError('MODEL_IN_USE');
+    if (message === 'video.error.config' || message === 'video.error.baseURL') throw new DesktopBusinessError('INVALID_MODEL_CONFIG');
+    throw error;
+  }
+}
+
 export class BusinessStage implements core.IStorageProvider {
   readonly values: Snapshot;
   readonly observed = new Set<string>();
@@ -50,6 +64,13 @@ export class BusinessStage implements core.IStorageProvider {
           if (!parsed || typeof parsed !== 'object') throw new Error();
         } catch { throw new DesktopBusinessError('SOURCE_DATA_INVALID'); }
       }
+    }
+    const videoModelsRaw = original.get(`pref:${core.VIDEO_MODEL_PREFERENCE}`);
+    if (videoModelsRaw !== undefined) {
+      try {
+        const parsed: unknown = JSON.parse(videoModelsRaw);
+        if (parsed !== null && typeof parsed !== 'object') throw new Error();
+      } catch { throw new DesktopBusinessError('SOURCE_DATA_INVALID'); }
     }
   }
   async getItem(key: string): Promise<string | null> { this.observed.add(key); return this.values.get(key) ?? null; }
@@ -145,6 +166,68 @@ export class BusinessStage implements core.IStorageProvider {
       case 'imageModels': {
         const manager = core.createImageModelManager(this, core.createImageAdapterRegistry());
         await manager.ensureInitialized(); return manager;
+      }
+      case 'videoProviders': return {
+        getAllProviders: () => Object.values(core.VIDEO_PROVIDERS),
+        getProvider: (id: string) => Object.prototype.hasOwnProperty.call(core.VIDEO_PROVIDERS, id)
+          ? core.VIDEO_PROVIDERS[id as core.VideoProviderId] : null,
+        getStaticModels: (providerId: string) => core.VIDEO_MODEL_SPECS
+          .filter(spec => spec.providerId === providerId)
+          .map(({ id, providerId: pid, name, descriptionKey, legacy, capabilities, params }) => ({
+            id, providerId: pid, name,
+            ...(descriptionKey ? { descriptionKey } : {}),
+            ...(legacy ? { legacy } : {}),
+            capabilities, params,
+          })),
+      };
+      case 'videoModels': {
+        const preferences = await typed<core.IPreferenceService>('settings');
+        const manager = new core.VideoModelManager(preferences);
+        return {
+          getAllConfigs: () => withVideoModelErrors(() => manager.listModels()),
+          getEnabledConfigs: () => withVideoModelErrors(async () => (await manager.listModels()).filter(item => item.enabled && item.configured)),
+          getConfig: (id: string) => withVideoModelErrors(() => manager.getConfig(id)),
+          addConfig: (config: core.VideoModelConfig) => withVideoModelErrors(async () => {
+            if (!config || typeof config !== 'object' || typeof config.id !== 'string') throw new DesktopBusinessError('INVALID_MODEL_CONFIG');
+            const existing = (await manager.listModels()).some(item => item.id === config.id);
+            if (existing) throw new DesktopBusinessError('MODEL_ALREADY_EXISTS');
+            await manager.saveConfig(config, null);
+          }),
+          updateConfig: (id: string, updates: Partial<core.VideoModelConfig>) => withVideoModelErrors(async () => {
+            if (typeof id !== 'string' || !updates || typeof updates !== 'object' || Array.isArray(updates)) {
+              throw new DesktopBusinessError('INVALID_MODEL_CONFIG');
+            }
+            const existing = await manager.getConfig(id);
+            await manager.saveConfig({ ...existing, ...updates, id }, existing);
+          }),
+          setEnabled: (id: string, enabled: boolean) => withVideoModelErrors(async () => {
+            if (typeof enabled !== 'boolean') throw new DesktopBusinessError('INVALID_INPUT');
+            await manager.setEnabled(id, enabled);
+          }),
+          deleteConfig: (id: string) => withVideoModelErrors(() => manager.removeConfig(id)),
+          estimateCost: (id: string, options?: Record<string, unknown>) => withVideoModelErrors(async () => {
+            if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options))) {
+              throw new DesktopBusinessError('INVALID_INPUT');
+            }
+            const saved = await manager.getConfig(id);
+            const effective = typeof options?.modelId === 'string'
+              ? core.resolveVideoConfigModel(saved, options.modelId) : saved;
+            if (!effective) throw new DesktopBusinessError('MODEL_NOT_FOUND');
+            const spec = core.getVideoModelSpec(effective.modelId, effective.providerId);
+            if (!spec) throw new DesktopBusinessError('MODEL_NOT_FOUND');
+            const references = Array.isArray(options?.references) ? options.references as core.VideoReference[] : [];
+            const mode = (options?.capabilityMode as core.VideoCapabilityMode | undefined) ?? core.inferVideoCapabilityMode(references);
+            const compatibility = core.checkVideoInputCompatibility(spec, mode, references);
+            const draft = options?.params && typeof options.params === 'object' && !Array.isArray(options.params)
+              ? options.params as core.VideoParams : {};
+            const { params } = core.resolveVideoParams(spec, draft, { mode, images: references });
+            const estimate = spec.pricing.estimate(params, { mode, images: references, baseURL: effective.baseURL });
+            return {
+              configId: id, providerId: effective.providerId, modelId: effective.modelId,
+              capabilityMode: mode, compatible: compatibility.compatible, resolvedParams: params, estimate,
+            };
+          }),
+        };
       }
       case 'templates': {
         const language = core.createTemplateLanguageService(await typed<core.IPreferenceService>('settings'));
