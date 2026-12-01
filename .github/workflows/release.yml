@@ -231,6 +231,106 @@ jobs:
             --repo "${{ github.repository }}" \
             --clobber
 
+  # 构建 Windows ARM64 版本
+  build-windows-arm64:
+    needs: [prepare-release]
+    runs-on: windows-11-arm
+    permissions:
+      contents: write
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare-release.outputs.source_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+
+      - name: 设置 Node.js 环境
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: 动态配置 package.json
+        shell: pwsh
+        run: |
+          $pkgPath = "packages/desktop/package.json"
+          $pkgJson = Get-Content $pkgPath -Raw | ConvertFrom-Json
+          $tagVersion = "${{ needs.prepare-release.outputs.version_no_prefix }}"
+
+          Write-Host "✅ Set version to: $tagVersion"
+
+          $repoUrl = "https://github.com/${{ github.repository }}.git"
+          $pkgJson.version = $tagVersion
+          $pkgJson.repository.url = $repoUrl
+
+          $repoInfo = "${{ github.repository }}".split("/")
+          $repoOwner = $repoInfo[0]
+          $repoName = $repoInfo[1]
+          $pkgJson.build.publish.owner = $repoOwner
+          $pkgJson.build.publish.repo = $repoName
+
+          $pkgJson | ConvertTo-Json -Depth 10 | Set-Content $pkgPath -Encoding UTF8
+
+          Write-Host ""
+          Write-Host "📋 Configuration Summary:"
+          Write-Host "   Version: $tagVersion"
+          Write-Host "   Type: ${{ needs.prepare-release.outputs.version_type }}"
+          Write-Host "   Repository: $repoUrl"
+          Write-Host "   Owner: $repoOwner"
+          Write-Host "   Repo: $repoName"
+          Write-Host "   Private: false (fixed)"
+          Write-Host "   Prerelease: ${{ needs.prepare-release.outputs.is_prerelease }}"
+
+      - name: 安装依赖
+        run: pnpm install
+
+      - name: 构建 Desktop 应用
+        run: pnpm build:desktop:ci
+
+      - name: 验证构建产物
+        shell: bash
+        run: |
+          echo "Checking build artifacts..."
+          ls -la packages/desktop/dist/ || echo "No dist directory found"
+
+          exe_files=$(find packages/desktop/dist -name "*.exe" 2>/dev/null | wc -l)
+          zip_files=$(find packages/desktop/dist -name "*.zip" 2>/dev/null | wc -l)
+          blockmap_files=$(find packages/desktop/dist -name "*.blockmap" 2>/dev/null | wc -l)
+
+          echo "Found $exe_files .exe files, $zip_files .zip files, and $blockmap_files .blockmap files"
+
+          if [ "$exe_files" -eq 0 ] || [ "$zip_files" -eq 0 ] || [ "$blockmap_files" -eq 0 ]; then
+            echo "Error: Windows build is missing required release artifacts (.exe, .zip, or .blockmap)"
+            echo "Directory contents:"
+            find packages/desktop/dist -type f 2>/dev/null || echo "Directory not found or empty"
+            exit 1
+          fi
+
+          echo "Build artifacts verification passed"
+
+      - name: 清理调试文件
+        shell: bash
+        run: find packages/desktop/dist -type f -name "builder-debug.yml" -delete
+
+      - name: 直接上传 Windows ARM64 Release Assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          gh release upload "$VERSION" \
+            packages/desktop/dist/PromptOptimizer-*.exe \
+            packages/desktop/dist/PromptOptimizer-*.zip \
+            packages/desktop/dist/*.blockmap \
+            --repo "${{ github.repository }}" \
+            --clobber
+
   # 构建 macOS 版本
   build-macos:
     needs: [prepare-release]
@@ -528,7 +628,7 @@ jobs:
             --clobber
 
   publish-docker:
-    needs: [prepare-release, build-windows, build-macos, build-linux, build-extension]
+    needs: [prepare-release, build-windows, build-windows-arm64, build-macos, build-linux, build-extension]
     permissions:
       # GitHub only exposes draft releases to callers with repository write access.
       contents: write
