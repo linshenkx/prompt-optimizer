@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { imagePromptCompositionTemplate } from '../../../src/services/template/default-templates/image-prompt-composition'
-import { imagePromptMigrationTemplate } from '../../../src/services/template/default-templates/image-prompt-migration'
+import {
+  imagePromptCompositionTemplate,
+  imagePromptCompositionTemplateEn,
+} from '../../../src/services/template/default-templates/image-prompt-composition'
+import {
+  imagePromptMigrationTemplate,
+  imagePromptMigrationTemplateEn,
+} from '../../../src/services/template/default-templates/image-prompt-migration'
 import { TemplateProcessor } from '../../../src/services/template/processor'
 
 function collectContent(template: typeof imagePromptCompositionTemplate): string {
@@ -77,5 +83,23 @@ describe('image reference prompt contracts', () => {
     expect(systemPrompt).toContain('{{变量名}}')
     expect(systemPrompt).toContain('双花括号形式')
     expect(systemPrompt).toContain('禁止输出 {变量}、「变量」')
+  })
+
+  it.each([
+    imagePromptCompositionTemplate,
+    imagePromptCompositionTemplateEn,
+    imagePromptMigrationTemplate,
+    imagePromptMigrationTemplateEn,
+  ])('passes the user prompt through without HTML escaping ($id, $metadata.language)', (template) => {
+    const prompt = `A shop sign reading "Tom & Jerry's" <neon>`
+    const messages = TemplateProcessor.processTemplate(template, {
+      generationGoal: 'text-to-image reference generation',
+      originalPrompt: prompt,
+      promptRequirement: prompt,
+    })
+    const userPrompt = messages.find((message) => message.role === 'user')?.content ?? ''
+
+    expect(userPrompt).toContain(prompt)
+    expect(userPrompt).not.toContain('&amp;')
   })
 })

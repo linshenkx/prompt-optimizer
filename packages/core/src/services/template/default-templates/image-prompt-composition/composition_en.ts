@@ -52,7 +52,7 @@ Current workflow mode: {{generationGoal}}`
       content: `Please use this reference image to directly return the final result.
 
 Additional requirements:
-- {{promptRequirement}}
+- {{{promptRequirement}}}
 - Translate the visual style into structured JSON data: color, layout, composition, effects, materials, lighting, camera feel, and layout relationships. Capture as many visible details as possible so this type of image can be reconstructed.
 - The result should read like reconstruction instructions, not like a more glamorous rewritten prompt.
 - If variableization would weaken fidelity, skip variables entirely; if there are obvious reusable control slots that do not hurt reconstruction, you may include 1 to 3 of them.`
