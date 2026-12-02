@@ -198,16 +198,24 @@ jobs:
           echo "Checking build artifacts..."
           ls -la packages/desktop/dist/ || echo "No dist directory found"
 
-          exe_files=$(find packages/desktop/dist -name "*.exe" 2>/dev/null | wc -l)
-          zip_files=$(find packages/desktop/dist -name "*.zip" 2>/dev/null | wc -l)
-          blockmap_files=$(find packages/desktop/dist -name "*.blockmap" 2>/dev/null | wc -l)
+          for arch in x64 arm64; do
+            exe_count=$(find packages/desktop/dist -maxdepth 1 -name "PromptOptimizer-*-win-${arch}.exe" 2>/dev/null | wc -l)
+            zip_count=$(find packages/desktop/dist -maxdepth 1 -name "PromptOptimizer-*-win-${arch}.zip" 2>/dev/null | wc -l)
+            blockmap_count=$(find packages/desktop/dist -maxdepth 1 -name "PromptOptimizer-*-win-${arch}.exe.blockmap" 2>/dev/null | wc -l)
+            echo "Arch ${arch}: exe=${exe_count}, zip=${zip_count}, blockmap=${blockmap_count}"
 
-          echo "Found $exe_files .exe files, $zip_files .zip files, and $blockmap_files .blockmap files"
+            if [ "$exe_count" -eq 0 ] || [ "$zip_count" -eq 0 ] || [ "$blockmap_count" -eq 0 ]; then
+              echo "Error: Windows ${arch} build is missing required release artifacts (.exe, .zip, or .exe.blockmap)"
+              find packages/desktop/dist -maxdepth 1 -type f 2>/dev/null || true
+              exit 1
+            fi
+          done
 
-          if [ "$exe_files" -eq 0 ] || [ "$zip_files" -eq 0 ] || [ "$blockmap_files" -eq 0 ]; then
-            echo "Error: Windows build is missing required release artifacts (.exe, .zip, or .blockmap)"
-            echo "Directory contents:"
-            find packages/desktop/dist -type f 2>/dev/null || echo "Directory not found or empty"
+          if [ ! -f packages/desktop/dist/latest.yml ] || \
+             ! grep -q -- "-win-x64.exe" packages/desktop/dist/latest.yml || \
+             ! grep -q -- "-win-arm64.exe" packages/desktop/dist/latest.yml; then
+            echo "Error: latest.yml is missing or does not contain both win-x64 and win-arm64 installer entries"
+            cat packages/desktop/dist/latest.yml 2>/dev/null || true
             exit 1
           fi
 
@@ -597,7 +605,8 @@ jobs:
           RELEASE_IS_DRAFT=$(echo "$RELEASE_JSON" | jq -r '.isDraft')
           RELEASE_IS_PRERELEASE=$(echo "$RELEASE_JSON" | jq -r '.isPrerelease')
           RELEASE_ASSET_NAMES=$(echo "$RELEASE_JSON" | jq -r '.assets[].name')
-          WINDOWS_BLOCKMAP_COUNT=$(echo "$RELEASE_ASSET_NAMES" | grep -Ec '^PromptOptimizer-.*-win-.*\.exe\.blockmap$' || true)
+          WINDOWS_X64_BLOCKMAP_COUNT=$(echo "$RELEASE_ASSET_NAMES" | grep -Ec '^PromptOptimizer-.*-win-x64\.exe\.blockmap$' || true)
+          WINDOWS_ARM64_BLOCKMAP_COUNT=$(echo "$RELEASE_ASSET_NAMES" | grep -Ec '^PromptOptimizer-.*-win-arm64\.exe\.blockmap$' || true)
           MAC_ZIP_BLOCKMAP_COUNT=$(echo "$RELEASE_ASSET_NAMES" | grep -Ec '^PromptOptimizer-.*-mac-.*\.zip\.blockmap$' || true)
           EXTENSION_ZIP_COUNT=$(echo "$RELEASE_ASSET_NAMES" | grep -Ec '^PromptOptimizer-chrome-extension-v?[0-9]+\.[0-9]+\.[0-9]+.*\.zip$' || true)
 
@@ -621,8 +630,8 @@ jobs:
             exit 1
           fi
 
-          if [ "$WINDOWS_BLOCKMAP_COUNT" -lt 1 ]; then
-            echo "Release is missing Windows differential-update blockmap assets"
+          if [ "$WINDOWS_X64_BLOCKMAP_COUNT" -lt 1 ] || [ "$WINDOWS_ARM64_BLOCKMAP_COUNT" -lt 1 ]; then
+            echo "Release is missing Windows x64 or arm64 differential-update blockmap assets"
             echo "$RELEASE_ASSET_NAMES"
             exit 1
           fi

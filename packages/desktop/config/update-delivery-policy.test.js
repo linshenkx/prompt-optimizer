@@ -33,6 +33,7 @@ test('macOS uses manual release delivery with runtime details', () => {
 test('Windows and Linux keep in-app update delivery', () => {
   for (const [platform, arch] of [
     ['win32', 'x64'],
+    ['win32', 'arm64'],
     ['linux', 'arm64'],
   ]) {
     const policy = getUpdateDeliveryPolicy({ platform, arch, repositoryInfo });
