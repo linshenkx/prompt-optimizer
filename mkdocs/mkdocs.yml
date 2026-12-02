@@ -81,6 +81,7 @@ plugins:
                 - 文生图工作区: image/text2image-workspace.md
                 - 图生图工作区: image/image2image-workspace.md
                 - 多图生图工作区: image/multiimage-workspace.md
+                - 视频工作区: video/video-workspace.md
                 - 竞技场: advanced/arena.md
             - 通用能力:
                 - 模板管理: basic/templates.md
@@ -148,6 +149,7 @@ plugins:
                 - Text-to-Image Workspace: image/text2image-workspace.md
                 - Image-to-Image Workspace: image/image2image-workspace.md
                 - Multi-Image Workspace: image/multiimage-workspace.md
+                - Video Workspace: video/video-workspace.md
                 - Arena: advanced/arena.md
             - General Capabilities:
                 - Template Management: basic/templates.md

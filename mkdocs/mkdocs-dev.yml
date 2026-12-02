@@ -62,6 +62,7 @@ plugins:
                     - 变量管理: advanced/variables.md
                     - 上下文管理: advanced/context.md
                     - 工具调用: advanced/tools.md
+                    - 视频工作区: video/video-workspace.md
                     - 竞技场: advanced/arena.md
                 - 辅助功能:
                     - 变量智能填充: auxiliary/smart-fill.md
@@ -110,6 +111,7 @@ plugins:
                     - Variable Management: advanced/variables.md
                     - Tool Calling: advanced/tools.md
                     - Context Management: advanced/context.md
+                    - Video Workspace: video/video-workspace.md
                     - Arena: advanced/arena.md
                 - Auxiliary Features:
                     - Smart Variable Fill: auxiliary/smart-fill.md

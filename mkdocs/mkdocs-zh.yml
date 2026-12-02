@@ -80,6 +80,7 @@ nav:
       - 文生图工作区: image/text2image-workspace.md
       - 图生图工作区: image/image2image-workspace.md
       - 多图生图工作区: image/multiimage-workspace.md
+      - 视频工作区: video/video-workspace.md
       - 竞技场: advanced/arena.md
   - 通用能力:
       - 模板管理: basic/templates.md

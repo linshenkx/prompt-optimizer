@@ -8,7 +8,7 @@ This guide starts with model setup and ends with an improved prompt you can copy
 ## 1. Connect a text model
 
 1. Open the [online optimizer](https://prompt.always200.com/#/basic/user) or the desktop app.
-2. Click **Model Manager** at the top. Stay on **Text Models** and click **Add**.
+2. Click **Model Connections** at the top. Stay on **Text** and click **Add Connection**.
 3. Enter a display name, choose a provider for which you have an API key, enter the key, and select a model your account can use. For a built-in official provider, keep the automatically filled API URL at first.
 4. Click **Test Connection**. When it succeeds, click **Create** and make sure the model is enabled.
 
@@ -38,7 +38,10 @@ The screenshot shows a real optimization and test run. Check dates, times, lengt
 
 The output here is an **improved task instruction**, not the finished email. To see an email generated from that instruction inside Prompt Optimizer, run a test on the right.
 
-If **Optimize** is unavailable, check that the original prompt has text and that an enabled **Optimization Model** is selected. If a request fails, return to Model Manager and test the connection again; see [Troubleshooting](../help/troubleshooting.md).
+!!! tip "Right-side testing: User Prompt vs. System Prompt"
+    In **User Prompt Optimization**, your prompt is already a complete task instruction and can be run directly on the right. If you switch to **System Prompt Optimization**, your prompt defines a role and rules, so you also need to provide a **Sample User Input** on the right to simulate a real request.
+
+If **Optimize** is unavailable, check that the original prompt has text and that an enabled **Optimization Model** is selected. If a request fails, return to **Model Connections** and test the connection again; see [Troubleshooting](../help/troubleshooting.md).
 
 ## What next?
 

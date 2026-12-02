@@ -11,6 +11,7 @@ For your first run, follow [Quick Start](quick-start.md) in **User Prompt Optimi
 | Generate an image from text | [Text-to-Image](../image/text2image-workspace.md) | A text model and an image model |
 | Generate from one input image | [Image-to-Image](../image/image2image-workspace.md) | An input image, a text model, and an image model |
 | Generate from several input images | [Multi-Image](../image/multiimage-workspace.md) | At least two input images and an image model that supports them |
+| Write or reverse-engineer video prompts and compare video outputs | [Video Workspace](../video/video-workspace.md) | A text model and a video model (plus a video understanding or image recognition model in Function Defaults for reference-video replication) |
 | Compare models or parameter settings on the same task | [Arena](../advanced/arena.md) | Shared input and a model selection for each column |
 
 **User prompt or system prompt?** “Write an email” is a concrete task for the user prompt workspace. “You are a support assistant; ask for the order number and never invent a refund policy” is a rule to apply across tasks, so use the system prompt workspace.
