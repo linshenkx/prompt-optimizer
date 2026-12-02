@@ -43,6 +43,31 @@ vi.mock('naive-ui', () => ({
     template: '<div class="n-space"><slot /></div>',
     props: ['justify', 'align', 'size', 'wrap']
   },
+  NFlex: {
+    name: 'NFlex',
+    template: '<div class="n-flex"><slot /></div>',
+    props: ['justify', 'align', 'vertical', 'size', 'wrap']
+  },
+  NTooltip: {
+    name: 'NTooltip',
+    template: '<span class="n-tooltip"><slot name="trigger" /><slot /></span>',
+    props: ['trigger', 'overlayStyle', 'contentStyle', 'themeOverrides']
+  },
+  NIcon: {
+    name: 'NIcon',
+    template: '<span class="n-icon"><slot /></span>',
+    props: ['size']
+  },
+  useThemeVars: () => ({
+    value: {
+      popoverColor: '#fff',
+      textColor2: '#333',
+      boxShadow1: 'none',
+      boxShadow2: 'none',
+      borderRadius: '6px',
+      dividerColor: '#eee'
+    }
+  }),
   NText: {
     name: 'NText',
     template: '<span class="n-text"><slot /></span>',

@@ -29,7 +29,7 @@ const ROUTES: RouteCase[] = [
     subMode: 'system' as const,
     hashPath: '/#/basic/system',
     modelLabel: /优化模型|Optimization Model/i,
-    templateLabel: /优化提示词模板|Optimization Template/i,
+    templateLabel: /优化模板|優化範本|优化提示词模板|Optimization Template/i,
   },
   {
     name: 'basic-user',
@@ -37,7 +37,7 @@ const ROUTES: RouteCase[] = [
     subMode: 'user' as const,
     hashPath: '/#/basic/user',
     modelLabel: /优化模型|Optimization Model/i,
-    templateLabel: /优化提示词模板|Optimization Template/i,
+    templateLabel: /优化模板|優化範本|优化提示词模板|Optimization Template/i,
   },
   {
     name: 'pro-multi',
@@ -45,7 +45,7 @@ const ROUTES: RouteCase[] = [
     subMode: 'multi' as const,
     hashPath: '/#/pro/multi',
     modelLabel: /优化模型|Optimization Model/i,
-    templateLabel: /优化提示词模板|Optimization Template/i,
+    templateLabel: /优化模板|優化範本|优化提示词模板|Optimization Template/i,
   },
   {
     name: 'pro-variable',
@@ -53,7 +53,7 @@ const ROUTES: RouteCase[] = [
     subMode: 'variable' as const,
     hashPath: '/#/pro/variable',
     modelLabel: /优化模型|Optimization Model/i,
-    templateLabel: /优化提示词模板|Optimization Template/i,
+    templateLabel: /优化模板|優化範本|优化提示词模板|Optimization Template/i,
   },
   {
     name: 'image-text2image',
