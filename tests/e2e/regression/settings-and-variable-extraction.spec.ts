@@ -65,8 +65,8 @@ for (const compact of [true, false]) {
       })).toEqual(['light', 'en-US', 'en-US'])
       // Check the rendered language too: restoring only the Pinia snapshot
       // misses bootstrap consumers that still read the compatibility key.
-      await expect(page.getByTestId('basic-system-optimize-button')).toHaveText('Optimize')
-      const buttonBounds = await page.getByTestId('basic-system-optimize-button').evaluate(button => {
+      await expect(page.getByTestId('basic-user-optimize-button')).toHaveText('Optimize')
+      const buttonBounds = await page.getByTestId('basic-user-optimize-button').evaluate(button => {
         const outer = button.getBoundingClientRect()
         const range = document.createRange()
         range.selectNodeContents(button.querySelector('.n-button__content')!)

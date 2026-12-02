@@ -72,8 +72,8 @@ const modeGroups = [
   { id: 'video', label: 'nav.videoMode', items: [{ path: '/video/create', label: 'video.title' }] },
   { id: 'arena', label: 'arena.title', items: [{ path: '/arena', label: 'arena.title' }] },
   { id: 'basic', label: 'nav.basicMode', items: [
-    { path: '/basic/system', label: 'workspace.systemMode' },
     { path: '/basic/user', label: 'workspace.userMode' },
+    { path: '/basic/system', label: 'workspace.systemMode' },
   ] },
   { id: 'pro', label: 'nav.contextMode', items: [
     { path: '/pro/variable', label: 'contextMode.optimizationMode.variable' },

@@ -3,11 +3,11 @@ import { test, expect } from '../fixtures'
 test.describe('Model configuration smoke', () => {
   test('first-use model selector opens connections with switchable text, image, video, and function tabs', async ({ page }) => {
     await page.goto('/')
-    await expect(page.locator('[data-testid="workspace"][data-mode="basic-system"]')).toBeVisible({
+    await expect(page.locator('[data-testid="workspace"][data-mode="basic-user"]')).toBeVisible({
       timeout: 45000,
     })
 
-    const modelSelect = page.getByTestId('basic-system-model-select')
+    const modelSelect = page.getByTestId('basic-user-model-select')
     await modelSelect.click()
 
     const menu = page.locator('.text-model-menu:visible')

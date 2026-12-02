@@ -39,7 +39,7 @@ test.describe('Root route bootstrap', () => {
     await expect(page.locator('html')).toHaveAttribute('data-startup-database', 'waiting')
     await page.clock.fastForward(11_000)
     await page.evaluate(() => window.dispatchEvent(new Event('release-startup-database')))
-    await waitForWorkspace(page, 'basic-system')
+    await waitForWorkspace(page, 'basic-user')
     await expect(page.locator('html')).toHaveAttribute('data-favorite-image-store', 'waiting')
   })
 
@@ -47,8 +47,8 @@ test.describe('Root route bootstrap', () => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
 
-    // In a clean test DB, global-settings defaults to basic/system.
-    await waitForWorkspace(page, 'basic-system')
+    // In a clean test DB, global-settings defaults to basic/user.
+    await waitForWorkspace(page, 'basic-user')
   })
 
   test('explicit navigation is not overridden by bootstrap redirect', async ({ page }) => {

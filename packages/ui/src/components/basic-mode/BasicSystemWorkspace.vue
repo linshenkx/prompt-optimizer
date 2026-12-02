@@ -74,7 +74,7 @@
                         :selected-model="selectedOptimizeModelKeyModel"
                         test-id-prefix="basic-system"
                         :label="t('promptOptimizer.originalPrompt')"
-                        :placeholder="t('promptOptimizer.placeholder')"
+                        :placeholder="t('promptOptimizer.systemPromptPlaceholder')"
                         :model-label="t('promptOptimizer.optimizeModel')"
                         :template-label="t('promptOptimizer.templateLabel')"
                         :button-text="t('promptOptimizer.optimize')"

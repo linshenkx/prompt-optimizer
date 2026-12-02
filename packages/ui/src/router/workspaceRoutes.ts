@@ -1,6 +1,6 @@
 import type { SubModeKey } from '../stores/session/useSessionManager'
 
-export const DEFAULT_WORKSPACE_PATH = '/basic/system'
+export const DEFAULT_WORKSPACE_PATH = '/basic/user'
 
 export const WORKSPACE_SUB_MODE_KEYS: ReadonlyArray<SubModeKey> = [
   'arena',
@@ -74,5 +74,5 @@ export const getDefaultSubModeForWorkspaceMode = (mode: WorkspaceMode): string =
   if (mode === 'image') return 'text2image'
   if (mode === 'video') return 'create'
   if (mode === 'pro') return 'variable'
-  return 'system'
+  return 'user'
 }

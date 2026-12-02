@@ -6,11 +6,11 @@ const messages = {
     },
     "user": {
       "label": "Variable Mode",
-      "tooltip": "Optimize single user prompt, focus on variables and tools"
+      "tooltip": "Build reusable prompts with {'{{'}variables{'}}'} and test with different values on the right"
     },
     "system": {
       "label": "Multi-Message Mode",
-      "tooltip": "Optimize multiple system messages with full conversation management",
+      "tooltip": "Optimize and test a selected system/user message within a full multi-turn conversation",
       "selectMessageHint": "Select a system/user message to view its V0/V1 results"
     },
     "actions": {

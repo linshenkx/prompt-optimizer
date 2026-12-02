@@ -6,8 +6,16 @@
     size="small"
     class="optimization-mode-selector"
   >
-    <!-- 基础模式：系统 | 用户 -->
+    <!-- 基础模式：用户 | 系统 -->
     <template v-if="functionMode !== 'pro'">
+      <NRadioButton
+        data-testid="sub-mode-user"
+        value="user"
+        :title="userHelp"
+        @click="handleModeClick('user')"
+      >
+        {{ userLabel }}
+      </NRadioButton>
       <NRadioButton
         v-if="!hideSystemOption"
         data-testid="sub-mode-system"
@@ -16,14 +24,6 @@
         @click="handleModeClick('system')"
       >
         {{ systemLabel }}
-      </NRadioButton>
-      <NRadioButton
-        data-testid="sub-mode-user"
-        value="user"
-        :title="userHelp"
-        @click="handleModeClick('user')"
-      >
-        {{ userLabel }}
       </NRadioButton>
     </template>
     <!-- Pro 模式：变量 | 多对话 -->

@@ -105,7 +105,7 @@ const basicSubMode = computed<BasicSubMode>(() => {
         return rawSubMode as BasicSubMode
     }
 
-    return 'system' // 默认值
+    return 'user' // 默认值
 })
 
 const proSubMode = computed<ProSubMode>(() => {
@@ -139,7 +139,7 @@ const imageSubMode = computed<ImageSubMode>(() => {
 // ========================
 // 🔧 各模式的默认子模式（避免跨模式污染）
 const DEFAULT_SUB_MODES = {
-    basic: 'system',
+    basic: 'user',
     pro: 'variable',
     image: 'text2image',
     video: 'create'

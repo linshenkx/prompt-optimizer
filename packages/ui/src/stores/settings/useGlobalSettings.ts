@@ -30,7 +30,7 @@ const createDefaultState = (): GlobalSettingsState => ({
   preferredLanguage: 'zh-CN',
   builtinTemplateLanguage: 'zh-CN',
   functionMode: 'basic',
-  basicSubMode: 'system',
+  basicSubMode: 'user',
   proSubMode: 'variable',
   imageSubMode: 'text2image',
   lastActiveAt: Date.now(),

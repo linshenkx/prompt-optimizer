@@ -558,7 +558,7 @@ const parseRouteInfo = (path = activeWorkspaceContextPath.value) => {
   return {
     functionMode,
     basicSubMode:
-      (functionMode === 'basic' ? subMode : 'system') as 'system' | 'user',
+      (functionMode === 'basic' ? subMode : 'user') as 'system' | 'user',
     proSubMode:
       (functionMode === 'pro' ? subMode : 'variable') as 'multi' | 'variable',
     imageSubMode:

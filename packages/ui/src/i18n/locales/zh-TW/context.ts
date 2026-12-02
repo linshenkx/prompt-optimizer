@@ -6,11 +6,11 @@ const messages = {
     },
     "user": {
       "label": "變數模式",
-      "tooltip": "優化單條用戶提示詞，專注於變數和工具配置"
+      "tooltip": "用 {'{{'}變數{'}}'} 編寫可重複使用模板，在右側填入變數值測試"
     },
     "system": {
       "label": "多訊息模式",
-      "tooltip": "優化多條系統訊息，支援完整的對話管理",
+      "tooltip": "在多輪對話情境中，選定某條 system/user 訊息進行優化與測試",
       "selectMessageHint": "請選擇一條 system/user 訊息以查看 V0/V1 結果"
     },
     "actions": {

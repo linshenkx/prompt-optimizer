@@ -18,16 +18,16 @@ const messages = {
     },
     "title": "Test",
     "areaTitle": "Test Area",
-    "content": "Test Content",
-    "placeholder": "Enter content to test...",
+    "content": "Sample User Input",
+    "placeholder": "Enter a sample user message or material to run with the system prompt on the left (e.g., Translate this paragraph into English…)",
     "modes": {
       "simple": "Simple Mode",
       "conversation": "Conversation Mode"
     },
     "simpleMode": {
-      "label": "Test Content",
-      "placeholder": "Enter content to test...",
-      "help": ""
+      "label": "Sample User Input",
+      "placeholder": "Enter a sample user message or material to run with the system prompt on the left (e.g., Translate this paragraph into English…)",
+      "help": "Simulates a real user message to verify the system prompt on the left. To optimize and run a standalone task prompt directly, switch to User Prompt."
     },
     "image": {
       "attach": "Attach test image",

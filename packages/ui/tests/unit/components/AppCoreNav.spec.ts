@@ -127,7 +127,7 @@ describe('AppCoreNav', () => {
 
     wrapper.findComponent({ name: 'FunctionModeSelector' }).vm.$emit('change', 'basic')
 
-    expect(routerPush).toHaveBeenCalledWith('/basic/system')
+    expect(routerPush).toHaveBeenCalledWith('/basic/user')
   })
 
   it('can leave Favorites by selecting a different submode in the active workspace group', async () => {

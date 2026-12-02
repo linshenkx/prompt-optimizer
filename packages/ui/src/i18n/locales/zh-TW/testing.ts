@@ -18,16 +18,16 @@ const messages = {
     },
     "title": "測試",
     "areaTitle": "測試區域",
-    "content": "測試內容",
-    "placeholder": "請輸入要測試的內容...",
+    "content": "模擬使用者輸入",
+    "placeholder": "輸入模擬使用者傳給 AI 的問題或素材（將搭配左側系統提示詞一起執行，例如：請把這段話翻譯成英文…）",
     "modes": {
       "simple": "簡單模式",
       "conversation": "對話模式"
     },
     "simpleMode": {
-      "label": "測試內容",
-      "placeholder": "輸入要測試的內容...",
-      "help": ""
+      "label": "模擬使用者輸入",
+      "placeholder": "輸入模擬使用者傳給 AI 的問題或素材（將搭配左側系統提示詞一起執行，例如：請把這段話翻譯成英文…）",
+      "help": "用於模擬真實使用者輸入以驗證左側規則；若只想直接優化並測試單條提示詞，請切到「使用者提示詞」。"
     },
     "image": {
       "attach": "新增測試圖片",
