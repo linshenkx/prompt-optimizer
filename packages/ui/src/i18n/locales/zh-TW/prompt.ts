@@ -4,6 +4,7 @@ const messages = {
     "inputPlaceholder": "請輸入需要優化的prompt...",
     "optimize": "優化",
     "analyze": "分析",
+    "analyzeTooltip": "僅診斷目前提示詞本身的品質與改進建議，不會修改原文或呼叫右側測試",
     "analyzing": "分析中...",
     "history": "歷史紀錄",
     "save": "儲存提示詞",
@@ -25,7 +26,7 @@ const messages = {
     "contextManagement": "情境管理",
     "optimizationContext": "優化情境",
     "conversationContext": "對話情境",
-    "contextHelp": "在進階模式下，您可以新增對話情境來幫助AI更好地理解優化需求",
+    "contextHelp": "在情境模式下，您可以新增對話情境來幫助 AI 更好地理解優化需求",
     "contextTitle": "優化情境",
     "contextDescription": "為優化提供對話背景，幫助AI更好地理解優化目標",
     "enterPrompt": "輸入提示詞",
@@ -80,7 +81,7 @@ const messages = {
     "copyData": "複製資料",
     "importPlaceholder": "請貼上JSON格式的變數資料",
     "errors": {
-      "invalidName": "變數名稱必須以字母開頭，只能包含字母、數字和底線",
+      "invalidName": "變數名稱最多 50 個字元，支援中英文、數字、底線與連字號，不能以數字或 # / ^ ! > & 開頭，不能包含空白或花括號",
       "predefinedName": "不能使用預定義變數名稱",
       "duplicateName": "變數名稱已存在",
       "valueTooLong": "變數值過長（最大10,000字元）",
@@ -117,10 +118,10 @@ const messages = {
       "editTitle": "編輯變數",
       "variableName": "變數名稱",
       "variableNamePlaceholder": "例如：userName",
-      "variableNameHelp": "只能包含字母、數字和底線，且必須以字母或底線開頭",
+      "variableNameHelp": "支援中英文、數字、底線與連字號（最多 50 字元），不能以數字或 # / ^ ! > & 開頭，不能含空白或花括號",
       "variableValue": "變數值",
       "variableValuePlaceholder": "輸入變數的值...",
-      "variableValueHelp": "支援多行文字，最多5000個字元",
+      "variableValueHelp": "支援多行文字，最多 10,000 個字元",
       "preview": "預覽",
       "usage": "使用方式",
       "resolvedValue": "解析後的值",
@@ -130,7 +131,7 @@ const messages = {
         "namePredefined": "不能與預定義變數重名",
         "nameExists": "變數名稱已存在",
         "valueRequired": "變數值不能為空",
-        "valueTooLong": "變數值不能超過5000個字元"
+        "valueTooLong": "變數值不能超過 10,000 個字元"
       }
     },
     "preview": {
@@ -306,7 +307,7 @@ const messages = {
     "variableValuePlaceholder": "選中的文字內容",
     "variableType": "變數類型",
     "temporaryVariable": "臨時變數",
-    "temporaryVariableDesc": "僅目前測試，重新整理丟失",
+    "temporaryVariableDesc": "僅目前工作區有效，不影響其他工作區",
     "globalVariable": "全域變數",
     "globalVariableDesc": "永久儲存，所有會話共用",
     "replaceAll": "全部取代（共 {count} 處）",
@@ -341,7 +342,7 @@ const messages = {
     "applyToConversation": "套用到對話",
     "copy": "複製",
     "applyToTest": "套用到測試",
-    "appliedToTest": "已套用到進階測試，對話範本已自動配置",
+    "appliedToTest": "已套用到測試區，對話範本已自動配置",
     "optimizedPlaceholder": "優化後的提示詞將顯示在這裡...",
     "iterateDirection": "請輸入需要優化的方向：",
     "iteratePlaceholder": "例如：使提示詞更簡潔、增加特定功能描述等...",
@@ -349,8 +350,8 @@ const messages = {
     "saveChanges": "儲存修改",
     "saveChangesNote": "本地編輯已儲存",
     "unsavedChangesConfirm": "目前內容有未儲存的變更，切換版本將遺失這些內容。是否繼續？",
-    "iterateTitle": "迭代功能提示詞",
-    "selectIterateTemplate": "請選擇迭代提示詞：",
+    "iterateTitle": "選擇迭代範本",
+    "selectIterateTemplate": "請選擇迭代範本：",
     "diff": {
       "compare": "與上版對比",
       "exit": "退出對比",
@@ -358,7 +359,7 @@ const messages = {
       "disable": "關閉文字對比"
     },
     "error": {
-      "noTemplate": "請先選擇迭代提示詞",
+      "noTemplate": "請先選擇迭代範本",
       "noOptimizedPrompt": "請先優化提示詞"
     }
   },

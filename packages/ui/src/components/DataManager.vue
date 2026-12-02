@@ -12,6 +12,9 @@
       :segmented="true"
       @update:show="(value: boolean) => !value && close()"
     >
+      <template #header-extra>
+        <DocHelpButton topic="data" test-id="data-manager-help-button" />
+      </template>
       <div
         v-if="remoteProgress.active || isExporting || isImporting"
         class="task-global-progress"
@@ -98,6 +101,7 @@ import {
 } from 'naive-ui'
 import { useNaiveTheme } from '../composables/ui/useNaiveTheme'
 import NModal from './common/AdaptiveModal.vue'
+import DocHelpButton from './common/DocHelpButton.vue'
 import DeviceOverview from './data-manager/DeviceOverview.vue'
 import LocalFilesPanel from './data-manager/LocalFilesPanel.vue'
 import CloudBackupsPanel from './data-manager/CloudBackupsPanel.vue'

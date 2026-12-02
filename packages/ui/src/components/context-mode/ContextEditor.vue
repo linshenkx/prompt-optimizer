@@ -20,52 +20,58 @@
     >
         <!-- 顶部工具栏 -->
         <template #header-extra>
-            <NSpace
-                v-if="!onlyShowTab"
-                :size="buttonSize"
-                role="toolbar"
-                :aria-label="aria.getLabel('statisticsToolbar')"
-            >
-                <!-- 统计信息 -->
-                <NTag
-                    :size="tagSize"
-                    type="info"
-                    role="status"
-                    :aria-label="
-                        aria.getLabel(
-                            'messageCount',
-                            t('contextEditor.messageCount', { count: localState.messages.length }),
-                        )
-                    "
+            <NFlex align="center" :size="8">
+                <NSpace
+                    v-if="!onlyShowTab"
+                    :size="buttonSize"
+                    role="toolbar"
+                    :aria-label="aria.getLabel('statisticsToolbar')"
                 >
-                    {{ t('contextEditor.messageCount', { count: localState.messages.length }) }}
-                </NTag>
-                <NTag
-                    v-if="variableCount > 0"
-                    :size="tagSize"
-                    type="success"
-                    role="status"
-                    :aria-label="
-                        aria.getLabel('variableCount', t('contextEditor.variableCountLabel', { count: variableCount }))
-                    "
-                >
-                    {{ t('contextEditor.variableCountLabel', { count: variableCount }) }}
-                </NTag>
-                <NTag
-                    v-if="localState.tools.length > 0"
-                    :size="tagSize"
-                    type="primary"
-                    role="status"
-                    :aria-label="
-                        aria.getLabel(
-                            'toolCount',
-                            t('contextEditor.toolCountLabel', { count: localState.tools.length }),
-                        )
-                    "
-                >
-                    {{ t('contextEditor.toolCountLabel', { count: localState.tools.length }) }}
-                </NTag>
-            </NSpace>
+                    <!-- 统计信息 -->
+                    <NTag
+                        :size="tagSize"
+                        type="info"
+                        role="status"
+                        :aria-label="
+                            aria.getLabel(
+                                'messageCount',
+                                t('contextEditor.messageCount', { count: localState.messages.length }),
+                            )
+                        "
+                    >
+                        {{ t('contextEditor.messageCount', { count: localState.messages.length }) }}
+                    </NTag>
+                    <NTag
+                        v-if="variableCount > 0"
+                        :size="tagSize"
+                        type="success"
+                        role="status"
+                        :aria-label="
+                            aria.getLabel('variableCount', t('contextEditor.variableCountLabel', { count: variableCount }))
+                        "
+                    >
+                        {{ t('contextEditor.variableCountLabel', { count: variableCount }) }}
+                    </NTag>
+                    <NTag
+                        v-if="localState.tools.length > 0"
+                        :size="tagSize"
+                        type="primary"
+                        role="status"
+                        :aria-label="
+                            aria.getLabel(
+                                'toolCount',
+                                t('contextEditor.toolCountLabel', { count: localState.tools.length }),
+                            )
+                        "
+                    >
+                        {{ t('contextEditor.toolCountLabel', { count: localState.tools.length }) }}
+                    </NTag>
+                </NSpace>
+                <DocHelpButton
+                    :topic="onlyShowTab === 'variables' ? 'variables' : 'context'"
+                    test-id="context-editor-help-button"
+                />
+            </NFlex>
         </template>
 
         <!-- 空状态 -->
@@ -427,6 +433,7 @@
 <script setup lang="ts">
 import { MessageSquare as UiMessageSquare, Eye as UiEye, ChevronUp as UiChevronUp, ChevronDown as UiChevronDown, Trash2 as UiTrash2, Plus as UiPlus, CloudDownload as UiCloudDownload, CloudUpload as UiCloudUpload } from '@lucide/vue'
 import AdaptiveModal from '../common/AdaptiveModal.vue'
+import DocHelpButton from '../common/DocHelpButton.vue'
 import {
     ref,
     computed,
@@ -442,6 +449,7 @@ import {
 
     NCard,
     NButton,
+    NFlex,
     NSpace,
     NTag,
     NEmpty,

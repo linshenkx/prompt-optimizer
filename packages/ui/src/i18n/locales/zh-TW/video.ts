@@ -10,7 +10,7 @@ export default {
       "modeFrames": "關鍵影格抽樣",
       "modeNativeHint": "將影片片段直接交給影片理解模型（如 Gemini、Qwen-VL），完整保留連續運鏡與動作節奏。",
       "modeFramesHint": "在本機均勻抽取關鍵畫面交給圖片識別模型（相容 GPT-4o、Claude 等視覺模型），無需上傳原影片。",
-      "noUnderstandingModel": "請先在功能模型中設定影片理解模型或圖片識別模型",
+      "noUnderstandingModel": "請先在「模型連線 → 功能預設」中設定影片理解模型或圖像識別模型",
       "chooseFile": "選擇影片檔案",
       "dropText": "點擊或拖曳影片到此處",
       "dropTextCompact": "點擊選擇影片檔案",

@@ -9,7 +9,7 @@
     <NRadioButton
       data-testid="function-mode-basic"
       value="basic"
-      :title="t('nav.basicMode')"
+      :title="t('nav.modeTooltips.basic')"
       @click="handleModeClick('basic')"
     >
       {{ t('nav.basicMode') }}
@@ -17,7 +17,7 @@
     <NRadioButton
       data-testid="function-mode-pro"
       value="pro"
-      :title="t('nav.contextMode')"
+      :title="t('nav.modeTooltips.context')"
       @click="handleModeClick('pro')"
     >
       {{ t('nav.contextMode') }}
@@ -25,7 +25,7 @@
     <NRadioButton
       data-testid="function-mode-image"
       value="image"
-      :title="t('nav.imageMode')"
+      :title="t('nav.modeTooltips.image')"
       @click="handleModeClick('image')"
     >
       {{ t('nav.imageMode') }}
@@ -33,12 +33,19 @@
     <NRadioButton
       data-testid="function-mode-video"
       value="video"
-      :title="t('nav.videoMode')"
+      :title="t('nav.modeTooltips.video')"
       @click="handleModeClick('video')"
     >
       {{ t('nav.videoMode') }}
     </NRadioButton>
-    <NRadioButton data-testid="function-mode-arena" value="arena" @click="handleModeClick('arena')">{{ t('arena.title') }}</NRadioButton>
+    <NRadioButton
+      data-testid="function-mode-arena"
+      value="arena"
+      :title="t('nav.modeTooltips.arena')"
+      @click="handleModeClick('arena')"
+    >
+      {{ t('arena.title') }}
+    </NRadioButton>
   </NRadioGroup>
 </template>
 

@@ -4,6 +4,7 @@ const messages = {
     "inputPlaceholder": "请输入需要优化的prompt...",
     "optimize": "优化",
     "analyze": "分析",
+    "analyzeTooltip": "仅诊断当前提示词本身的质量与改进建议，不会修改原文或调用右侧测试",
     "analyzing": "分析中...",
     "history": "历史记录",
     "save": "保存提示词",
@@ -25,7 +26,7 @@ const messages = {
     "contextManagement": "上下文管理",
     "optimizationContext": "优化上下文",
     "conversationContext": "会话上下文",
-    "contextHelp": "在高级模式下，您可以添加会话上下文来帮助AI更好地理解优化需求",
+    "contextHelp": "在上下文模式下，您可以添加会话上下文来帮助 AI 更好地理解优化需求",
     "contextTitle": "优化上下文",
     "contextDescription": "为优化提供会话背景，帮助AI更好地理解优化目标",
     "enterPrompt": "输入提示词",
@@ -80,7 +81,7 @@ const messages = {
     "copyData": "复制数据",
     "importPlaceholder": "请粘贴JSON格式的变量数据",
     "errors": {
-      "invalidName": "变量名必须以字母开头，只能包含字母、数字和下划线",
+      "invalidName": "变量名最多 50 个字符，支持中英文、数字、下划线和连字符，不能以数字或 # / ^ ! > & 开头，不能包含空白或花括号",
       "predefinedName": "不能使用预定义变量名",
       "duplicateName": "变量名已存在",
       "valueTooLong": "变量值过长（最大10,000字符）",
@@ -117,10 +118,10 @@ const messages = {
       "editTitle": "编辑变量",
       "variableName": "变量名",
       "variableNamePlaceholder": "例如：userName",
-      "variableNameHelp": "只能包含字母、数字和下划线，且必须以字母或下划线开头",
+      "variableNameHelp": "支持中英文、数字、下划线和连字符（最多 50 字符），不能以数字或 # / ^ ! > & 开头，不能含空白或花括号",
       "variableValue": "变量值",
       "variableValuePlaceholder": "输入变量的值...",
-      "variableValueHelp": "支持多行文本，最多5000个字符",
+      "variableValueHelp": "支持多行文本，最多 10,000 个字符",
       "preview": "预览",
       "usage": "使用方式",
       "resolvedValue": "解析后的值",
@@ -130,7 +131,7 @@ const messages = {
         "namePredefined": "不能与预定义变量重名",
         "nameExists": "变量名已存在",
         "valueRequired": "变量值不能为空",
-        "valueTooLong": "变量值不能超过5000个字符"
+        "valueTooLong": "变量值不能超过 10,000 个字符"
       }
     },
     "preview": {
@@ -306,7 +307,7 @@ const messages = {
     "variableValuePlaceholder": "选中的文本内容",
     "variableType": "变量类型",
     "temporaryVariable": "临时变量",
-    "temporaryVariableDesc": "仅当前测试，刷新丢失",
+    "temporaryVariableDesc": "仅当前工作区有效，不影响其他工作区",
     "globalVariable": "全局变量",
     "globalVariableDesc": "永久保存，所有会话共享",
     "replaceAll": "全部替换（共 {count} 处）",
@@ -341,7 +342,7 @@ const messages = {
     "applyToConversation": "应用到会话",
     "copy": "复制",
     "applyToTest": "应用到测试",
-    "appliedToTest": "已应用到高级测试，会话模板已自动配置",
+    "appliedToTest": "已应用到测试区，会话模板已自动配置",
     "optimizedPlaceholder": "优化后的提示词将显示在这里...",
     "iterateDirection": "请输入需要优化的方向：",
     "iteratePlaceholder": "例如：使提示词更简洁、增加特定功能描述等...",
@@ -349,8 +350,8 @@ const messages = {
     "saveChanges": "保存修改",
     "saveChangesNote": "本地编辑保存",
     "unsavedChangesConfirm": "当前内容有未保存的更改，切换版本将丢失。是否继续？",
-    "iterateTitle": "迭代功能提示词",
-    "selectIterateTemplate": "请选择迭代提示词：",
+    "iterateTitle": "选择迭代模板",
+    "selectIterateTemplate": "请选择迭代模板：",
     "diff": {
       "compare": "与上版对比",
       "exit": "退出对比",
@@ -358,7 +359,7 @@ const messages = {
       "disable": "关闭文本对比"
     },
     "error": {
-      "noTemplate": "请先选择迭代提示词",
+      "noTemplate": "请先选择迭代模板",
       "noOptimizedPrompt": "请先优化提示词"
     }
   },

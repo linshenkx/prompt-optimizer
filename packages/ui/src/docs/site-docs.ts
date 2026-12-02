@@ -2,8 +2,31 @@ import chooseWorkspaceZh from '../../../../mkdocs/docs/zh/user/choose-workspace.
 import chooseWorkspaceEn from '../../../../mkdocs/docs/en/user/choose-workspace.md?raw'
 import testingEvaluationZh from '../../../../mkdocs/docs/zh/user/testing-evaluation.md?raw'
 import testingEvaluationEn from '../../../../mkdocs/docs/en/user/testing-evaluation.md?raw'
+import modelsZh from '../../../../mkdocs/docs/zh/basic/models.md?raw'
+import modelsEn from '../../../../mkdocs/docs/en/basic/models.md?raw'
+import templatesZh from '../../../../mkdocs/docs/zh/basic/templates.md?raw'
+import templatesEn from '../../../../mkdocs/docs/en/basic/templates.md?raw'
+import variablesZh from '../../../../mkdocs/docs/zh/advanced/variables.md?raw'
+import variablesEn from '../../../../mkdocs/docs/en/advanced/variables.md?raw'
+import contextZh from '../../../../mkdocs/docs/zh/advanced/context.md?raw'
+import contextEn from '../../../../mkdocs/docs/en/advanced/context.md?raw'
+import arenaZh from '../../../../mkdocs/docs/zh/advanced/arena.md?raw'
+import arenaEn from '../../../../mkdocs/docs/en/advanced/arena.md?raw'
+import dataZh from '../../../../mkdocs/docs/zh/basic/data.md?raw'
+import dataEn from '../../../../mkdocs/docs/en/basic/data.md?raw'
+import videoWorkspaceZh from '../../../../mkdocs/docs/zh/video/video-workspace.md?raw'
+import videoWorkspaceEn from '../../../../mkdocs/docs/en/video/video-workspace.md?raw'
 
-export type DocHelpTopic = 'choose-workspace' | 'testing-evaluation'
+export type DocHelpTopic =
+  | 'choose-workspace'
+  | 'testing-evaluation'
+  | 'models'
+  | 'templates'
+  | 'variables'
+  | 'context'
+  | 'arena'
+  | 'data'
+  | 'video-workspace'
 export type DocHelpLocale = 'zh' | 'en'
 
 export interface ParsedSiteDoc {
@@ -37,6 +60,55 @@ const SITE_DOCS: Record<DocHelpTopic, SiteDocEntry> = {
     content: {
       zh: testingEvaluationZh,
       en: testingEvaluationEn,
+    },
+  },
+  models: {
+    docPath: 'basic/models.md',
+    content: {
+      zh: modelsZh,
+      en: modelsEn,
+    },
+  },
+  templates: {
+    docPath: 'basic/templates.md',
+    content: {
+      zh: templatesZh,
+      en: templatesEn,
+    },
+  },
+  variables: {
+    docPath: 'advanced/variables.md',
+    content: {
+      zh: variablesZh,
+      en: variablesEn,
+    },
+  },
+  context: {
+    docPath: 'advanced/context.md',
+    content: {
+      zh: contextZh,
+      en: contextEn,
+    },
+  },
+  arena: {
+    docPath: 'advanced/arena.md',
+    content: {
+      zh: arenaZh,
+      en: arenaEn,
+    },
+  },
+  data: {
+    docPath: 'basic/data.md',
+    content: {
+      zh: dataZh,
+      en: dataEn,
+    },
+  },
+  'video-workspace': {
+    docPath: 'video/video-workspace.md',
+    content: {
+      zh: videoWorkspaceZh,
+      en: videoWorkspaceEn,
     },
   },
 }

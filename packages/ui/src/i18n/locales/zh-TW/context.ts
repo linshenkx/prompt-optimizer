@@ -11,7 +11,7 @@ const messages = {
     "system": {
       "label": "多訊息模式",
       "tooltip": "在多輪對話情境中，選定某條 system/user 訊息進行優化與測試",
-      "selectMessageHint": "請選擇一條 system/user 訊息以查看 V0/V1 結果"
+      "selectMessageHint": "請先選擇一條 system/user 訊息，即可查看並對比它的原始與優化版本"
     },
     "actions": {
       "globalVariables": "全局變數",

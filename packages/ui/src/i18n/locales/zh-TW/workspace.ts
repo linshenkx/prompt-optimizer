@@ -49,7 +49,7 @@ export default {
     "textComparison": "文字對照",
     "previousVersion": "上一版本",
     "promptReference": "參照目前提示詞",
-    "templateCategory": "功能提示詞分類",
+    "templateCategory": "優化範本分類",
     "viewPrompt": "查看提示詞",
     "goToEdit": "前往編輯",
     "generationDetails": "生成詳情",

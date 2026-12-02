@@ -302,10 +302,10 @@ const messages = {
     "videoUnderstandingModel": "影片理解模型",
     "videoUnderstandingModelHint": "選擇用來從參考影片反推提示詞的文字模型。影片輸入能力取決於所選模型和介面。",
     "videoUnderstandingModelUnavailable": "已設定的影片理解模型已停用或刪除，請重新啟用或選擇其他模型。",
-    "noVideoUnderstandingModel": "請先在功能模型中設定影片理解模型",
+    "noVideoUnderstandingModel": "請先在「模型連線 → 功能預設」中設定影片理解模型",
     "imageRecognitionModelHint": "用於從圖片提取 JSON 提示詞和變數初始值，需單獨設定",
     "imageRecognitionModelUnavailable": "已設定的圖片識別模型已停用或刪除，請啟用該模型或選擇其他模型。",
-    "noImageRecognitionModel": "請先在功能模型中設定圖像識別模型",
+    "noImageRecognitionModel": "請先在「模型連線 → 功能預設」中設定圖像識別模型",
     "unsupportedImageRecognitionModel": "目前圖像識別模型暫不支援圖片提取：{provider}"
   },
   "model": {

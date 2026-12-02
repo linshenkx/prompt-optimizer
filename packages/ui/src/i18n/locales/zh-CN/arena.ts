@@ -7,7 +7,7 @@ export default {
 
     "title": "竞技场",
     "prompt": "提示词",
-    "promptPlaceholder": "输入提示词…",
+    "promptPlaceholder": "输入同一条提示词，横向对比各列模型或参数的实际输出（若想改写提示词本身，请前往基础/上下文工作区）",
     "addImages": "添加参考图片",
     "inputImage": "参考图片",
     "addColumn": "增加测试栏",

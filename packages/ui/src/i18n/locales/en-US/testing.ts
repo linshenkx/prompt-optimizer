@@ -159,6 +159,7 @@ const messages = {
   "evaluation": {
     "button": "Evaluate",
     "evaluate": "Evaluate",
+    "evaluateTooltip": "Score this test output and generate improvement suggestions for the prompt",
     "reEvaluate": "Re-evaluate",
     "compareEvaluate": "Compare",
     "loading": "Evaluating...",
@@ -180,6 +181,7 @@ const messages = {
     "feedbackHint": "Esc to cancel · Ctrl/⌘+Enter to submit",
     "feedbackSubmit": "Submit & Analyze",
     "focus": "Focus",
+    "focusTooltip": "Specify optional focus areas for this analysis or evaluation",
     "focusTitle": "Focus",
     "focusPlaceholder": "Optional: what should the evaluation focus on? (e.g. output structure, missing constraints, example length)",
     "focusHint": "Leave blank to run the default smart evaluation.",
@@ -283,7 +285,7 @@ const messages = {
       "hideAdvancedDetails": "Hide Advanced Details",
       "advancedConflictTitle": "Issues That Need Resolution",
       "pairValues": {
-        "targetBaseline": "Optimization Target vs Baseline",
+        "targetBaseline": "Optimization Target vs Baseline (Previous)",
         "targetReference": "Optimization Target vs Teacher",
         "referenceBaseline": "Teacher vs Teacher Baseline",
         "targetReplica": "Optimization Target vs Retest"
@@ -300,7 +302,7 @@ const messages = {
       },
       "roleValues": {
         "target": "Optimization Target",
-        "baseline": "Baseline",
+        "baseline": "Baseline (Previous)",
         "reference": "Teacher",
         "referenceBaseline": "Teacher Baseline",
         "replica": "Retest",
@@ -339,7 +341,7 @@ const messages = {
       },
       "roleValues": {
         "target": "Optimization Target",
-        "baseline": "Baseline",
+        "baseline": "Baseline (Previous)",
         "reference": "Teacher",
         "referenceBaseline": "Teacher Baseline",
         "replica": "Retest",
@@ -482,7 +484,7 @@ const messages = {
       "learnableSignals": "Learnable Signals",
       "overfitWarnings": "Overfit Warnings",
       "conflictSignals": "Needs Manual Review",
-      "targetVsBaseline": "Optimization Target vs Baseline",
+      "targetVsBaseline": "Optimization Target vs Baseline (Previous)",
       "targetVsReferenceGap": "Optimization Target vs Teacher Gap",
       "improvementHeadroom": "Improvement Headroom",
       "overfitRisk": "Overfit Risk",
@@ -494,7 +496,7 @@ const messages = {
       },
       "roleValues": {
         "target": "Optimization Target",
-        "baseline": "Baseline",
+        "baseline": "Baseline (Previous)",
         "reference": "Teacher",
         "referenceBaseline": "Teacher Baseline",
         "replica": "Retest",

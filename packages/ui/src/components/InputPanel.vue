@@ -142,6 +142,7 @@
                         v-if="showAnalyzeButton"
                         type="default"
                         size="medium"
+                        :title="$t('promptOptimizer.analyzeTooltip')"
                         :data-testid="`${testIdPrefix}-analyze-button`"
                         @click="$emit('analyze')"
                         :loading="analyzeLoading"

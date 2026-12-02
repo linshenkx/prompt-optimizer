@@ -10,7 +10,7 @@ export default {
       "modeFrames": "关键帧抽样",
       "modeNativeHint": "将视频片段直接交给视频理解模型（如 Gemini、Qwen-VL），完整保留连续运镜与动作节奏。",
       "modeFramesHint": "在本地均匀抽取关键画面交给图片识别模型（兼容 GPT-4o、Claude 等视觉模型），无需上传原视频。",
-      "noUnderstandingModel": "请先在功能模型中设置视频理解模型或图片识别模型",
+      "noUnderstandingModel": "请先在「模型连接 → 功能默认」中设置视频理解模型或图像识别模型",
       "chooseFile": "选择视频文件",
       "dropText": "点击或拖拽视频到此处",
       "dropTextCompact": "点击选择视频文件",

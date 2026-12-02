@@ -20,7 +20,7 @@
     </template>
     <template v-if="!extension" #global-controls>
       <TestWorkspaceToolbar :count="visibleIds.length" :compact="compact" :embedded="compact" :can-use-four-columns="canUseFour"
-        run-test-id="video-run-all" column-test-id-prefix="video-columns" :run-text="t('video.generateAll')" :running="session.submitting" :run-disabled="allDisabled"
+        help-topic="video-workspace" run-test-id="video-run-all" column-test-id-prefix="video-columns" :run-text="t('video.generateAll')" :running="session.submitting" :run-disabled="allDisabled"
         @update:count="setCount" @run="confirmRuns(visibleIds)" />
     </template>
     <template v-if="!extension" #config-summary>{{ describe(sharedParams) }}</template>

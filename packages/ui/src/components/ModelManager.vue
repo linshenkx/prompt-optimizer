@@ -13,6 +13,12 @@
       @update:show="(value) => !value && close()"
     >
       <template #header-extra>
+        <DocHelpButton
+          v-if="!isCompact"
+          topic="models"
+          test-id="model-manager-help-button"
+          style="margin-right: 8px"
+        />
         <NButton v-if="hasDesktopNetwork" @click="showNetworkSettings = true" style="margin-right: 12px" data-testid="network-settings-open">
           {{ t('networkSettings.title') }}
         </NButton>
@@ -122,6 +128,7 @@
 import chatgptLogo from '../assets/chatgpt-logo-white.svg'
 import { FilePlus2 as UiFilePlus2 } from '@lucide/vue'
 import NModal from "./common/AdaptiveModal.vue"
+import DocHelpButton from "./common/DocHelpButton.vue"
 import { inject, nextTick, onMounted, onUnmounted, provide, ref, watch, type Ref } from 'vue'
 
 import { useI18n } from 'vue-i18n'

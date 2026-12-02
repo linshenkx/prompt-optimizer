@@ -12,18 +12,12 @@
     @update:show="(value: boolean) => !value && close()"
   >
     <template #header-extra>
-      <NSpace>
-        <NButton
+      <NSpace align="center">
+        <DocHelpButton
           v-if="!isCompact"
-          quaternary
-          circle
-          @click="showSyntaxGuide = true"
-          :title="t('templateManager.syntaxGuide')"
-        >
-          <template #icon>
-            <UiCircleHelp />
-          </template>
-        </NButton>
+          topic="templates"
+          test-id="template-manager-help-button"
+        />
         <BuiltinTemplateLanguageSwitch @language-changed="handleLanguageChanged" />
       </NSpace>
     </template>
@@ -662,6 +656,7 @@
 <script setup lang="ts">
 import { Target as CategoryTarget, User as CategoryUser, RefreshCw as CategoryRefreshCw, Image as CategoryImage, Camera as CategoryCamera, Video as CategoryVideo, CircleHelp as UiCircleHelp, FilePlus2 as UiFilePlus2, Eye as UiEye, SquarePen as UiSquarePen, Copy as UiCopy, ArrowLeftRight as UiArrowLeftRight, Trash2 as UiTrash2, Maximize2 as UiMaximize2, Plus as UiPlus, ChevronUp as UiChevronUp, ChevronDown as UiChevronDown, X as UiX } from '@lucide/vue'
 import NModal from "./common/AdaptiveModal.vue"
+import DocHelpButton from "./common/DocHelpButton.vue"
 import MobileTemplateList from './templates/MobileTemplateList.vue'
 import MobileTemplateEditor from './templates/MobileTemplateEditor.vue'
 import { useWorkspaceLayout } from '../composables/ui/useWorkspaceLayout'

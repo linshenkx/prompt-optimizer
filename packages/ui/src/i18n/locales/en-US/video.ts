@@ -10,7 +10,7 @@ export default {
       "modeFrames": "Keyframe sampling",
       "modeNativeHint": "Send the video directly to a video understanding model (such as Gemini or Qwen-VL) to preserve continuous motion and camera rhythm.",
       "modeFramesHint": "Sample evenly spaced frames locally for your image recognition model (works with GPT-4o, Claude, and other vision models) without uploading the video.",
-      "noUnderstandingModel": "Configure a Video Understanding Model or Image Recognition Model in Function Models first.",
+      "noUnderstandingModel": "Configure a Video Understanding Model or Image Recognition Model in Model Connections → Function Defaults first.",
       "chooseFile": "Choose video file",
       "dropText": "Click or drag a video here",
       "dropTextCompact": "Tap to choose a video file",

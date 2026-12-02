@@ -9,14 +9,14 @@
           :class="{ 'focus-analyze-group--toolbar': isToolbarVariant }"
           :data-evaluation-type="type"
         >
-          <ThemedTooltip v-if="isToolbarVariant" :label="label" :disabled="!!disabledTooltip">
+          <ThemedTooltip v-if="isToolbarVariant" :label="mainTooltip" :disabled="!!disabledTooltip">
             <NButton
               v-bind="buttonPropsMerged"
               :disabled="isDisabled"
               :loading="loading"
               class="focus-analyze-main focus-analyze-main--toolbar"
               :aria-label="label"
-              :title="label"
+              :title="mainTooltip"
               data-testid="focus-analyze-main"
               @click="handleEvaluate"
             >
@@ -33,7 +33,7 @@
             :loading="loading"
             class="focus-analyze-main"
             :aria-label="label"
-            :title="label"
+            :title="mainTooltip"
             data-testid="focus-analyze-main"
             @click="handleEvaluate"
           >
@@ -68,7 +68,7 @@
                     :loading="loading"
                     class="focus-analyze-trigger"
                     :aria-label="t('evaluation.focus')"
-                    :title="t('evaluation.focus')"
+                    :title="t('evaluation.focusTooltip')"
                     data-testid="focus-analyze-trigger"
                     @click="handleOpenFocus"
                   >
@@ -79,7 +79,7 @@
                     </template>
                   </NButton>
                 </template>
-                {{ t('evaluation.focus') }}
+                {{ t('evaluation.focusTooltip') }}
               </NTooltip>
             </template>
 
@@ -190,6 +190,15 @@ const loading = computed(() => !!props.loading)
 const disabledTooltip = computed(() =>
   isDisabled.value ? (props.disabledReason || '').trim() : ''
 )
+const mainTooltip = computed(() => {
+  if (props.type === 'prompt-only' || props.type === 'prompt-iterate') {
+    return t('promptOptimizer.analyzeTooltip')
+  }
+  if (props.type === 'result') {
+    return t('evaluation.evaluateTooltip')
+  }
+  return props.label
+})
 
 const buttonPropsMerged = computed(() => ({
   ...(props.buttonProps || {}),

@@ -28,6 +28,7 @@
     </NTooltip>
 
     <NModal
+      v-if="showHelp"
       :show="showHelp"
       preset="card"
       :style="{ width: 'min(92vw, 880px)' }"
@@ -95,6 +96,13 @@ const {
 const topicKeyMap: Record<DocHelpTopic, string> = {
   'choose-workspace': 'chooseWorkspace',
   'testing-evaluation': 'testingEvaluation',
+  models: 'models',
+  templates: 'templates',
+  variables: 'variables',
+  context: 'context',
+  arena: 'arena',
+  data: 'data',
+  'video-workspace': 'videoWorkspace',
 }
 
 const i18nKey = computed(() => topicKeyMap[props.topic])

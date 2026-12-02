@@ -5,7 +5,7 @@
     <NCard size="small" class="arena-input" content-style="padding: 12px;">
       <TestInputSection v-model="session.state.prompt" :label="t('arena.prompt')" :show-header="false" :placeholder="t('arena.promptPlaceholder')" :min-rows="2" :max-rows="4" test-id="arena-prompt">
         <template #footer="{ openFullscreen }">
-          <TestWorkspaceToolbar class="arena-toolbar" embedded :running="session.running" :run-disabled="!canRunAll" run-test-id="arena-run-all" @run="perform(session.runAll)">
+          <TestWorkspaceToolbar class="arena-toolbar" embedded help-topic="arena" :running="session.running" :run-disabled="!canRunAll" run-test-id="arena-run-all" @run="perform(session.runAll)">
             <template #leading>
               <PromptGardenInspirationPopover mode="arena" :label="t('arena.benchmarks')" :has-prompt="!!session.state.prompt.trim()" :disabled="session.running || uploading" test-id="arena-garden" @apply="importGarden" @open-import="showGardenImport = true" />
               <NButton size="small" data-testid="arena-add" @click="addColumn"><template #icon><Plus :size="16" /></template>{{ t('arena.addColumn') }}</NButton>

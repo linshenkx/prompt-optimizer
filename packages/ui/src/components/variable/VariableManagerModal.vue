@@ -9,6 +9,14 @@
         :style="modalStyle"
         @after-leave="handleClose"
     >
+        <template #header-extra>
+            <DocHelpButton
+                v-if="!isCompact"
+                topic="variables"
+                test-id="variable-manager-help-button"
+            />
+        </template>
+
         <!-- The mobile list owns list actions; editor drafts remain in their existing host. -->
         <div v-if="isCompact" class="variable-list-toolbar">
             <NButton type="primary" :disabled="props.disabled || props.readonly || loading" @click="showAddVariable">
@@ -349,6 +357,7 @@
 <script setup lang="ts">
 import { Copy as RenderCopy, SquarePen as RenderSquarePen, Trash2 as RenderTrash2, Plus as UiPlus, ChevronUp as UiChevronUp, ChevronDown as UiChevronDown, Tag as UiTag } from '@lucide/vue'
 import NModal from "../common/AdaptiveModal.vue"
+import DocHelpButton from "../common/DocHelpButton.vue"
 import { useWorkspaceLayout } from '../../composables/ui/useWorkspaceLayout'
 const { isCompact } = useWorkspaceLayout()
 import { ref, computed, watch, h } from 'vue'

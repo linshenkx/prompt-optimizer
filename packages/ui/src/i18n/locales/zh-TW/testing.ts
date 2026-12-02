@@ -159,6 +159,7 @@ const messages = {
   "evaluation": {
     "button": "評估",
     "evaluate": "評估",
+    "evaluateTooltip": "基於目前測試輸出結果進行品質評分並給出提示詞改進建議",
     "reEvaluate": "重新評估",
     "compareEvaluate": "對比評估",
     "loading": "正在評估中...",
@@ -180,6 +181,7 @@ const messages = {
     "feedbackHint": "Esc 取消 · Ctrl/⌘ + Enter 提交",
     "feedbackSubmit": "提交並開始分析",
     "focus": "聚焦",
+    "focusTooltip": "指定本次分析/評估重點關注的面向（可選）",
     "focusTitle": "聚焦點",
     "focusPlaceholder": "可選：輸入你希望評估重點關注的面向/意見（例如輸出結構、約束遺漏、示例長度等）",
     "focusHint": "不填也可以直接開始（等同預設智慧評估）",
@@ -283,7 +285,7 @@ const messages = {
       "hideAdvancedDetails": "收起高級細節",
       "advancedConflictTitle": "需要先解決的問題",
       "pairValues": {
-        "targetBaseline": "優化目標 vs 對照",
+        "targetBaseline": "優化目標 vs 對照（上一版）",
         "targetReference": "優化目標 vs 教師",
         "referenceBaseline": "教師 vs 教師對照",
         "targetReplica": "優化目標 vs 複測"
@@ -300,7 +302,7 @@ const messages = {
       },
       "roleValues": {
         "target": "優化目標",
-        "baseline": "對照",
+        "baseline": "對照（上一版）",
         "reference": "教師",
         "referenceBaseline": "教師對照",
         "replica": "複測",
@@ -339,7 +341,7 @@ const messages = {
       },
       "roleValues": {
         "target": "優化目標",
-        "baseline": "對照",
+        "baseline": "對照（上一版）",
         "reference": "教師",
         "referenceBaseline": "教師對照",
         "replica": "複測",
@@ -482,7 +484,7 @@ const messages = {
       "learnableSignals": "可學習信號",
       "overfitWarnings": "過擬合警告",
       "conflictSignals": "需要人工確認",
-      "targetVsBaseline": "優化目標 vs 對照",
+      "targetVsBaseline": "優化目標 vs 對照（上一版）",
       "targetVsReferenceGap": "優化目標 vs 教師差距",
       "improvementHeadroom": "改進空間",
       "overfitRisk": "過擬合風險",
@@ -494,7 +496,7 @@ const messages = {
       },
       "roleValues": {
         "target": "優化目標",
-        "baseline": "對照",
+        "baseline": "對照（上一版）",
         "reference": "教師",
         "referenceBaseline": "教師對照",
         "replica": "複測",

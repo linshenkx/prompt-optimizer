@@ -7,7 +7,7 @@ export default {
 
     "title": "Arena",
     "prompt": "Prompt",
-    "promptPlaceholder": "Enter a prompt…",
+    "promptPlaceholder": "Enter a prompt to compare real outputs across models or parameters side by side (to rewrite the prompt itself, use Basic or Context workspace)",
     "addImages": "Add reference images",
     "inputImage": "Reference image",
     "addColumn": "Add test column",

@@ -11,7 +11,7 @@ const messages = {
     "system": {
       "label": "Multi-Message Mode",
       "tooltip": "Optimize and test a selected system/user message within a full multi-turn conversation",
-      "selectMessageHint": "Select a system/user message to view its V0/V1 results"
+      "selectMessageHint": "Select a system/user message to view and compare its original and optimized versions"
     },
     "actions": {
       "globalVariables": "Global Variables",

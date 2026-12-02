@@ -471,7 +471,7 @@ const messages = {
         "inputImageCount": "{count} 張輸入圖",
         "saveTestResultExample": "儲存為範例",
         "noTestResultToSave": "目前沒有可儲存的成功測試結果。",
-        "saveTestResultExamplesBatch": "收藏全部",
+        "saveTestResultExamplesBatch": "收藏測試結果",
         "selectTestResultExamplesTitle": "收藏測試結果",
         "saveSelectedTestResultExamples": "新增 {count} 筆收藏",
         "batchSaveSuccess": "已新增 {count} 筆收藏",

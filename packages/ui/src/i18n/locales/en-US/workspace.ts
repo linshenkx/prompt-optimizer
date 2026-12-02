@@ -49,7 +49,7 @@ export default {
     "textComparison": "Text comparison",
     "previousVersion": "Previous version",
     "promptReference": "Current prompt reference",
-    "templateCategory": "Function prompt category",
+    "templateCategory": "Template category",
     "viewPrompt": "View prompt",
     "goToEdit": "Go to editor",
     "generationDetails": "Generation details",

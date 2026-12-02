@@ -471,7 +471,7 @@ const messages = {
         "inputImageCount": "{count} input image(s)",
         "saveTestResultExample": "Save as example",
         "noTestResultToSave": "No successful test result is available to save.",
-        "saveTestResultExamplesBatch": "Save all",
+        "saveTestResultExamplesBatch": "Save Test Results",
         "selectTestResultExamplesTitle": "Save test results",
         "saveSelectedTestResultExamples": "Create {count} favorite(s)",
         "batchSaveSuccess": "Created {count} favorite(s)",

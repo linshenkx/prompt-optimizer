@@ -532,7 +532,7 @@ test('views, copies and selects a video template and uses its actual messages af
   const brief = page.getByTestId('video-input').locator('textarea')
   await brief.fill('A skater stops at the edge of the ice.')
   await editor.fill('An existing manual draft.')
-  await page.getByTestId('header-modal-actions').getByRole('button', { name: /功能提示词|功能提示詞|Templates/i }).click()
+  await page.getByTestId('header-modal-actions').getByRole('button', { name: /优化模板|優化範本|功能提示词|功能提示詞|Templates/i }).click()
 
   const manager = page.getByRole('dialog').first()
   const natural = manager.locator('.n-card').filter({ has: page.getByText(/^(Cinematic single shot|电影感单镜头)$/i) }).last()
@@ -900,7 +900,7 @@ test('uses a managed custom revision on a pasted draft and keeps that draft as V
   await page.goto('/#/video/create')
   const editor = page.getByTestId('video-output').locator('textarea')
   await editor.fill(draft)
-  await page.getByTestId('header-modal-actions').getByRole('button', { name: /功能提示词|功能提示詞|Templates/i }).click()
+  await page.getByTestId('header-modal-actions').getByRole('button', { name: /优化模板|優化範本|功能提示词|功能提示詞|Templates/i }).click()
   const manager = page.getByRole('dialog').first()
   await manager.getByRole('button', { name: /视频 · 按反馈迭代|影片 · 按回饋迭代|Video · Revision/i }).click()
   const builtin = manager.locator('.n-card').filter({ has: page.getByText(/^(按反馈局部修改|Targeted revision)$/i) }).last()

@@ -7,7 +7,7 @@ export default {
 
     "title": "競技場",
     "prompt": "提示詞",
-    "promptPlaceholder": "輸入提示詞…",
+    "promptPlaceholder": "輸入同一條提示詞，橫向對比各欄模型或參數的實際輸出（若想改寫提示詞本身，請前往基礎/情境工作區）",
     "addImages": "新增參考圖片",
     "inputImage": "參考圖片",
     "addColumn": "新增測試欄",

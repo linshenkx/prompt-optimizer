@@ -6,6 +6,7 @@ import {
   getSiteDocUrl,
   normalizeDocHelpLocale,
   parseSiteDocMarkdown,
+  type DocHelpTopic,
 } from '../../../src/docs/site-docs'
 
 describe('site-docs helper', () => {
@@ -71,5 +72,37 @@ describe('site-docs helper', () => {
 
     expect(enTesting).toContain('Compare Evaluation roles and column setups')
     expect(enTesting).toContain(`${DOCS_BASE_URL}/en/user/quick-start/`)
+  })
+
+  it('loads all registered doc help topics in zh-CN and en-US without leading H1', () => {
+    const topics: DocHelpTopic[] = [
+      'choose-workspace',
+      'testing-evaluation',
+      'models',
+      'templates',
+      'variables',
+      'context',
+      'arena',
+      'data',
+      'video-workspace',
+    ]
+
+    for (const topic of topics) {
+      for (const locale of ['zh-CN', 'en-US'] as const) {
+        const doc = getSiteDoc(topic, locale)
+        expect(doc.title.trim().length, `${topic} (${locale}) title`).toBeGreaterThan(0)
+        expect(doc.bodyMarkdown.trim().length, `${topic} (${locale}) body`).toBeGreaterThan(0)
+        expect(doc.bodyMarkdown, `${topic} (${locale}) leading H1`).not.toMatch(/^#\s+/m)
+        expect(doc.url.startsWith(`${DOCS_BASE_URL}/`), `${topic} (${locale}) url`).toBe(true)
+        if (locale === 'en-US') {
+          expect(doc.url.startsWith(`${DOCS_BASE_URL}/en/`), `${topic} (${locale}) en prefix`).toBe(true)
+        }
+      }
+    }
+
+    const zhVideo = getSiteDoc('video-workspace', 'zh-CN')
+    expect(zhVideo.title).toBe('视频工作区')
+    expect(zhVideo.bodyMarkdown).toContain('/#/video/create')
+    expect(zhVideo.url).toBe(`${DOCS_BASE_URL}/video/video-workspace/`)
   })
 })
