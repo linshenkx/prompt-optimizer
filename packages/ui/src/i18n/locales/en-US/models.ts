@@ -290,6 +290,7 @@ const messages = {
     "confirmAddAriaLabel": "Confirm add model"
   },
   "functionModel": {
+    "introHint": "Text analysis and evaluation reuse your optimization model unless overridden here; image extraction and video replication require multimodal models configured below.",
     "currentModel": "Model: {model}",
     "changeModel": "Change",
     "evaluationModel": "Evaluation Model",

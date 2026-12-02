@@ -29,12 +29,16 @@ describe('site-docs helper', () => {
     )
   })
 
-  it('extracts leading H1 as modal title without duplicating it in body, and rewrites links/admonitions', () => {
+  it('extracts leading H1, splits <!-- more --> quick-card summary, and rewrites links/admonitions', () => {
     const raw = [
       '# Title {#top}',
       '',
+      'Quick summary with [Quick Start](quick-start.md).',
+      '',
+      '<!-- more -->',
+      '',
       '!!! warning "Notice"',
-      '    Read [Quick Start](quick-start.md) and [Models](../basic/models.md#model-types).',
+      '    Read [Models](../basic/models.md#model-types).',
       '',
       '## Section {#sec}',
       '',
@@ -43,6 +47,12 @@ describe('site-docs helper', () => {
 
     const zhDoc = parseSiteDocMarkdown(raw, 'user/choose-workspace.md', 'zh')
     expect(zhDoc.title).toBe('Title')
+    expect(zhDoc.hasDetails).toBe(true)
+    expect(zhDoc.summaryMarkdown).toBe(
+      `Quick summary with [Quick Start](${DOCS_BASE_URL}/user/quick-start/).`,
+    )
+    expect(zhDoc.summaryMarkdown).not.toContain('<!-- more -->')
+    expect(zhDoc.bodyMarkdown).not.toContain('<!-- more -->')
     expect(zhDoc.bodyMarkdown).not.toMatch(/^#\s+Title/m)
     expect(zhDoc.bodyMarkdown).toContain('## Section\n')
     expect(zhDoc.bodyMarkdown).not.toContain('{#sec}')
@@ -53,28 +63,39 @@ describe('site-docs helper', () => {
 
     const enDoc = parseSiteDocMarkdown(raw, 'user/choose-workspace.md', 'en')
     expect(enDoc.title).toBe('Title')
-    expect(enDoc.bodyMarkdown).toContain(`[Quick Start](${DOCS_BASE_URL}/en/user/quick-start/)`)
+    expect(enDoc.hasDetails).toBe(true)
+    expect(enDoc.summaryMarkdown).toContain(`[Quick Start](${DOCS_BASE_URL}/en/user/quick-start/)`)
     expect(enDoc.bodyMarkdown).toContain(`[Models](${DOCS_BASE_URL}/en/basic/models/#model-types)`)
+
+    const simpleDoc = parseSiteDocMarkdown('# Plain\n\nBody only.', 'user/plain.md', 'zh')
+    expect(simpleDoc.hasDetails).toBe(false)
+    expect(simpleDoc.summaryMarkdown).toBe('Body only.')
+    expect(simpleDoc.bodyMarkdown).toBe('Body only.')
   })
 
-  it('loads unified mkdocs source markdown including merged compare-evaluation guidance', () => {
+  it('loads unified mkdocs source markdown including plain compare-evaluation guidance', () => {
     const zhWorkspace = getSiteDoc('choose-workspace', 'zh-CN')
     const zhTesting = getSiteDoc('testing-evaluation', 'zh-CN')
     const enTesting = getSiteDocMarkdown('testing-evaluation', 'en-US')
 
     expect(zhWorkspace.title).toBe('选择工作区')
+    expect(zhWorkspace.hasDetails).toBe(true)
     expect(zhWorkspace.bodyMarkdown).toContain('用户提示词工作区')
     expect(zhWorkspace.bodyMarkdown).not.toMatch(/^#\s+选择工作区/m)
 
     expect(zhTesting.title).toBe('测试与评估')
-    expect(zhTesting.bodyMarkdown).toContain('对比评估的角色设置与列数配法')
+    expect(zhTesting.hasDetails).toBe(true)
+    expect(zhTesting.summaryMarkdown.length).toBeLessThan(zhTesting.bodyMarkdown.length)
+    expect(zhTesting.bodyMarkdown).toContain('对比评估的 4 种测试列角色')
+    expect(zhTesting.bodyMarkdown).toContain('参考标杆')
     expect(zhTesting.bodyMarkdown).not.toMatch(/^#\s+测试与评估/m)
 
-    expect(enTesting).toContain('Compare Evaluation roles and column setups')
+    expect(enTesting).toContain('The 4 Column Roles in Compare Evaluation')
+    expect(enTesting).toContain('Reference Benchmark')
     expect(enTesting).toContain(`${DOCS_BASE_URL}/en/user/quick-start/`)
   })
 
-  it('loads all registered doc help topics in zh-CN and en-US without leading H1', () => {
+  it('loads all 12 registered doc help topics in zh-CN and en-US with quick-card summaries', () => {
     const topics: DocHelpTopic[] = [
       'choose-workspace',
       'testing-evaluation',
@@ -84,6 +105,9 @@ describe('site-docs helper', () => {
       'context',
       'arena',
       'data',
+      'text2image-workspace',
+      'image2image-workspace',
+      'multiimage-workspace',
       'video-workspace',
     ]
 
@@ -91,7 +115,15 @@ describe('site-docs helper', () => {
       for (const locale of ['zh-CN', 'en-US'] as const) {
         const doc = getSiteDoc(topic, locale)
         expect(doc.title.trim().length, `${topic} (${locale}) title`).toBeGreaterThan(0)
+        expect(doc.summaryMarkdown.trim().length, `${topic} (${locale}) summary`).toBeGreaterThan(0)
         expect(doc.bodyMarkdown.trim().length, `${topic} (${locale}) body`).toBeGreaterThan(0)
+        expect(doc.hasDetails, `${topic} (${locale}) hasDetails`).toBe(true)
+        expect(
+          doc.summaryMarkdown.length,
+          `${topic} (${locale}) summary shorter than body`,
+        ).toBeLessThan(doc.bodyMarkdown.length)
+        expect(doc.summaryMarkdown, `${topic} (${locale}) marker leaked`).not.toContain('<!-- more -->')
+        expect(doc.bodyMarkdown, `${topic} (${locale}) marker leaked`).not.toContain('<!-- more -->')
         expect(doc.bodyMarkdown, `${topic} (${locale}) leading H1`).not.toMatch(/^#\s+/m)
         expect(doc.url.startsWith(`${DOCS_BASE_URL}/`), `${topic} (${locale}) url`).toBe(true)
         if (locale === 'en-US') {
@@ -99,6 +131,14 @@ describe('site-docs helper', () => {
         }
       }
     }
+
+    const zhData = getSiteDoc('data', 'zh-CN')
+    expect(zhData.title).toBe('数据管理')
+    expect(zhData.summaryMarkdown).toContain('.po-backup.zip')
+
+    const zhImage2Image = getSiteDoc('image2image-workspace', 'zh-CN')
+    expect(zhImage2Image.title).toBe('图生图工作区')
+    expect(zhImage2Image.url).toBe(`${DOCS_BASE_URL}/image/image2image-workspace/`)
 
     const zhVideo = getSiteDoc('video-workspace', 'zh-CN')
     expect(zhVideo.title).toBe('视频工作区')

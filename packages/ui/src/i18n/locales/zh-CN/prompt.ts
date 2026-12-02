@@ -202,6 +202,7 @@ const messages = {
     "quickTemplates": "快速模板",
     "clearAll": "清空全部",
     "noMessages": "暂无会话消息",
+    "emptyHint": "添加 system / user / assistant 多轮消息还原真实上下文，点击其中一条即可单独优化。",
     "addFirst": "添加第一条消息",
     "addFirstMessage": "在下方添加您的第一条消息",
     "addMessage": "添加消息",

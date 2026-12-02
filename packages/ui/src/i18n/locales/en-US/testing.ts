@@ -71,6 +71,13 @@ const messages = {
     "compareResultA": "Result A",
     "compareResultB": "Result B",
     "testResult": "Test Result",
+    "emptyHint": {
+      "basicUser": "Click Run All (or run a column) above to compare real responses from your Original and Optimized prompts",
+      "basicSystem": "Enter a Sample User Input above first, then click Run All to compare how each system prompt version responds",
+      "proVariable": "Fill in variable values above and click Run All to compare real outputs across template versions",
+      "proMulti": "Click Run All to execute the full conversation and compare responses or tool calls across message versions",
+      "arena": "Enter a prompt above and choose a model for this column to view its real output here"
+    },
     "userPromptTest": "User Prompt Test",
     "advanced": {
       "startTest": "Test",
@@ -217,19 +224,19 @@ const messages = {
       "summaryAssigned": "Ready",
       "summaryRequired": "Required",
       "summaryOptional": "Optional",
-      "summaryStructured": "Smart compare will judge whether the optimization target improved, whether it can learn from the teacher, and whether the conclusion looks stable.",
+      "summaryStructured": "Smart compare will judge whether the optimization target improved, how close it is to the reference benchmark, and whether the conclusion looks stable.",
       "summaryGeneric": "This setup is better suited for standard comparison and will not enter pair-by-pair smart compare.",
       "summaryPairs": "Main comparison groups: {pairs}",
       "summaryHints": {
         "target": "Pick the column you are actually trying to improve in this round.",
         "baseline": "Usually the version right before the current workspace, used to verify real progress.",
-        "reference": "Usually the stronger or more stable column that acts as the teacher.",
-        "replica": "Use this to check whether the conclusion is stable. If previous matches the workspace, it may show up here.",
-        "referenceBaseline": "Use only when you also want to inspect whether the teacher-side change holds."
+        "reference": "Usually a stronger or more stable column used as the reference benchmark to learn from.",
+        "replica": "Run again to verify whether the conclusion is stable. If previous matches the workspace, it appears here.",
+        "referenceBaseline": "Use only when you also want to inspect whether the benchmark column changed."
       },
       "assignedHints": {
         "baselineDynamic": "Resolved automatically from the current workspace.",
-        "replicaFromPrevious": "It matches the current workspace content, so it is treated as a retest."
+        "replicaFromPrevious": "It matches the current workspace content, so it is treated as a repeat check."
       },
       "requireTarget": "Multiple workspace tests were detected. Please choose which one is the optimization target.",
       "targetRequired": "Please choose an optimization target first.",
@@ -263,8 +270,8 @@ const messages = {
       "structuredFocusFinalJoiner": ", and ",
       "structuredFocus": {
         "targetBaseline": "it improved over the baseline",
-        "targetReference": "there is still a gap to the teacher",
-        "referenceBaseline": "the same kind of change also holds on the teacher side",
+        "targetReference": "there is still a gap to the reference benchmark",
+        "referenceBaseline": "the same kind of change also holds on the benchmark column",
         "targetReplica": "the current conclusion looks stable"
       },
       "previewModeLabel": "Comparison Mode",
@@ -286,26 +293,26 @@ const messages = {
       "advancedConflictTitle": "Issues That Need Resolution",
       "pairValues": {
         "targetBaseline": "Optimization Target vs Baseline (Previous)",
-        "targetReference": "Optimization Target vs Teacher",
-        "referenceBaseline": "Teacher vs Teacher Baseline",
-        "targetReplica": "Optimization Target vs Retest"
+        "targetReference": "Optimization Target vs Reference Benchmark",
+        "referenceBaseline": "Reference Benchmark vs Benchmark Baseline",
+        "targetReplica": "Optimization Target vs Repeat Check"
       },
       "reasonValues": {
         "duplicateTarget": "There are multiple optimization targets, so the system cannot tell which column you are truly optimizing.",
         "duplicateBaseline": "There are multiple baselines, so the system cannot tell which one should be used as the baseline.",
-        "duplicateReference": "There are multiple teachers, so the system cannot tell which column should be learned from.",
-        "duplicateReferenceBaseline": "There are multiple teacher baselines, so the system cannot tell which one belongs to the teacher side.",
+        "duplicateReference": "There are multiple reference benchmarks, so the system cannot tell which column should be learned from.",
+        "duplicateReferenceBaseline": "There are multiple benchmark baselines, so the system cannot tell which one belongs to the benchmark column.",
         "hasAuxiliarySnapshot": "Some selected tests are not meaningful pairwise comparisons, so this run falls back to standard comparison.",
         "missingTarget": "There is no usable optimization target, so smart compare cannot start.",
-        "missingStructuredCompanion": "The optimization target is missing a key companion (baseline, teacher, or retest), so core pairwise judging cannot run yet.",
-        "referenceBaselineWithoutReference": "A teacher baseline exists without a matching teacher, so that evidence will not participate in smart compare."
+        "missingStructuredCompanion": "The optimization target is missing a key companion (baseline, reference benchmark, or repeat check), so core pairwise judging cannot run yet.",
+        "referenceBaselineWithoutReference": "A benchmark baseline exists without a matching reference benchmark, so that evidence will not participate in smart compare."
       },
       "roleValues": {
         "target": "Optimization Target",
         "baseline": "Baseline (Previous)",
-        "reference": "Teacher",
-        "referenceBaseline": "Teacher Baseline",
-        "replica": "Retest",
+        "reference": "Reference Benchmark",
+        "referenceBaseline": "Benchmark Baseline",
+        "replica": "Repeat Check",
         "auxiliary": "Other Test"
       },
       "suggestionReasons": {
@@ -319,15 +326,15 @@ const messages = {
           "sameModelDifferentPrompt": "It uses the same model as the optimization target but a different prompt, so it is suggested as the baseline."
         },
         "reference": {
-          "samePromptDifferentModel": "This is a workspace result from a different model, so it is suggested as the teacher.",
-          "differentModel": "It uses a different model from the optimization target, so it is suggested as the teacher."
+          "samePromptDifferentModel": "This is a workspace result from a different model, so it is suggested as the reference benchmark.",
+          "differentModel": "It uses a different model from the optimization target, so it is suggested as the reference benchmark."
         },
         "referenceBaseline": {
-          "sameModelDifferentPrompt": "It uses the same model as the teacher but a different prompt, so it is suggested as the teacher's previous version."
+          "sameModelDifferentPrompt": "It uses the same model as the reference benchmark but a different prompt, so it is suggested as the benchmark baseline."
         },
         "replica": {
-          "previousMatchesWorkspace": "It matches the current workspace content, so it is suggested as a retest.",
-          "samePromptAsTarget": "It uses the same prompt as the optimization target, so it is suggested as a retest."
+          "previousMatchesWorkspace": "It matches the current workspace content, so it is suggested as a repeat check.",
+          "samePromptAsTarget": "It uses the same prompt as the optimization target, so it is suggested as a repeat check."
         },
         "auxiliary": {
           "default": "This column will not enter the core pairwise smart compare, so it stays as another test."
@@ -342,17 +349,17 @@ const messages = {
       "roleValues": {
         "target": "Optimization Target",
         "baseline": "Baseline (Previous)",
-        "reference": "Teacher",
-        "referenceBaseline": "Teacher Baseline",
-        "replica": "Retest",
+        "reference": "Reference Benchmark",
+        "referenceBaseline": "Benchmark Baseline",
+        "replica": "Repeat Check",
         "auxiliary": "Other Test"
       },
       "roleDescriptions": {
         "target": "This is the column you are actively optimizing and trying to improve in this round.",
         "baseline": "The comparison baseline can be the original input or another prompt version; it is used to judge whether the target improved.",
-        "reference": "This is the teacher output worth learning from, usually from a stronger or more stable model.",
-        "referenceBaseline": "The teacher-side baseline helps judge whether the same prompt change also improves the teacher output.",
-        "replica": "This is a retest used to check whether the conclusion is stable. If previous matches the workspace, it can also appear here.",
+        "reference": "This is the reference benchmark worth learning from, usually from a stronger or more stable model.",
+        "referenceBaseline": "The benchmark baseline helps judge whether the same prompt change also improves the benchmark column.",
+        "replica": "This is a repeat check used to verify whether the conclusion is stable. If previous matches the workspace, it appears here.",
         "auxiliary": "This test can still appear in standard comparison, but it will not become a core smart-compare pair."
       },
       "roleSource": {
@@ -362,7 +369,7 @@ const messages = {
       "unresolved": {
         "label": "Not Clear Yet",
         "description": "This column is not clearly mapped to a core compare role yet.",
-        "source": "The system cannot currently classify it as optimization target, baseline, teacher, or retest."
+        "source": "The system cannot currently classify it as optimization target, baseline, reference benchmark, or repeat check."
       },
       "review": {
         "workspaceChanged": "The linked workspace prompt changed, so this role should be reviewed again.",
@@ -401,31 +408,31 @@ const messages = {
       "rewriteMinorHint": "A smaller correction is recommended here instead of another large rewrite.",
       "compactSignals": {
         "targetVsBaseline": "Previous",
-        "targetVsReferenceGap": "Teacher Gap",
+        "targetVsReferenceGap": "Benchmark Gap",
         "improvementHeadroom": "Headroom",
-        "overfitRisk": "Overfit"
+        "overfitRisk": "Sample Bias"
       },
       "reasonTitles": {
         "progress": "Previous",
-        "reference": "Teacher",
+        "reference": "Benchmark",
         "stability": "Stability"
       },
       "reasonBodies": {
         "progress": {
-          "improved": "The optimization target is ahead of the previous version, but you should still confirm which gains are truly reusable.",
-          "flat": "The optimization target is close to the previous version, so you should combine teacher and stability evidence before deciding the next step.",
-          "regressed": "The optimization target regressed relative to the previous version, so you should inspect what went backward first."
+          "improved": "The optimization target improved over the previous version; verify that these gains hold on other inputs too.",
+          "flat": "The optimization target is close to the previous version; check the benchmark and stability evidence before deciding.",
+          "regressed": "The optimization target regressed relative to the previous version, so inspect what went backward first."
         },
         "reference": {
-          "none": "The optimization target is already close to the teacher, so another rewrite may have limited payoff.",
-          "minor": "There are still a few structural moves the optimization target can learn from the teacher.",
-          "major": "There is still a clear gap to the teacher, so the next round should focus on learning the stronger teacher-side strategy."
+          "none": "The optimization target is already close to the reference benchmark, so another major rewrite may have limited payoff.",
+          "minor": "There are still a few helpful structural moves to borrow from the reference benchmark.",
+          "major": "There is still a clear gap to the reference benchmark; focus the next round on adopting its stronger structure."
         },
         "stability": {
-          "high": "The current gain may contain strong sample-fitting risk, so overfit rules should be filtered before another rewrite.",
-          "medium": "There is still some overfit risk, so the next round should preserve only reusable rules more conservatively.",
-          "low": "The result is already close to convergence, so confirm there is still real improvement headroom before adding more rules.",
-          "default": "You still need more shared-input evidence to confirm whether this conclusion is stable."
+          "high": "This edit may be tailored too narrowly to the current test input; remove rigid sample-specific rules before rewriting again.",
+          "medium": "There is some risk of tailoring too closely to this sample; keep only general rules in the next round.",
+          "low": "Results look stable already; confirm there is real room to improve before adding more rules.",
+          "default": "Try another test input to confirm whether this conclusion holds consistently."
         }
       },
       "advanced": {
@@ -434,13 +441,13 @@ const messages = {
         "title": "Comparison Details",
         "mode": "Comparison Mode",
         "roles": "Compared Columns",
-        "stopSignals": "Risk and Convergence Signals",
+        "stopSignals": "Risk and Stability Signals",
         "insights": "Key Findings",
         "focusSummaries": "Focused Findings",
         "pairHighlights": "Pair Highlights",
         "evidence": "Raw Evidence Highlights",
-        "learnableSignals": "Learnable Signals",
-        "overfit": "Overfit Risk",
+        "learnableSignals": "Helpful Patterns",
+        "overfit": "Single-Sample Bias Risk",
         "conflicts": "Needs Manual Review",
         "judgements": "Pair-by-pair Comparisons"
       }
@@ -453,20 +460,20 @@ const messages = {
         "keyEvidence": "Key Evidence",
         "nextActions": "Next Actions",
         "headlines": {
-          "continue": "The optimization target is moving in the right direction, but there is still actionable improvement headroom.",
-          "stop": "The current result looks close to convergence; further automatic rewrites are unlikely to help much.",
+          "continue": "The optimization target is moving in the right direction, with clear room to improve.",
+          "stop": "Results look stable already; further automatic rewrites are unlikely to add much value.",
           "review": "The current compare result needs manual review before accepting another rewrite.",
           "regressed": "The optimization target appears to have regressed relative to the previous version; do not accept this rewrite directly."
         },
         "actions": {
           "inspectRegression": "Inspect what the new version removed or weakened before attempting another rewrite.",
           "reviewBeforeRewrite": "Review the conflicting evidence first, then decide whether to rewrite or keep the current version.",
-          "reviewPromptValidity": "Check whether the prompt change is actually transferable, because the teacher-side evidence does not currently support it.",
-          "learnFromReference": "Learn from the stronger teacher-side structure before the next rewrite.",
-          "filterOverfit": "Filter out sample-specific rules and keep only reusable guidance.",
-          "continueTargetedRewrite": "If you continue rewriting, focus only on the highest-signal gap instead of broad changes.",
-          "acceptCurrent": "Treat the current workspace as near-converged and avoid adding more rules unless new evidence appears.",
-          "verifyStability": "Re-check stability with another shared input if the current judgement is still borderline."
+          "reviewPromptValidity": "Check whether the prompt change generalizes to other inputs, since the benchmark column did not improve similarly.",
+          "learnFromReference": "Adopt the stronger structure from the reference benchmark before the next rewrite.",
+          "filterOverfit": "Remove rules tailored only to the current test sample and keep general constraints.",
+          "continueTargetedRewrite": "If you continue rewriting, focus only on the biggest gap instead of broad changes.",
+          "acceptCurrent": "Results are already stable; avoid adding more rules unless a new test input reveals an issue.",
+          "verifyStability": "Test with another input if the current judgement still looks borderline."
         }
       },
       "focusSummaries": "Focused Findings",
@@ -475,19 +482,19 @@ const messages = {
       "judgements": "Pair-by-pair Comparisons",
       "pairHighlights": "Pair Highlights",
       "progressSummary": "Versus Previous Version",
-      "referenceGapSummary": "Versus Teacher",
+      "referenceGapSummary": "Versus Reference Benchmark",
       "promptChangeSummary": "Prompt Change Validity",
       "stabilitySummary": "Stability",
-      "stopSignals": "Risk and Convergence Signals",
+      "stopSignals": "Risk and Stability Signals",
       "evidence": "Evidence",
       "evidenceHighlights": "Evidence Highlights",
-      "learnableSignals": "Learnable Signals",
-      "overfitWarnings": "Overfit Warnings",
+      "learnableSignals": "Helpful Patterns",
+      "overfitWarnings": "Generalization Notes",
       "conflictSignals": "Needs Manual Review",
       "targetVsBaseline": "Optimization Target vs Baseline (Previous)",
-      "targetVsReferenceGap": "Optimization Target vs Teacher Gap",
+      "targetVsReferenceGap": "Optimization Target vs Benchmark Gap",
       "improvementHeadroom": "Improvement Headroom",
-      "overfitRisk": "Overfit Risk",
+      "overfitRisk": "Single-Sample Bias Risk",
       "stopRecommendation": "Recommendation",
       "stopReasons": "Reasoning Signals",
       "modeValues": {
@@ -497,9 +504,9 @@ const messages = {
       "roleValues": {
         "target": "Optimization Target",
         "baseline": "Baseline (Previous)",
-        "reference": "Teacher",
-        "referenceBaseline": "Teacher Baseline",
-        "replica": "Retest",
+        "reference": "Reference Benchmark",
+        "referenceBaseline": "Benchmark Baseline",
+        "replica": "Repeat Check",
         "auxiliary": "Other Test"
       },
       "verdictValues": {
@@ -514,10 +521,10 @@ const messages = {
         "high": "High Confidence"
       },
       "conflictSignalValues": {
-        "improvementNotSupportedOnReference": "The optimization target improved over the previous version, but the same prompt change is not supported on the teacher side.",
-        "improvementUnstableAcrossReplicas": "The target improved, but stability-check evidence suggests the gain may be unstable.",
+        "improvementNotSupportedOnReference": "The optimization target improved over the previous version, but the same prompt change did not improve the benchmark column.",
+        "improvementUnstableAcrossReplicas": "The target improved, but repeat-check evidence suggests the gain may be unstable.",
         "regressionOutweighsCosmeticGains": "Regression against the previous version should outweigh cosmetic improvements elsewhere.",
-        "sampleOverfitRiskVisible": "Reusable gains and sample-fitting gains coexist, so the safer conclusion is to keep the overfit risk visible."
+        "sampleOverfitRiskVisible": "This change works on the current sample but may not generalize broadly; review carefully."
       },
       "signalValues": {
         "targetVsBaseline": {

@@ -291,6 +291,7 @@ const messages = {
     "confirmAddAriaLabel": "确认添加模型"
   },
   "functionModel": {
+    "introHint": "未单独指定时，文本分析与评估默认复用当前优化模型；图像反推与视频理解需在此指定支持多模态的模型。",
     "currentModel": "当前模型：{model}",
     "changeModel": "切换",
     "evaluationModel": "评估模型",

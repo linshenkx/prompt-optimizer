@@ -202,6 +202,7 @@ const messages = {
     "quickTemplates": "快速範本",
     "clearAll": "清空全部",
     "noMessages": "暫無對話訊息",
+    "emptyHint": "新增 system / user / assistant 多輪訊息還原真實情境，點選其中一條即可單獨優化。",
     "addFirst": "新增第一則訊息",
     "addFirstMessage": "在下方新增您的第一則訊息",
     "addMessage": "新增訊息",

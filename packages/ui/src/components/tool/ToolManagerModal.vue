@@ -18,6 +18,12 @@
                     <UiSettings :size="48" />
                 </template>
                 <template #extra>
+                    <NText
+                        depth="3"
+                        style="display: block; max-width: 420px; margin: 0 auto 12px; font-size: 12px; text-align: center;"
+                    >
+                        {{ t('contextEditor.toolsEmptyHint') }}
+                    </NText>
                     <NButton
                         @click="addTool"
                         size="medium"

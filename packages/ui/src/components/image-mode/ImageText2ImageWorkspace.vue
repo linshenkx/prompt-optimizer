@@ -418,7 +418,7 @@
                         @generate-values="handleGenerateValues"
                     /></template>
     <template #global-controls><TestWorkspaceToolbar v-model:count="testColumnCountModel"
-      :compact="isCompact" :running="isAnyVariantRunning" :can-use-four-columns="canUseFourColumns"
+      help-topic="text2image-workspace" :compact="isCompact" :running="isAnyVariantRunning" :can-use-four-columns="canUseFourColumns"
       run-test-id="image-text2image-test-run-all"
       @run="runAllVariants">
       <template #actions>

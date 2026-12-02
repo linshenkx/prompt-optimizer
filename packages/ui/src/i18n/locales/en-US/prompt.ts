@@ -202,6 +202,7 @@ const messages = {
     "quickTemplates": "Quick Templates",
     "clearAll": "Clear All",
     "noMessages": "No conversation messages yet",
+    "emptyHint": "Add system / user / assistant messages to build multi-turn context, then select one message to optimize.",
     "addFirstMessage": "Add your first message below",
     "addFirst": "Add your first message below",
     "addMessage": "Add Message",

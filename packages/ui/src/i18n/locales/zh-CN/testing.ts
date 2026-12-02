@@ -71,6 +71,13 @@ const messages = {
     "compareResultA": "结果 A",
     "compareResultB": "结果 B",
     "testResult": "测试结果",
+    "emptyHint": {
+      "basicUser": "点击上方「测试全部」或单列运行，直接对比「原始」与「优化后」的实际回答（未优化时也可先测原始提示词）",
+      "basicSystem": "先在上方填写一条「模拟用户输入」，再点「测试全部」对比系统提示词改写前后的实际回答",
+      "proVariable": "在上方填入测试变量值后点击「测试全部」，对比不同模板版本的实际输出",
+      "proMulti": "点击「测试全部」运行完整多轮会话，对比选中消息改写前后的实际回复与工具调用",
+      "arena": "在上方输入提示词并为本列选择模型，运行后在此查看该模型的真实输出"
+    },
     "userPromptTest": "用户提示词测试",
     "advanced": {
       "startTest": "测试",
@@ -217,19 +224,19 @@ const messages = {
       "summaryAssigned": "已就绪",
       "summaryRequired": "必填",
       "summaryOptional": "可选",
-      "summaryStructured": "将使用智能比较，优先判断优化目标是否进步、是否能向教师学习，以及结论是否稳定。",
+      "summaryStructured": "将使用智能比较，优先判断优化目标是否进步、与参考标杆还有多大差距，以及结论是否稳定。",
       "summaryGeneric": "当前配置更适合普通比较，不会进入逐组智能比较。",
       "summaryPairs": "本次会重点比较：{pairs}",
       "summaryHints": {
         "target": "选择你现在真正想优化、想判断是否变好的那一列。",
         "baseline": "通常就是当前工作区的上一版，用来判断这次改写是否真的更好。",
-        "reference": "通常选择更强模型或更稳定的一列，作为教师来提炼可学习的做法。",
-        "replica": "用来看这次结论稳不稳；如果上一版和工作区相同，也会在这里出现。",
-        "referenceBaseline": "只在需要判断教师侧前后变化时使用，默认不用设置。"
+        "reference": "通常选择更强模型或更稳定的一列，作为参考标杆来提炼可学习的做法。",
+        "replica": "用来再跑一次验证结论是否稳定；如果上一版和工作区相同，也会在这里出现。",
+        "referenceBaseline": "只在需要判断参考标杆列前后变化时使用，默认不用设置。"
       },
       "assignedHints": {
         "baselineDynamic": "跟随当前工作区自动解析。",
-        "replicaFromPrevious": "和当前工作区内容相同，所以这次按复测处理。"
+        "replicaFromPrevious": "和当前工作区内容相同，所以这次按重复验证处理。"
       },
       "requireTarget": "检测到多个工作区测试，请先明确哪个是优化目标。",
       "targetRequired": "请先指定一个优化目标。",
@@ -263,8 +270,8 @@ const messages = {
       "structuredFocusFinalJoiner": "，以及",
       "structuredFocus": {
         "targetBaseline": "它相对对照是否进步",
-        "targetReference": "和教师还有多大差距",
-        "referenceBaseline": "同类改动在教师侧是否也成立",
+        "targetReference": "和参考标杆还有多大差距",
+        "referenceBaseline": "同类改动在参考标杆列是否也成立",
         "targetReplica": "当前结论是否稳定"
       },
       "previewModeLabel": "比较方式",
@@ -286,26 +293,26 @@ const messages = {
       "advancedConflictTitle": "需要先解决的问题",
       "pairValues": {
         "targetBaseline": "优化目标 vs 对照（上一版）",
-        "targetReference": "优化目标 vs 教师",
-        "referenceBaseline": "教师 vs 教师对照",
-        "targetReplica": "优化目标 vs 复测"
+        "targetReference": "优化目标 vs 参考标杆",
+        "referenceBaseline": "参考标杆 vs 标杆对照",
+        "targetReplica": "优化目标 vs 重复验证"
       },
       "reasonValues": {
         "duplicateTarget": "当前有多个“优化目标”，系统无法判断你真正要优化的是哪一列。",
         "duplicateBaseline": "当前有多个“对照”，系统无法判断该拿哪一列作为回退基线。",
-        "duplicateReference": "当前有多个“教师”，系统无法判断该向哪一列学习。",
-        "duplicateReferenceBaseline": "当前有多个“教师对照”，系统无法判断哪一列属于教师侧基线。",
+        "duplicateReference": "当前有多个“参考标杆”，系统无法判断该向哪一列学习。",
+        "duplicateReferenceBaseline": "当前有多个“标杆对照”，系统无法判断哪一列属于标杆基线。",
         "hasAuxiliarySnapshot": "有些测试不适合做逐组比较，所以这次会退回普通比较。",
         "missingTarget": "当前没有可用的“优化目标”，因此无法进入智能比较。",
-        "missingStructuredCompanion": "优化目标缺少关键搭配（对照 / 教师 / 复测），暂时无法进行核心逐组比较。",
-        "referenceBaselineWithoutReference": "存在“教师对照”，但没有对应的“教师”，这组证据不会参与智能比较。"
+        "missingStructuredCompanion": "优化目标缺少关键搭配（对照 / 参考标杆 / 重复验证），暂时无法进行核心逐组比较。",
+        "referenceBaselineWithoutReference": "存在“标杆对照”，但没有对应的“参考标杆”，这组证据不会参与智能比较。"
       },
       "roleValues": {
         "target": "优化目标",
         "baseline": "对照（上一版）",
-        "reference": "教师",
-        "referenceBaseline": "教师对照",
-        "replica": "复测",
+        "reference": "参考标杆",
+        "referenceBaseline": "标杆对照",
+        "replica": "重复验证",
         "auxiliary": "其他测试"
       },
       "suggestionReasons": {
@@ -319,15 +326,15 @@ const messages = {
           "sameModelDifferentPrompt": "它与优化目标使用相同模型、不同提示词，所以建议作为对照。"
         },
         "reference": {
-          "samePromptDifferentModel": "这是不同模型的工作区结果，所以建议作为教师。",
-          "differentModel": "它与优化目标使用不同模型，所以建议作为教师。"
+          "samePromptDifferentModel": "这是不同模型的工作区结果，所以建议作为参考标杆。",
+          "differentModel": "它与优化目标使用不同模型，所以建议作为参考标杆。"
         },
         "referenceBaseline": {
-          "sameModelDifferentPrompt": "它与教师模型相同、提示词不同，所以建议作为教师对照。"
+          "sameModelDifferentPrompt": "它与参考标杆模型相同、提示词不同，所以建议作为标杆对照。"
         },
         "replica": {
-          "previousMatchesWorkspace": "它和工作区当前内容相同，所以建议按复测处理。",
-          "samePromptAsTarget": "它与优化目标使用相同提示词，所以建议作为复测。"
+          "previousMatchesWorkspace": "它和工作区当前内容相同，所以建议按重复验证处理。",
+          "samePromptAsTarget": "它与优化目标使用相同提示词，所以建议作为重复验证。"
         },
         "auxiliary": {
           "default": "这列不会进入核心逐组比较，所以保留为其他测试。"
@@ -342,17 +349,17 @@ const messages = {
       "roleValues": {
         "target": "优化目标",
         "baseline": "对照（上一版）",
-        "reference": "教师",
-        "referenceBaseline": "教师对照",
-        "replica": "复测",
+        "reference": "参考标杆",
+        "referenceBaseline": "标杆对照",
+        "replica": "重复验证",
         "auxiliary": "其他测试"
       },
       "roleDescriptions": {
         "target": "这是你当前真正想优化、想判断是否变好的那一列，也是本轮比较的主角。",
         "baseline": "这是用于判断优化目标是否改善的对照提示词，可以是原始输入或其他版本。",
-        "reference": "这是教师结果，通常来自更强模型或更稳定的输出，用来帮助你学习更好的结构策略。",
-        "referenceBaseline": "这是教师侧的对照提示词，用来判断同一类改动在教师侧是否也成立。",
-        "replica": "这是用来检查结论是否稳定的复测；如果上一版和工作区相同，也会在这里出现。",
+        "reference": "这是参考标杆结果，通常来自更强模型或更稳定的输出，用来帮助你学习更好的写法。",
+        "referenceBaseline": "这是参考标杆列的对照提示词，用来判断同一类改动在标杆模型上是否也成立。",
+        "replica": "这是用来检查结论是否稳定的重复验证；如果上一版和工作区相同，也会在这里出现。",
         "auxiliary": "这类测试仍然可以参与普通比较，但不会成为智能比较里的核心逐组对象。"
       },
       "roleSource": {
@@ -362,7 +369,7 @@ const messages = {
       "unresolved": {
         "label": "未明确",
         "description": "这列还没有被明确归到核心比较角色里。",
-        "source": "系统暂时无法把它判断为优化目标、对照、教师或复测。"
+        "source": "系统暂时无法把它判断为优化目标、对照、参考标杆或重复验证。"
       },
       "review": {
         "workspaceChanged": "对应的工作区提示词已经变化，请重新确认这个角色。",
@@ -401,31 +408,31 @@ const messages = {
       "rewriteMinorHint": "当前更适合小范围修正，而不是继续大幅重写。",
       "compactSignals": {
         "targetVsBaseline": "上一版",
-        "targetVsReferenceGap": "教师差距",
-        "improvementHeadroom": "空间",
-        "overfitRisk": "过拟合"
+        "targetVsReferenceGap": "标杆差距",
+        "improvementHeadroom": "提升空间",
+        "overfitRisk": "局限性"
       },
       "reasonTitles": {
         "progress": "上一版",
-        "reference": "教师",
+        "reference": "参考标杆",
         "stability": "稳定性"
       },
       "reasonBodies": {
         "progress": {
-          "improved": "当前优化目标相对上一版是进步的，但还要继续确认哪些提升是真正可复用的。",
-          "flat": "当前优化目标和上一版差异不大，需要结合教师与稳定性证据再决定下一步。",
+          "improved": "当前优化目标相对上一版是进步的，但还要继续确认哪些提升在换题目后依然有效。",
+          "flat": "当前优化目标和上一版差异不大，需要结合参考标杆与稳定性再决定下一步。",
           "regressed": "当前优化目标相对上一版出现退步，应先找出回退原因。"
         },
         "reference": {
-          "none": "当前优化目标和教师结果已经很接近，继续改写的收益可能有限。",
-          "minor": "当前优化目标与教师之间还有一些可学习的结构差距。",
-          "major": "当前优化目标与教师之间仍有明显差距，下一轮应优先学习教师侧更强的策略。"
+          "none": "当前优化目标和参考标杆已经很接近，继续大改的收益有限。",
+          "minor": "当前优化目标与参考标杆之间还有一些可借鉴的写法差异。",
+          "major": "当前优化目标与参考标杆之间仍有明显差距，下一轮应优先借鉴标杆列更稳的写法。"
         },
         "stability": {
-          "high": "当前收益可能包含较强的样例拟合风险，继续改写前应先过滤过拟合规则。",
-          "medium": "当前还存在一定的过拟合风险，下一轮应更保守地保留通用规则。",
-          "low": "当前整体已经比较接近收敛，继续叠加规则前要先确认还有没有真实改进空间。",
-          "default": "还需要结合更多共享输入确认当前结论是否稳定。"
+          "high": "当前改动可能只针对眼前的测试例子有效，继续改写前应去掉过于死板的细节约束。",
+          "medium": "当前改动有一定局限性，下一轮建议优先保留换题目也能通用的规则。",
+          "low": "当前效果已趋于稳定，继续叠加规则前请先确认是否还有真实改进空间。",
+          "default": "建议换一个测试输入再跑一次，确认当前结论是否稳定。"
         }
       },
       "advanced": {
@@ -434,13 +441,13 @@ const messages = {
         "title": "比较详情",
         "mode": "比较方式",
         "roles": "比较对象",
-        "stopSignals": "风险与收敛信号",
+        "stopSignals": "风险与稳定性信号",
         "insights": "关键发现",
         "focusSummaries": "聚焦结论",
         "pairHighlights": "逐组亮点",
         "evidence": "原始证据摘录",
-        "learnableSignals": "可学习信号",
-        "overfit": "过拟合风险",
+        "learnableSignals": "可借鉴写法",
+        "overfit": "仅对当前例子有效风险",
         "conflicts": "需要人工确认",
         "judgements": "逐组比较"
       }
@@ -453,20 +460,20 @@ const messages = {
         "keyEvidence": "关键依据",
         "nextActions": "下一步建议",
         "headlines": {
-          "continue": "当前优化目标方向是对的，但仍然存在可执行的改进空间。",
-          "stop": "当前结果已经接近收敛，继续自动改写的收益可能有限。",
+          "continue": "当前优化方向是对的，仍有明确可改进的空间。",
+          "stop": "当前效果已趋于稳定，继续自动大改的收益有限。",
           "review": "当前对比结果建议先人工复核，再决定是否继续改写。",
           "regressed": "当前优化目标相较上一版出现退步，暂时不应直接接受这次改写。"
         },
         "actions": {
           "inspectRegression": "先检查新版本删掉了什么、削弱了什么，再决定是否继续改写。",
-          "reviewBeforeRewrite": "先复核证据冲突点，再决定是继续改写还是保留当前版本。",
-          "reviewPromptValidity": "先检查这次 prompt 改动是否真的可迁移，因为参考侧暂时并不支持它。",
-          "learnFromReference": "下一轮优先学习教师侧更强的结构策略，而不是做大范围改动。",
-          "filterOverfit": "过滤掉只适配当前样例的规则，保留可复用的通用约束。",
-          "continueTargetedRewrite": "如果继续改写，只聚焦最高信号差距，不要同时做大范围重写。",
-          "acceptCurrent": "可以把当前工作区视为接近收敛，除非有新证据，否则不要继续叠加规则。",
-          "verifyStability": "如果当前判断仍然临界，建议再用一个共享输入验证稳定性。"
+          "reviewBeforeRewrite": "先复核存在冲突的结论，再决定是继续改写还是保留当前版本。",
+          "reviewPromptValidity": "先检查这次改写换个模型或例子是否依然有效，因为参考标杆列暂时没有同步变好。",
+          "learnFromReference": "下一轮优先借鉴参考标杆列更稳的结构写法，而不是做大范围改动。",
+          "filterOverfit": "去掉只适配当前测试例子的死板规则，保留换输入也能生效的通用约束。",
+          "continueTargetedRewrite": "如果继续改写，只聚焦最明显的问题，不要同时做大范围重写。",
+          "acceptCurrent": "当前效果已经较稳定，除非换新测试例子发现问题，否则不必继续叠加规则。",
+          "verifyStability": "如果结论还不够稳，建议换一条测试输入再跑一次验证。"
         }
       },
       "focusSummaries": "聚焦结论",
@@ -475,19 +482,19 @@ const messages = {
       "judgements": "逐组比较",
       "pairHighlights": "逐组亮点",
       "progressSummary": "相比上一版",
-      "referenceGapSummary": "相比教师",
+      "referenceGapSummary": "相比参考标杆",
       "promptChangeSummary": "改动有效性",
       "stabilitySummary": "稳定性",
-      "stopSignals": "风险与收敛信号",
+      "stopSignals": "风险与稳定性信号",
       "evidence": "证据",
       "evidenceHighlights": "证据摘录",
-      "learnableSignals": "可学习信号",
-      "overfitWarnings": "过拟合警告",
+      "learnableSignals": "可借鉴写法",
+      "overfitWarnings": "通用性提醒",
       "conflictSignals": "需要人工确认",
       "targetVsBaseline": "优化目标 vs 对照（上一版）",
-      "targetVsReferenceGap": "优化目标 vs 教师差距",
+      "targetVsReferenceGap": "优化目标 vs 参考标杆差距",
       "improvementHeadroom": "改进空间",
-      "overfitRisk": "过拟合风险",
+      "overfitRisk": "仅对当前例子有效风险",
       "stopRecommendation": "建议结论",
       "stopReasons": "判断依据",
       "modeValues": {
@@ -497,9 +504,9 @@ const messages = {
       "roleValues": {
         "target": "优化目标",
         "baseline": "对照（上一版）",
-        "reference": "教师",
-        "referenceBaseline": "教师对照",
-        "replica": "复测",
+        "reference": "参考标杆",
+        "referenceBaseline": "标杆对照",
+        "replica": "重复验证",
         "auxiliary": "其他测试"
       },
       "verdictValues": {
@@ -514,10 +521,10 @@ const messages = {
         "high": "高置信"
       },
       "conflictSignalValues": {
-        "improvementNotSupportedOnReference": "当前优化目标虽然比上一版更好，但同一改动没有得到教师侧支持。",
-        "improvementUnstableAcrossReplicas": "当前目标虽然有提升，但复测证据提示收益可能不稳定。",
+        "improvementNotSupportedOnReference": "当前优化目标虽然比上一版更好，但同一改动在参考标杆列上并未同步提升。",
+        "improvementUnstableAcrossReplicas": "当前目标虽然有提升，但重复验证结果提示收益可能不稳定。",
         "regressionOutweighsCosmeticGains": "相对上一版的退步应优先于其他表面优化。",
-        "sampleOverfitRiskVisible": "当前同时存在可复用收益和样例拟合风险，应保持保守判断。"
+        "sampleOverfitRiskVisible": "当前改动虽对眼前的例子有效，但可能过于贴合单条样例，建议保持谨慎。"
       },
       "signalValues": {
         "targetVsBaseline": {

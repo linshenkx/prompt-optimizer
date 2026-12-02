@@ -186,6 +186,8 @@ const messages = {
   },
   "docHelp": {
     "openInDocs": "在文档站查看",
+    "expandDetails": "展开详细说明",
+    "collapseDetails": "收起详细说明",
     "topics": {
       "chooseWorkspace": {
         "title": "如何选择工作区",
@@ -218,6 +220,18 @@ const messages = {
       "data": {
         "title": "数据管理与备份说明",
         "tooltip": "了解本地导入导出、云端备份与导入码的使用方式"
+      },
+      "text2imageWorkspace": {
+        "title": "文生图工作区说明",
+        "tooltip": "了解文生图提示词优化、参考图复刻与多列出图对比"
+      },
+      "image2imageWorkspace": {
+        "title": "图生图工作区说明",
+        "tooltip": "了解基于单张输入图的改图提示词优化与多列对比"
+      },
+      "multiimageWorkspace": {
+        "title": "多图生图工作区说明",
+        "tooltip": "了解图1/图2顺序语义与多图组合生成对比"
       },
       "videoWorkspace": {
         "title": "视频工作区说明",

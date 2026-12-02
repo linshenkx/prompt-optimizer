@@ -14,6 +14,12 @@ import arenaZh from '../../../../mkdocs/docs/zh/advanced/arena.md?raw'
 import arenaEn from '../../../../mkdocs/docs/en/advanced/arena.md?raw'
 import dataZh from '../../../../mkdocs/docs/zh/basic/data.md?raw'
 import dataEn from '../../../../mkdocs/docs/en/basic/data.md?raw'
+import text2imageWorkspaceZh from '../../../../mkdocs/docs/zh/image/text2image-workspace.md?raw'
+import text2imageWorkspaceEn from '../../../../mkdocs/docs/en/image/text2image-workspace.md?raw'
+import image2imageWorkspaceZh from '../../../../mkdocs/docs/zh/image/image2image-workspace.md?raw'
+import image2imageWorkspaceEn from '../../../../mkdocs/docs/en/image/image2image-workspace.md?raw'
+import multiimageWorkspaceZh from '../../../../mkdocs/docs/zh/image/multiimage-workspace.md?raw'
+import multiimageWorkspaceEn from '../../../../mkdocs/docs/en/image/multiimage-workspace.md?raw'
 import videoWorkspaceZh from '../../../../mkdocs/docs/zh/video/video-workspace.md?raw'
 import videoWorkspaceEn from '../../../../mkdocs/docs/en/video/video-workspace.md?raw'
 
@@ -26,12 +32,17 @@ export type DocHelpTopic =
   | 'context'
   | 'arena'
   | 'data'
+  | 'text2image-workspace'
+  | 'image2image-workspace'
+  | 'multiimage-workspace'
   | 'video-workspace'
 export type DocHelpLocale = 'zh' | 'en'
 
 export interface ParsedSiteDoc {
   title: string
+  summaryMarkdown: string
   bodyMarkdown: string
+  hasDetails: boolean
   url: string
 }
 
@@ -104,6 +115,27 @@ const SITE_DOCS: Record<DocHelpTopic, SiteDocEntry> = {
       en: dataEn,
     },
   },
+  'text2image-workspace': {
+    docPath: 'image/text2image-workspace.md',
+    content: {
+      zh: text2imageWorkspaceZh,
+      en: text2imageWorkspaceEn,
+    },
+  },
+  'image2image-workspace': {
+    docPath: 'image/image2image-workspace.md',
+    content: {
+      zh: image2imageWorkspaceZh,
+      en: image2imageWorkspaceEn,
+    },
+  },
+  'multiimage-workspace': {
+    docPath: 'image/multiimage-workspace.md',
+    content: {
+      zh: multiimageWorkspaceZh,
+      en: multiimageWorkspaceEn,
+    },
+  },
   'video-workspace': {
     docPath: 'video/video-workspace.md',
     content: {
@@ -136,9 +168,21 @@ const resolveRelativeDocHref = (href: string, currentDocPath: string, locale: Do
   return resolved.toString()
 }
 
+const MORE_MARKER_RE = /^\s*<!--\s*more\s*-->\s*$/i
+
+const finalizeMarkdown = (lines: string[], currentDocPath: string, locale: DocHelpLocale): string =>
+  lines
+    .join('\n')
+    .replace(/^\n+/, '')
+    .replace(/\n+$/, '')
+    .replace(/(!?\[[^\]]*\]\()([^)\s]+)(\))/g, (_match, prefix: string, href: string, suffix: string) => {
+      return `${prefix}${resolveRelativeDocHref(href, currentDocPath, locale)}${suffix}`
+    })
+
 /**
  * Generic MkDocs-to-UI parser:
  * - Extracts the leading `# H1` so modal headers use the doc's own title without duplicating it in the body
+ * - Splits optional `<!-- more -->` summary divider so in-app modals show a 10-second quick card by default
  * - Strips MkDocs heading anchor attributes `{#...}`
  * - Converts `!!! type "Title"` admonitions to standard blockquotes
  * - Rewrites relative `.md` links and asset paths to absolute `DOCS_BASE_URL` URLs
@@ -147,32 +191,49 @@ export const parseSiteDocMarkdown = (
   raw: string,
   currentDocPath: string,
   locale: DocHelpLocale,
-): { title: string; bodyMarkdown: string } => {
+): { title: string; summaryMarkdown: string; bodyMarkdown: string; hasDetails: boolean } => {
   const normalized = raw.replace(/\r\n/g, '\n')
   const lines = normalized.split('\n')
-  const transformed: string[] = []
+  const summaryLines: string[] = []
+  const detailLines: string[] = []
 
   let extractedTitle = ''
   let seenNonEmptyLine = false
   let inAdmonition = false
+  let seenMoreMarker = false
+
+  const pushLine = (line: string) => {
+    if (seenMoreMarker) {
+      detailLines.push(line)
+    } else {
+      summaryLines.push(line)
+    }
+  }
 
   for (const line of lines) {
+    if (!inAdmonition && MORE_MARKER_RE.test(line)) {
+      if (!seenMoreMarker) {
+        seenMoreMarker = true
+      }
+      continue
+    }
+
     const admonitionMatch = line.match(/^!!!\s+\w+(?:\s+"([^"]*)")?\s*$/)
     if (admonitionMatch) {
       seenNonEmptyLine = true
       inAdmonition = true
       const title = admonitionMatch[1]?.trim()
-      if (title) transformed.push(`> **${title}**`)
+      if (title) pushLine(`> **${title}**`)
       continue
     }
 
     if (inAdmonition) {
       if (line.startsWith('    ')) {
-        transformed.push(`> ${line.slice(4)}`)
+        pushLine(`> ${line.slice(4)}`)
         continue
       }
       if (line.trim() === '') {
-        transformed.push('')
+        pushLine('')
         inAdmonition = false
         continue
       }
@@ -191,19 +252,21 @@ export const parseSiteDocMarkdown = (
       }
     }
 
-    transformed.push(cleanedLine)
+    pushLine(cleanedLine)
   }
 
-  const bodyMarkdown = transformed
-    .join('\n')
-    .replace(/^\n+/, '')
-    .replace(/(!?\[[^\]]*\]\()([^)\s]+)(\))/g, (_match, prefix: string, href: string, suffix: string) => {
-      return `${prefix}${resolveRelativeDocHref(href, currentDocPath, locale)}${suffix}`
-    })
+  const summaryMarkdown = finalizeMarkdown(summaryLines, currentDocPath, locale)
+  const detailMarkdown = finalizeMarkdown(detailLines, currentDocPath, locale)
+  const hasDetails = seenMoreMarker && summaryMarkdown.length > 0 && detailMarkdown.length > 0
+  const bodyMarkdown = hasDetails
+    ? `${summaryMarkdown}\n\n${detailMarkdown}`
+    : (summaryMarkdown || detailMarkdown)
 
   return {
     title: extractedTitle,
+    summaryMarkdown: hasDetails ? summaryMarkdown : bodyMarkdown,
     bodyMarkdown,
+    hasDetails,
   }
 }
 
@@ -223,10 +286,16 @@ export const getSiteDocUrl = (topic: DocHelpTopic, rawLocale?: string): string =
 export const getSiteDoc = (topic: DocHelpTopic, rawLocale?: string): ParsedSiteDoc => {
   const locale = normalizeDocHelpLocale(rawLocale)
   const entry = SITE_DOCS[topic]
-  const { title, bodyMarkdown } = parseSiteDocMarkdown(entry.content[locale], entry.docPath, locale)
+  const { title, summaryMarkdown, bodyMarkdown, hasDetails } = parseSiteDocMarkdown(
+    entry.content[locale],
+    entry.docPath,
+    locale,
+  )
   return {
     title,
+    summaryMarkdown,
     bodyMarkdown,
+    hasDetails,
     url: getSiteDocUrl(topic, rawLocale),
   }
 }

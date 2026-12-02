@@ -313,6 +313,7 @@
                                             :content="getVariantResult(id).result"
                                     :output-record="getVariantResult(id)"
                                             :reasoning="getVariantResult(id).reasoning"
+                                            :placeholder="t('test.emptyHint.proMulti')"
                                             :streaming="variantRunning[id]"
                                             :token-usage="getVariantResult(id)?.tokenUsage"
                                             :enableCopy="true"

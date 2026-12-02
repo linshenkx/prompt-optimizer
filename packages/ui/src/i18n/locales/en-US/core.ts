@@ -186,6 +186,8 @@ const messages = {
   },
   "docHelp": {
     "openInDocs": "Open in Docs",
+    "expandDetails": "Show Full Guide",
+    "collapseDetails": "Show Quick Summary",
     "topics": {
       "chooseWorkspace": {
         "title": "Choose Workspace",
@@ -218,6 +220,18 @@ const messages = {
       "data": {
         "title": "Data Management & Backup",
         "tooltip": "Learn about local import/export, cloud backups, and import codes"
+      },
+      "text2imageWorkspace": {
+        "title": "Text-to-Image Workspace",
+        "tooltip": "Learn how to optimize text-to-image prompts, replicate reference images, and compare outputs"
+      },
+      "image2imageWorkspace": {
+        "title": "Image-to-Image Workspace",
+        "tooltip": "Learn how to optimize image-editing prompts and compare results on the same input image"
+      },
+      "multiimageWorkspace": {
+        "title": "Multi-Image Workspace",
+        "tooltip": "Learn Image 1/Image 2 ordering semantics and multi-image generation comparison"
       },
       "videoWorkspace": {
         "title": "Video Workspace",

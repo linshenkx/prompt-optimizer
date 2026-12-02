@@ -15,7 +15,7 @@
           :data-testid="testId"
           :title="tooltipText"
           :aria-label="tooltipText"
-          @click="showHelp = true"
+          @click="openHelp"
         >
           <template #icon>
             <NIcon :size="16">
@@ -31,28 +31,41 @@
       v-if="showHelp"
       :show="showHelp"
       preset="card"
-      :style="{ width: 'min(92vw, 880px)' }"
+      :style="{ width: showFull || !parsedDoc.hasDetails ? 'min(92vw, 860px)' : 'min(92vw, 680px)' }"
       :title="modalTitle"
       size="large"
       :bordered="false"
       :segmented="true"
-      @update:show="showHelp = $event"
+      @update:show="handleModalShowUpdate"
     >
       <div class="doc-help-button__content" @click="handleContentClick">
-        <MarkdownRenderer :content="parsedDoc.bodyMarkdown" :disable-internal-scroll="true" />
+        <MarkdownRenderer
+          :content="showFull || !parsedDoc.hasDetails ? parsedDoc.bodyMarkdown : parsedDoc.summaryMarkdown"
+          :disable-internal-scroll="true"
+        />
       </div>
 
       <template #action>
         <div class="doc-help-button__actions">
-          <NButton quaternary @click="handleOpenExternal">
-            <template #icon>
-              <NIcon :size="15">
-                <UiExternalLink />
-              </NIcon>
-            </template>
-            {{ t('docHelp.openInDocs') }}
-          </NButton>
-          <NButton type="primary" @click="showHelp = false">
+          <div class="doc-help-button__actions-left">
+            <NButton
+              v-if="parsedDoc.hasDetails"
+              secondary
+              data-testid="doc-help-toggle-details"
+              @click="showFull = !showFull"
+            >
+              {{ showFull ? t('docHelp.collapseDetails') : t('docHelp.expandDetails') }}
+            </NButton>
+            <NButton quaternary @click="handleOpenExternal">
+              <template #icon>
+                <NIcon :size="15">
+                  <UiExternalLink />
+                </NIcon>
+              </template>
+              {{ t('docHelp.openInDocs') }}
+            </NButton>
+          </div>
+          <NButton type="primary" @click="closeHelp">
             {{ t('common.close') }}
           </NButton>
         </div>
@@ -82,6 +95,24 @@ const { locale, t } = useI18n() as unknown as {
 }
 
 const showHelp = ref(false)
+const showFull = ref(false)
+
+const openHelp = () => {
+  showFull.value = false
+  showHelp.value = true
+}
+
+const closeHelp = () => {
+  showHelp.value = false
+  showFull.value = false
+}
+
+const handleModalShowUpdate = (value: boolean) => {
+  showHelp.value = value
+  if (!value) {
+    showFull.value = false
+  }
+}
 
 const {
   tooltipThemeOverrides,
@@ -102,6 +133,9 @@ const topicKeyMap: Record<DocHelpTopic, string> = {
   context: 'context',
   arena: 'arena',
   data: 'data',
+  'text2image-workspace': 'text2imageWorkspace',
+  'image2image-workspace': 'image2imageWorkspace',
+  'multiimage-workspace': 'multiimageWorkspace',
   'video-workspace': 'videoWorkspace',
 }
 
@@ -152,5 +186,12 @@ const handleContentClick = (event: MouseEvent) => {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
+}
+
+.doc-help-button__actions-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 </style>

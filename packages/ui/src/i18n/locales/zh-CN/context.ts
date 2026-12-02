@@ -102,6 +102,7 @@ const messages = {
     "addFirstMessage": "添加您的第一条消息",
     "addMessage": "添加消息",
     "noTools": "暂无工具",
+    "toolsEmptyHint": "定义 Function Calling 工具名称与 JSON Schema 参数，用于在右侧测试模型能否准确发起调用（仅验证调用参数，不会实际请求外部接口）。",
     "addFirstTool": "添加第一个工具",
     "addTool": "添加工具",
     "noDescription": "暂无描述",

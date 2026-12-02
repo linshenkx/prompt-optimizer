@@ -77,6 +77,7 @@ const messages = {
     "addFirstMessage": "Add your first message",
     "addMessage": "Add Message",
     "noTools": "No tools",
+    "toolsEmptyHint": "Define Function Calling tool names and JSON Schema parameters to test whether models invoke them accurately (validates tool calls only; does not call external APIs).",
     "addFirstTool": "Add first tool",
     "addTool": "Add Tool",
     "noDescription": "No description",

@@ -186,6 +186,8 @@ const messages = {
   },
   "docHelp": {
     "openInDocs": "在文件站檢視",
+    "expandDetails": "展開詳細說明",
+    "collapseDetails": "收起詳細說明",
     "topics": {
       "chooseWorkspace": {
         "title": "如何選擇工作區",
@@ -218,6 +220,18 @@ const messages = {
       "data": {
         "title": "資料管理與備份說明",
         "tooltip": "了解本機匯入匯出、雲端備份與匯入碼的使用方式"
+      },
+      "text2imageWorkspace": {
+        "title": "文生圖工作區說明",
+        "tooltip": "了解文生圖提示詞優化、參考圖復刻與多欄出圖對比"
+      },
+      "image2imageWorkspace": {
+        "title": "圖生圖工作區說明",
+        "tooltip": "了解基於單張輸入圖的改圖提示詞優化與多欄對比"
+      },
+      "multiimageWorkspace": {
+        "title": "多圖生圖工作區說明",
+        "tooltip": "了解圖1/圖2順序語意與多圖組合生成對比"
       },
       "videoWorkspace": {
         "title": "影片工作區說明",

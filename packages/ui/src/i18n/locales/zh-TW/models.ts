@@ -290,6 +290,7 @@ const messages = {
     "confirmAddAriaLabel": "確認新增模型"
   },
   "functionModel": {
+    "introHint": "未單獨指定時，文字分析與評估預設複用目前優化模型；圖像反推與影片理解需在此指定支援多模態的模型。",
     "currentModel": "目前模型：{model}",
     "changeModel": "切換",
     "evaluationModel": "評估模型",

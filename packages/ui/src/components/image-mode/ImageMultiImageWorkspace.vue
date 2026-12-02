@@ -263,7 +263,7 @@
             @generate-values="handleGenerateValues"
           /></template>
     <template #global-controls><TestWorkspaceToolbar v-model:count="testColumnCountModel"
-      :compact="isCompact" :running="isAnyVariantRunning" :can-use-four-columns="canUseFourColumns"
+      help-topic="multiimage-workspace" :compact="isCompact" :running="isAnyVariantRunning" :can-use-four-columns="canUseFourColumns"
       run-test-id="image-multiimage-test-run-all" column-test-id-prefix="image-multiimage-columns"
       @run="runAllVariants">
       <template #actions>

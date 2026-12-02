@@ -79,6 +79,12 @@
                     <UiMessageSquare :size="48" />
                 </template>
                 <template #extra>
+                        <NText
+                            depth="3"
+                            style="display: block; max-width: 360px; margin: 0 auto 10px; font-size: 12px; text-align: center;"
+                        >
+                            {{ t('conversation.emptyHint') }}
+                        </NText>
                         <NButton
                             v-if="canEditMessages"
                             @click="handleAddMessage"

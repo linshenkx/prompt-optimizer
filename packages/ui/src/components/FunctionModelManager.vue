@@ -1,6 +1,9 @@
 <template>
   <div class="function-model-manager" :class="{ 'function-model-manager--compact': isCompact }">
     <NSpace vertical :size="12">
+      <NText depth="3" class="section-hint">
+        {{ t('functionModel.introHint') }}
+      </NText>
       <NCard v-for="role in roles" :key="role.key" embedded size="small" :bordered="false" class="function-config-card">
         <template #header>
           <NSpace justify="space-between" align="center" :size="8" class="section-header">
