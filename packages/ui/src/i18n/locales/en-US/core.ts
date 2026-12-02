@@ -177,6 +177,19 @@ const messages = {
     "documentation": "Docs",
     "documentationLabel": "docs.always200.com"
   },
+  "docHelp": {
+    "openInDocs": "Open in Docs",
+    "topics": {
+      "chooseWorkspace": {
+        "title": "Choose Workspace",
+        "tooltip": "Compare workspaces (User Prompt, System Prompt, Variable, Context, etc.)"
+      },
+      "testingEvaluation": {
+        "title": "Testing & Evaluation",
+        "tooltip": "Understand left-side editing vs right-side testing and evaluation"
+      }
+    }
+  },
   "settings": {
     "title": "Settings",
     "advancedMode": "Enable Advanced Features",

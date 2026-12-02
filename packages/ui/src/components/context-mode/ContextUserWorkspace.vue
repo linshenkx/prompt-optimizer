@@ -299,7 +299,6 @@
             </template>
           </FocusAnalyzeButton>
         </template>
-        <CompareHelpButton v-if="!isCompact && (activeVariantIds.length >= 2)" />
       </template>
     </TestWorkspaceToolbar>
     </template>
@@ -560,7 +559,6 @@ import TestPanelVersionSelect from '../TestPanelVersionSelect.vue'
 import TestSourceLinkedCard from '../TestSourceLinkedCard.vue'
 import {
     AnalyzeActionIcon,
-    CompareHelpButton,
     CompareRoleConfigDialog,
     EvaluationPanel,
     EvaluationScoreBadge,

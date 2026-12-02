@@ -177,6 +177,19 @@ const messages = {
     "documentation": "文档站",
     "documentationLabel": "docs.always200.com"
   },
+  "docHelp": {
+    "openInDocs": "在文档站查看",
+    "topics": {
+      "chooseWorkspace": {
+        "title": "如何选择工作区",
+        "tooltip": "查看各工作区区别（用户提示词 / 系统提示词 / 变量 / 多消息等）"
+      },
+      "testingEvaluation": {
+        "title": "测试与评估说明",
+        "tooltip": "了解左侧优化与右侧测试、分析与评估的区别"
+      }
+    }
+  },
   "settings": {
     "title": "设置",
     "advancedMode": "启用高级功能",

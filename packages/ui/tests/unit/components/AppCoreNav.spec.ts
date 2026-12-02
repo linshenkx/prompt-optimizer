@@ -2,19 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 
-vi.mock('naive-ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('naive-ui')>()
-  return {
-    ...actual,
-    NSpace: defineComponent({
-      name: 'NSpace',
-      setup(_, { slots }) {
-        return () => h('div', { 'data-testid': 'core-nav-space' }, slots.default?.())
-      },
-    }),
-  }
-})
-
 const routerPush = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../src/router', () => ({
@@ -144,5 +131,43 @@ describe('AppCoreNav', () => {
     wrapper.findComponent({ name: 'OptimizationModeSelectorUI' }).vm.$emit('change', 'user')
 
     expect(routerPush).toHaveBeenCalledWith('/basic/user')
+  })
+
+  it('preserves secondary workspace selectors after cycling through modes without sub-selectors (video/arena)', async () => {
+    const wrapper = mount(AppCoreNav, {
+      props: {
+        workspacePath: '/basic/user',
+      },
+      global: {
+        stubs,
+      },
+    })
+
+    expect(wrapper.find('[data-testid="optimization-mode"]').attributes('data-value')).toBe('user')
+    expect(wrapper.find('[data-testid="workspace-mode-help-button"]').exists()).toBe(true)
+
+    await wrapper.setProps({ workspacePath: '/video/create' })
+    expect(wrapper.find('[data-testid="optimization-mode"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="image-mode"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="workspace-mode-help-button"]').exists()).toBe(true)
+
+    await wrapper.setProps({ workspacePath: '/arena' })
+    expect(wrapper.find('[data-testid="optimization-mode"]').exists()).toBe(false)
+
+    await wrapper.setProps({ workspacePath: '/basic/user' })
+    expect(wrapper.find('[data-testid="optimization-mode"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="optimization-mode"]').attributes('data-value')).toBe('user')
+
+    await wrapper.setProps({ workspacePath: '/pro/multi' })
+    expect(wrapper.find('[data-testid="optimization-mode"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="optimization-mode"]').attributes('data-value')).toBe('multi')
+
+    await wrapper.setProps({ workspacePath: '/image/image2image' })
+    expect(wrapper.find('[data-testid="image-mode"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="image-mode"]').attributes('data-value')).toBe('image2image')
+
+    await wrapper.setProps({ workspacePath: '/basic/system' })
+    expect(wrapper.find('[data-testid="optimization-mode"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="optimization-mode"]').attributes('data-value')).toBe('system')
   })
 })

@@ -268,6 +268,7 @@ import {
 } from '../../router/workspaceRoutes';
 import { createExternalDataLoadingGate } from '../../utils/external-data-loading'
 import { openExternalUrl } from '../../utils/open-external-url'
+import { DOCS_BASE_URL } from '../../docs/site-docs'
 import { registerOptionalIntegrations } from '../../integrations/registerOptionalIntegrations';
 import { useI18n } from "vue-i18n";
 import {
@@ -1897,7 +1898,7 @@ const openOfficialWebsite = async () => {
 };
 
 const openDocumentationSite = async () => {
-    await openExternalUrl("https://docs.always200.com");
+    await openExternalUrl(DOCS_BASE_URL);
 };
 
 // 打开GitHub仓库

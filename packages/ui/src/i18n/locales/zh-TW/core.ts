@@ -177,6 +177,19 @@ const messages = {
     "documentation": "文件站",
     "documentationLabel": "docs.always200.com"
   },
+  "docHelp": {
+    "openInDocs": "在文件站檢視",
+    "topics": {
+      "chooseWorkspace": {
+        "title": "如何選擇工作區",
+        "tooltip": "查看各工作區差異（使用者提示詞 / 系統提示詞 / 變數 / 多訊息等）"
+      },
+      "testingEvaluation": {
+        "title": "測試與評估說明",
+        "tooltip": "了解左側優化與右側測試、分析與評估的差異"
+      }
+    }
+  },
   "settings": {
     "title": "設定",
     "advancedMode": "啟用進階功能",

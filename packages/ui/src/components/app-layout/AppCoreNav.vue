@@ -10,9 +10,10 @@
         - 从路由参数计算当前模式
         - 导航操作直接调用 router.push
     -->
-    <NSpace :size="12" align="center" data-testid="core-nav">
+    <div class="app-core-nav" data-testid="core-nav">
         <!-- 功能模式选择器 -->
         <FunctionModeSelector
+            key="function-mode"
             :modelValue="functionMode"
             :allow-reselect="allowWorkspaceReselect"
             @change="handleFunctionModeChange"
@@ -21,6 +22,7 @@
         <!-- 子模式选择器 - 基础模式 -->
         <OptimizationModeSelectorUI
             v-if="functionMode === 'basic'"
+            key="sub-mode-basic"
             :modelValue="basicSubMode"
             functionMode="basic"
             :allow-reselect="allowWorkspaceReselect"
@@ -30,6 +32,7 @@
         <!-- 子模式选择器 - 上下文模式 -->
         <OptimizationModeSelectorUI
             v-if="functionMode === 'pro'"
+            key="sub-mode-pro"
             :modelValue="proSubMode"
             functionMode="pro"
             :allow-reselect="allowWorkspaceReselect"
@@ -39,11 +42,15 @@
         <!-- 子模式选择器 - 图像模式 -->
         <ImageModeSelector
             v-if="functionMode === 'image'"
+            key="sub-mode-image"
             :modelValue="imageSubMode"
             :allow-reselect="allowWorkspaceReselect"
             @change="handleImageSubModeChange"
         />
-    </NSpace>
+
+        <!-- 工作区选择说明 -->
+        <DocHelpButton key="workspace-help" topic="choose-workspace" test-id="workspace-mode-help-button" />
+    </div>
 </template>
 
 <script setup lang="ts">
@@ -64,10 +71,10 @@
  */
 import { computed } from 'vue'
 import { router as routerInstance } from '../../router'
-import { NSpace } from 'naive-ui'
 import FunctionModeSelector from '../FunctionModeSelector.vue'
 import OptimizationModeSelectorUI from '../OptimizationModeSelector.vue'
 import ImageModeSelector from '../image-mode/ImageModeSelector.vue'
+import DocHelpButton from '../common/DocHelpButton.vue'
 import type { FunctionMode, BasicSubMode, ProSubMode, ImageSubMode } from '@prompt-optimizer/core'
 
 type SubMode = BasicSubMode | ProSubMode
@@ -179,3 +186,13 @@ const handleImageSubModeChange = (mode: ImageSubMode) => {
     navigateToWorkspacePath(`/image/${mode}`)
 }
 </script>
+
+<style scoped>
+.app-core-nav {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-width: 0;
+}
+</style>

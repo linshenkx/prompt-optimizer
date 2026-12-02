@@ -115,6 +115,27 @@ For image workspaces, remember one extra rule:
 
 So if you change the input image, or change the order of multi-image inputs, and then run compare evaluation, the conclusion can become misleading very quickly.
 
+## Compare Evaluation roles and column setups
+
+In multi-column testing, each column is assigned a comparison role so the evaluator can judge progress, learnable gaps, and stability:
+
+- **Optimization Target**: the column you are actively trying to improve.
+- **Previous Version**: the baseline dynamically resolved from the current workspace (if you have unsaved edits on `v3`, it points to `v3`; if the workspace is the saved `v3`, it points to `v2`; if only the original exists, it falls back to original; if identical to the workspace text, it acts as stability evidence).
+- **Teacher**: another output worth learning from, usually from a stronger or more reliable model.
+- **Stability Check**: an extra run checking whether the gain holds up rather than fitting a single sample by chance.
+
+Common setups:
+
+- **Two columns (`A: Optimization Target` + `B: Previous Version`)**: best for deciding whether to keep the latest rewrite.
+- **Three columns (`A: Optimization Target` + `B: Previous Version` + `C: Teacher`)**: checks both progress and learnable gaps.
+- **Four columns (`A: Optimization Target` + `B: Previous Version` + `C: Teacher` + `D: Stability Check`)**: checks stability and guards against sample overfitting.
+
+## How to read Compare Evaluation results and when to rewrite
+
+- **Iteration Advice**: tells you whether to **keep iterating** (clear gaps remain in Key Reasons), **stop for now** (near convergence; piling on more rules rarely helps), or **review manually** (inspect risks and conflicts before rewriting).
+- **Role Mapping**: shows which slot acts as which role (e.g., `Optimization Target [A]`, `Previous Version [B]`).
+- **Key Reasons & Signal Chips**: summarizes findings across previous version, teacher, and stability with quick chips such as `"Previous: Improved"`, `"Teacher Gap: Clear Gap"`, or `"Overfit: Medium"`. Expand **Advanced Details** when you need the full comparison context.
+
 ## What “workspace” means
 
 The `Workspace` option on the right means the **current editable content on the left**.

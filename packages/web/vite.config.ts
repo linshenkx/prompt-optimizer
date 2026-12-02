@@ -24,8 +24,10 @@ export default defineConfig(({ mode, command }) => {
       strictPort: desktopDev,
       host: true,
       fs: {
-        // 允许为工作区依赖提供服务
-        allow: desktopDev ? ['..', resolve(monorepoRoot, 'node_modules')] : ['..']
+        // 允许为工作区依赖提供服务（含共享的 mkdocs 文档源文件）
+        allow: desktopDev
+          ? ['..', resolve(monorepoRoot, 'node_modules'), resolve(monorepoRoot, 'mkdocs/docs')]
+          : ['..', resolve(monorepoRoot, 'mkdocs/docs')]
       },
       hmr: true,
       watch: {

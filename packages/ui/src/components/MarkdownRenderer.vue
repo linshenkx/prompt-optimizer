@@ -361,13 +361,20 @@ onBeforeUnmount(() => { disposed = true; generation++; client?.dispose(); previe
 
 /* 链接样式 */
 .markdown-content a {
-    text-decoration: none;
-    transition: color 0.2s ease; /* 平滑颜色变化 */
-    color: var(--n-primary-color);
+    color: var(--n-primary-color, #2563eb);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
+    text-underline-offset: 3px;
+    transition: color 0.18s ease, text-decoration-color 0.18s ease, opacity 0.18s ease;
+}
+
+:root[data-workspace-theme="dark"] .markdown-content a,
+html.dark .markdown-content a {
+    color: var(--n-primary-color, #60a5fa);
 }
 
 .markdown-content a:hover {
-    text-decoration: underline;
-    opacity: 0.8;
+    text-decoration-color: currentColor;
+    opacity: 0.86;
 }
 </style>

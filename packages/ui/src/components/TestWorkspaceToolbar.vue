@@ -16,6 +16,7 @@
           :data-testid="runTestId" @click="emit('run')">{{ runText || t('test.layout.runAll') }}</NButton>
         <slot name="actions" />
         <slot name="evaluation" />
+        <DocHelpButton topic="testing-evaluation" test-id="testing-evaluation-help-button" />
       </div>
     </div>
   </component>
@@ -24,6 +25,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NRadioButton, NRadioGroup, NText } from 'naive-ui'
+import DocHelpButton from './common/DocHelpButton.vue'
 defineProps<{
   count?: number
   running?: boolean
