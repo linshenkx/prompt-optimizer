@@ -58,12 +58,16 @@ Thumbs.db
 **/.cache
 .eslintcache
 
-# 文档、站点和发布资料
+# 文档、站点和发布资料（保留 packages/ui 内嵌帮助弹窗引用的 mkdocs Markdown 源）
 *.md
 **/*.md
 LICENSE
 docs
-mkdocs
+mkdocs/*
+!mkdocs/docs
+mkdocs/docs/**/assets
+!mkdocs/docs/zh/**/*.md
+!mkdocs/docs/en/**/*.md
 site
 images
 releases
