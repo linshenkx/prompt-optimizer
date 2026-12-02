@@ -1,13 +1,13 @@
 # Model Selection & Parameters
 
-Model Management stores connections and defaults. The model menu selects the model for this run and lets you adjust its parameters independently.
+Model Connections stores providers and defaults. The model menu selects the model for this run and lets you adjust its parameters independently.
 
 !!! info "App version"
     These independent controls correspond to the November 2026 development build. If your model menu has no parameter section, use the features available in your installed version. Supported parameters and values also vary by provider and model.
 
 ## Choose a connection and a model
 
-1. Configure and enable a provider, URL, and credential in [Model Management](models.md).
+1. Configure and enable a provider, URL, and credential in [Model Connections](models.md).
 2. Open a workspace's model menu. Choices are grouped by connection; select an available model within that group.
 3. Add another connection when you need another account, endpoint, or provider.
 
@@ -33,7 +33,7 @@ Controls follow existing definitions: there is no universal low/medium/high scal
 
 | Setting | Scope |
 | --- | --- |
-| Model Management defaults | Values inherited by workspaces using that configuration |
+| Model Connections defaults | Values inherited by workspaces using that configuration |
 | Workspace or test-column parameters | Overrides for this selection, without changing another column or the connection |
 | A parameter's restore button | Removes that override and uses the inherited value again |
 | **Reset to defaults** | Clears all local overrides for this selection |

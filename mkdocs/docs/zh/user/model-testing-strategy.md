@@ -199,7 +199,7 @@
 
 - [快速开始](quick-start.md)
 - [测试与评估](testing-evaluation.md)
-- [模型管理](../basic/models.md)
+- [模型连接](../basic/models.md)
 - [文生图工作区](../image/text2image-workspace.md)
 - [图生图工作区](../image/image2image-workspace.md)
 - [多图生图工作区](../image/multiimage-workspace.md)

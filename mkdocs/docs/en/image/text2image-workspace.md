@@ -2,97 +2,38 @@
 
 Route: `/#/image/text2image`
 
-Use this workspace when you want to generate images from text only, with no reference image.
+Optimize and compare **text-only image generation prompts**. If you already have a base image to edit, use [Image-to-Image Workspace](image2image-workspace.md).
 
-Before starting, connect a [text model and an image model](../basic/models.md#model-types). For example, enter “An orange cat on a neon street in the rain, cinematic, muted colors.” The left side improves the image prompt; an image appears only after you run the model on the right.
+**4-step workflow**:
 
-## First-time rule of thumb
+1. Configure **1 text model** (for left-side rewriting) and **1 image model** (for right-side generation) in [Model Connections](../basic/models.md#model-types).
+2. Write your scene description on the left (or use **Replicate / Style Learn** from a reference image).
+3. Click **Optimize** to refine composition, lighting, and visual details.
+4. Keep one image model fixed on the right to compare `Original / Workspace / vN`, then compare image models side by side.
 
-If both are true, this is usually the right page:
+<!-- more -->
 
-1. your final output is an image, not text
-2. you only have a text prompt, with no input image
+## Left vs. Right Side
 
-## Typical use cases
+- **Left (Prompt Editing)**: Uses a **text model** to analyze, optimize, and iterate your image prompt without spending image quota. Supports `{{variable}}` templates (a variable form appears automatically on the right).
+- **Right (Live Image Runs)**: Calls your selected **image model(s)** and displays the generated images, dimensions, latency, and token metadata.
 
-- poster, illustration, cover, or character-concept prompts
-- comparing how `original / workspace / vN` changes image output
-- comparing the same prompt on different image models
+## Reference Image Helpers: Replicate & Style Learn
 
-If you already have an input image, use [Image-to-Image Workspace](image2image-workspace.md).
+Both actions appear on the left prompt header and require a vision-capable model under **Model Connections → Function Defaults**:
 
-## When the reference-image actions are useful
+- **Replicate**: Reverse-engineers a reusable prompt and variables from a reference image. See [Text-to-Image Replicate](../auxiliary/replicate.md).
+- **Style Learn**: Keeps your current subject while borrowing lighting, palette, and composition style from a reference image. See [Style Learning](../auxiliary/style-learn.md).
 
-Even though the main mode here is “text only,” recent releases also connected **reference-image-assisted prompt work** into this workspace.
+## Recommended Comparison Order
 
-Near the left-side header, the current UI can expose two reference-image actions:
+1. **Fix one image model** (and identical variable values) to compare `Original / Workspace / vN`.
+2. **Fix the winning prompt version** to compare different image models side by side.
 
-- **Replicate**: ignore the current prompt and infer a reusable prompt plus variables from the reference image
-- **Style Learn**: keep your current subject goal, but learn style, composition, and color language from the image
-
-These actions are especially useful when:
-
-- you already have a finished or style reference image and want to turn it back into reusable prompt material
-- you already know what subject you want, but want to borrow visual style without switching to image-to-image
-
-## What must be configured before using them
-
-Reference-image actions are not normal right-side generation. They depend on a separate **image recognition model**.
-
-So if you want to use:
-
-- reference-image replication
-- style learning
-- variable extraction from images
-
-you need to configure an image-recognition-capable model separately in model management.
-
-If that model is not configured, normal text-to-image generation can still work, but the reference-image actions will not be fully available.
-
-## If you only want the fastest start
-
-1. write the image prompt on the left
-2. run one left-side analysis or optimization
-3. keep one image model fixed on the right
-4. compare `original / workspace / vN` through real images
-
-## What the left side edits
-
-The left side edits the **image prompt itself**.
-
-The left side uses a text model, not an image model.
-
-## What the right side tests
-
-The right side tests:
-
-- one prompt version
-- one image model
-- the real generated image
-
-If you use the reference-image actions, you can think about the workflow as three different steps:
-
-- **reference-image actions**: pull prompt clues from the image
-- **left-side analysis / optimization**: rewrite those clues into a cleaner prompt
-- **right-side testing / comparison**: check whether the real images now match the goal
-
-## Recommended workflow
-
-1. write the original image prompt
-2. optimize or analyze it once on the left
-3. keep one image model fixed and compare `original / workspace / vN`
-4. select the better prompt version
-5. then keep that version fixed and compare image models
-
-If your starting point is a reference image, a better sequence is:
-
-1. upload the reference image and choose **Replicate** or **Style Learn**
-2. apply the generated prompt or extracted variables back into the current prompt
-3. run one left-side analysis or optimization pass
-4. then compare real image results on the right
-
-## Related pages
+## Related Pages
 
 - [Image-to-Image Workspace](image2image-workspace.md)
-- [Model Management](../basic/models.md)
-- [Model Testing Strategy](../user/model-testing-strategy.md)
+- [Multi-Image Workspace](multiimage-workspace.md)
+- [Text-to-Image Replicate](../auxiliary/replicate.md)
+- [Style Learning](../auxiliary/style-learn.md)
+- [Model Connections](../basic/models.md)

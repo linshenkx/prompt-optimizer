@@ -2,97 +2,46 @@
 
 Route: `/#/basic/system`
 
-Use this workspace for long-lived constraints such as role design, behavior boundaries, and output policy.
+Best for defining **assistant roles, standing rules, formatting contracts, and safety boundaries**. For a single task prompt, use [User Prompt Workspace](user-optimization.md).
 
-If your main problem is how to phrase one concrete task, [User Prompt Workspace](user-optimization.md) is usually a better fit.
+**4-step workflow**:
 
-Before starting, [connect one text model](models.md#first-text-model) and prepare a user question that tests the rules. The left side produces a revised system prompt; running the question on the right shows the model's actual reply.
+1. Enter your system prompt on the left (connect one text model in [Model Connections](models.md#first-text-model) first).
+2. Click **Optimize** to tighten structure and constraints, or **Analyze** to spot gaps.
+3. Enter a realistic user message in the right-side **Test Text** box.
+4. Click **Test All** to see which version follows your rules most reliably, then evaluate and refine.
 
-## First-time rule of thumb
+<!-- more -->
 
-If both are true, this is usually the right page:
+## Left vs. Right Side
 
-1. you are editing long-lived role / rule / boundary content
-2. the right side needs one test message before it can run
+- **Left (System Prompt Editing)**: Refines role clarity, constraints, and edge-case rules. **Analyze** evaluates only the system prompt itself and does not read right-side test text.
+- **Right (Testing with User Input)**: Runs each system prompt version together with your **Test Text**. Because system prompts govern how user inputs are handled, test text is required to run.
 
-## Typical use cases
+## Minimal Example
 
-- define a stable model role
-- enforce a reusable output structure
-- define what the assistant must not do
-- test whether the model keeps rules across different questions
-
-## If you only want the fastest start
-
-1. enter one system prompt on the left
-2. run one left-side optimization
-3. enter one test message on the right
-4. run testing, then Result Evaluation
-
-## What the left side edits
-
-The left side edits the **system prompt itself**.
-
-You can think of the page like this:
-
-- upper-left: original system prompt
-- lower-left: current workspace draft and saved versions
-
-## What the right side tests
-
-The right side tests:
-
-- one system prompt version
-- one fixed test message
-- the real output
-
-That is why the right-side test message is required in this workspace.
-
-## Analysis vs evaluation in this page
-
-- left-side **Analysis**: inspects the system prompt itself, not the test message
-- right-side **Result Evaluation**: judges whether one real output reached the goal
-- right-side **Compare Evaluation**: compares multiple real outputs
-
-## Recommended workflow
-
-1. enter the original system prompt
-2. optimize it once on the left
-3. use left-side analysis if you want prompt-only feedback first
-4. enter one fixed test message on the right
-5. compare `original / workspace / vN`
-6. start with **Result Evaluation**
-7. then run **Compare Evaluation** if you have multiple columns
-8. apply valuable suggestions back to the left workspace
-
-## Common confusions
-
-- Left-side analysis does not read the test message. It analyzes the system prompt itself.
-- The right-side test message is required because a system prompt usually cannot reveal its behavior on its own.
-
-## A minimal example
-
-System prompt:
+**System prompt**:
 
 ```text
-You are a customer support assistant.
+You are an e-commerce support assistant. Always verify the order status before answering refund questions, and never invent store policies.
 ```
 
-Right-side test message:
+**Right-side test text**:
 
 ```text
-My order has not shipped for three days. Can I request a refund now?
+My order hasn't shipped after 3 days. Can I get a refund right now?
 ```
 
-With that setup, you can compare:
+Compare Original vs. Workspace on the same test text—or swap in trickier user questions—to verify your rules hold up.
 
-- whether the original version is too vague
-- whether the workspace version follows boundaries more reliably
-- whether different models misunderstand the same system prompt in different ways
+## FAQ
 
-## Related pages
+- **Why is Test Text required here?** System prompts rarely run alone; pairing them with a sample user input proves whether the rules actually work.
+- **Need multi-turn history?** Switch to [Context Workspace](../advanced/context.md).
+
+## Related Pages
 
 - [User Prompt Workspace](user-optimization.md)
 - [Testing & Evaluation](../user/testing-evaluation.md)
-- [Templates](templates.md)
-- [System Prompt Examples & Best Practices](../examples/system-prompt-examples.md)
+- [Template Management](templates.md)
+- [System Prompt Examples](../examples/system-prompt-examples.md)

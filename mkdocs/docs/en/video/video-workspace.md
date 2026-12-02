@@ -2,61 +2,40 @@
 
 Route: `/#/video/create`
 
-Use this workspace to write, optimize, and test video generation prompts, then compare real video outputs across prompt versions, video models, or parameter settings side by side on the right.
+Write and optimize video generation prompts, **reverse-engineer camera/motion prompts from reference videos**, and compare generated clips side by side across models or settings.
 
-Before starting, connect a **text model** for left-side prompt writing/optimization and a **video model** under **Model Connections → Video** for right-side generation. If you plan to reverse-engineer prompts from a reference video, also configure a **Video Understanding Model** (for Native Video analysis) or an **Image Recognition Model** (for Keyframe Sampling) under **Model Connections → Function Defaults**. See [Model Management](../basic/models.md#model-types).
+- **Required models**: **Text model** for left-side rewriting, **Video model** (under Model Connections → Video Models) for generation, and a **Video Understanding or Vision model** (under Function Defaults) for reference-video reverse engineering. See [Model Connections](../basic/models.md#model-types).
+- **Three input modes**: **Text-to-Video** (prompt only), **First/Last Frame** (anchor start/end frames), and **Multi-Image Reference** (drag-ordered reference images for subject/style consistency).
 
-!!! note "Environment note"
-    The Chrome extension supports editing and optimizing video prompts only. To generate videos and track render tasks, use the **Web app** or **Desktop app**.
+!!! note "Runtime support"
+    The Chrome Extension supports writing and optimizing video prompts only. Submitting video generation tasks and tracking job progress requires the **Web app** or **Desktop app**.
 
-## When to use this workspace
+<!-- more -->
 
-This is usually the right workspace when you want to:
+## Reference Video Reverse Engineering
 
-1. Write or refine a video prompt from scratch and compare real outputs across prompt versions or video models
-2. Drive video generation with a start/end frame or multiple reference images
-3. Analyze an existing reference video to extract camera movement, pacing, and prompt structure before adapting it
+To learn camera motion, pacing, lighting, or shot composition from an existing clip, open **Replicate from Reference Video** on the left:
 
-## Supported input modes
+1. Upload a local video file or paste a direct video URL.
+2. Optionally **trim a clip segment** (start/end timestamps) to focus on the key seconds.
+3. Choose **Native Video Analysis** (uses a Video Understanding model to capture full motion timing) or **Frame Extraction Analysis** (uses a Vision model on sampled keyframes).
+4. Apply the extracted prompt to the left workspace, swap subjects or style, and iterate with a text model.
 
-Right-side video generation supports three input modes depending on your assets:
+## Left vs. Right Side
 
-- **Text-to-Video**: generate directly from a text prompt for fast ideation and baseline checks
-- **Start / End Frames**: supply a first frame (and optionally an end frame) to anchor the opening and closing composition
-- **Multi-Image Reference**: attach multiple reference images (with drag-to-reorder support) to keep subjects, characters, or scenes consistent
+- **Left (Prompt & Version Chain)**: Uses a text model to analyze, optimize, or iterate video prompts across `Original / Workspace / vN`.
+- **Right (Multi-Column Async Generation)**: Set global **duration / aspect ratio / resolution / audio** or override per column, review **estimated cost** before submitting, and track queued/running/completed clips side by side.
 
-## Reference video replication (reverse prompting)
+## Recommended Workflow
 
-When you already have a reference clip and want to capture its camera motion, lighting, or shot structure:
+1. Draft a prompt manually or reverse-engineer one from a reference video.
+2. Optimize subject motion, camera movement, lighting, and pacing on the left.
+3. Fix one video model and settings on the right to compare `Original / Workspace / vN`.
+4. Fix the winning prompt to compare different video models or parameters.
 
-1. Load a local video file or paste a direct video URL
-2. Optionally **trim the clip range** (start and end timestamps) to focus on the exact few seconds you want to study
-3. Choose an analysis method:
-   - **Native Video**: sends the video directly to the **Video Understanding Model** configured in **Model Connections → Function Defaults**, preserving motion and temporal continuity
-   - **Keyframe Sampling**: extracts representative frames and sends them to the **Image Recognition Model** configured in **Model Connections → Function Defaults**, useful when no native video understanding model is set
-4. Apply the extracted prompt back to the left workspace and refine or iterate on it with your text model
-
-## Left side vs. right side
-
-- **Left side (prompt authoring & iteration)**: uses a **text model** to analyze, optimize, and iterate on video prompts across `original / workspace / vN`, or draft from a reference video.
-- **Right side (multi-column video testing)**: uses **video models** to submit real generation jobs and compare prompt versions, models, or parameter overrides side by side.
-
-## Shared parameters, cost estimates, and task tracking
-
-- **Shared vs. per-column parameters**: configure **duration / aspect ratio / resolution / audio** once across columns, or override parameters on individual columns for controlled comparisons.
-- **Estimated cost**: displays an estimated cost based on the selected model and parameters before you launch multi-column runs.
-- **Task tracking**: because video rendering is asynchronous, each result column tracks queued, running, completed, or failed states and lets you preview and compare finished clips directly.
-
-## Recommended workflow
-
-1. Draft an initial video prompt on the left, or reverse-engineer one from a reference video
-2. Run one left-side analysis or optimization pass to clarify subject motion, camera work, lighting, and pacing
-3. Keep one video model and parameter set fixed on the right and compare `original / workspace / vN`
-4. Once the prompt is solid, keep the prompt fixed and compare different video models or parameter combinations
-
-## Related pages
+## Related Pages
 
 - [Choose Workspace](../user/choose-workspace.md)
 - [Testing & Evaluation](../user/testing-evaluation.md)
-- [Model Management](../basic/models.md)
+- [Model Connections](../basic/models.md)
 - [Quick Start](../user/quick-start.md)

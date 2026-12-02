@@ -55,7 +55,7 @@ chmod +x PromptOptimizer-<version>-linux-x64.AppImage
 ## Recommended First-Time Setup
 
 1. Open the app.
-2. Go to **Model Management**.
+2. Go to **Model Connections**.
 3. Configure your primary text models.
 4. If you use Ollama, prefer the built-in `Ollama` provider directly.
 5. If you use LM Studio, an enterprise gateway, or another OpenAI-compatible endpoint, use `Custom`.

@@ -48,7 +48,7 @@ plugins:
                 - 快速开始: user/quick-start.md
             - 功能指南:
                 - 基础管理:
-                    - 模型管理: basic/models.md
+                    - 模型连接: basic/models.md
                     - 模型选择与参数: basic/model-parameters.md
                     - 模板管理: basic/templates.md
                     - 历史记录: basic/history.md
@@ -101,7 +101,7 @@ plugins:
                 - Basic Features:
                     - System Prompt Workspace: basic/system-optimization.md
                     - User Prompt Workspace: basic/user-optimization.md
-                    - Model Management: basic/models.md
+                    - Model Connections: basic/models.md
                     - History Management: basic/history.md
                     - Template Management: basic/templates.md
                     - Favorites & Import: basic/favorites.md
@@ -135,8 +135,6 @@ plugins:
                 - Creative Writing: examples/creative-writing.md
                 - Business Communication: examples/business-communication.md
                 - Educational Training: examples/educational-training.md
-            - Developer Guide:
-                - Media Examples: guide/media.md
 
 # Markdown 扩展
 markdown_extensions:

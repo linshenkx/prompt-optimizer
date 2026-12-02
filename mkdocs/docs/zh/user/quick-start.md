@@ -3,7 +3,7 @@
 这份教程从准备模型开始，带你优化一条提示词并复制结果。第一次使用只需要一个可用的文本模型。
 
 !!! warning "开始前先确认"
-    Prompt Optimizer 不提供可直接调用的在线模型。你需要自己的模型平台 API Key，或已经运行的本地模型。聊天产品的会员与 API 服务可能分开管理，请以你使用的平台说明为准。[模型管理](../basic/models.md)提供完整配置步骤。
+    Prompt Optimizer 不提供可直接调用的在线模型。你需要自己的模型平台 API Key，或已经运行的本地模型。聊天产品的会员与 API 服务可能分开管理，请以你使用的平台说明为准。[模型连接](../basic/models.md)提供完整配置步骤。
 
 ## 1. 配置一个文本模型
 
@@ -12,9 +12,9 @@
 3. 填写显示名称，选择你有 API Key 的提供商，填写 **API密钥**，在 **选择模型** 中选择账号可用的模型。使用官方提供商时，可以先保留自动填写的 **API地址**。
 4. 点击 **测试连接**。成功后点击 **创建**，确认这个模型处于启用状态。
 
-如果还没有 API Key，先看[模型管理：开始前准备什么](../basic/models.md#before-you-start)。连接失败则看[连接问题](../help/connection-issues.md)。
+如果还没有 API Key，先看[模型连接：开始前准备什么](../basic/models.md#before-you-start)。连接失败则看[连接问题](../help/connection-issues.md)。
 
-![模型管理入口与文本模型列表](../assets/images/product/2026-11/model-manager.jpg)
+![模型连接入口与文本模型列表](../assets/images/product/2026-11/model-manager.jpg)
 
 *截图来自 2026 年 11 月开发版的独立演示环境。你需要配置自己的可用连接；内置名称不代表已经拥有调用资格。*
 
@@ -50,4 +50,4 @@
 - 想保存这条提示词：看[收藏与导入](../basic/favorites.md)。
 - 想优化角色设定、变量模板或图片提示词：看[选择工作区](choose-workspace.md)。
 
-只想先试用，到这里就完成了第一次优化。图像功能需要额外配置图像模型；[模型管理](../basic/models.md#model-types)说明各类模型的用途。
+只想先试用，到这里就完成了第一次优化。图像功能需要额外配置图像模型；[模型连接](../basic/models.md#model-types)说明各类模型的用途。

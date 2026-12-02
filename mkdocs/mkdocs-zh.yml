@@ -67,7 +67,7 @@ nav:
   - 首页: index.md
   - 快速上手:
       - 快速开始: user/quick-start.md
-      - 模型管理: basic/models.md
+      - 模型连接: basic/models.md
       - 模型选择与参数: basic/model-parameters.md
       - 选择工作区: user/choose-workspace.md
       - 测试与评估: user/testing-evaluation.md
@@ -115,8 +115,6 @@ nav:
           - 创意写作: examples/creative-writing.md
           - 商务沟通: examples/business-communication.md
           - 教学培训: examples/educational-training.md
-  - 开发指南:
-      - 媒体示例: guide/media.md
 
 # 仓库与编辑链接
 repo_url: https://github.com/linshenkx/prompt-optimizer

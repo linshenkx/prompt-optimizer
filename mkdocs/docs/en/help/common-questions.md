@@ -2,7 +2,7 @@
 
 ## Why do I need to configure a model?
 
-Prompt Optimizer provides the interface for improving and testing prompts. An AI request is handled by the model provider you connect. Follow [Quick Start](../user/quick-start.md) to set up a text model, and use [Model Management](../basic/models.md) for the individual fields.
+Prompt Optimizer provides the interface for improving and testing prompts. An AI request is handled by the model provider you connect. Follow [Quick Start](../user/quick-start.md) to set up a text model, and use [Model Connections](../basic/models.md) for the individual fields.
 
 ## Is a chat subscription enough?
 

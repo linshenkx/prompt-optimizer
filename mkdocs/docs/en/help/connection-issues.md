@@ -1,6 +1,6 @@
 # Connection Issues
 
-Start in **Model Manager** and click **Test Connection** for the model you are trying to use. Then match the error to the next check.
+Start in **Model Connections** and click **Test Connection** for the model you are trying to use. Then match the error to the next check.
 
 | What you see | Check first |
 | --- | --- |
@@ -13,4 +13,4 @@ Start in **Model Manager** and click **Test Connection** for the model you are t
 
 For Ollama, start the local service and choose the built-in **Ollama** provider. Its usual URL is `http://localhost:11434/v1`; choose a model that is actually installed. For LM Studio or another compatible local server, choose **OpenAI Compatible (Custom)** and enter its real URL and model ID.
 
-See [Model Management](../basic/models.md) for setup. If the model connects but a button is unavailable, use [Troubleshooting](troubleshooting.md).
+See [Model Connections](../basic/models.md) for setup. If the model connects but a button is unavailable, use [Troubleshooting](troubleshooting.md).

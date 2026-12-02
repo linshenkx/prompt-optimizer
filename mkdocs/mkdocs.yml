@@ -68,7 +68,7 @@ plugins:
             - 首页: index.md
             - 快速上手:
                 - 快速开始: user/quick-start.md
-                - 模型管理: basic/models.md
+                - 模型连接: basic/models.md
                 - 模型选择与参数: basic/model-parameters.md
                 - 选择工作区: user/choose-workspace.md
                 - 测试与评估: user/testing-evaluation.md
@@ -117,8 +117,6 @@ plugins:
                     - 教学培训: examples/educational-training.md
                 - 图像提示词工作区:
                     - 从提示词库导入并对比模型: examples/image-prompt-garden-nb151.md
-            - 开发指南:
-                - 媒体示例: guide/media.md
         - locale: en
           name: English
           build: true
@@ -136,7 +134,7 @@ plugins:
             - Home: index.md
             - Getting Started:
                 - Quick Start: user/quick-start.md
-                - Model Management: basic/models.md
+                - Model Connections: basic/models.md
                 - Model Selection & Parameters: basic/model-parameters.md
                 - Choose Workspace: user/choose-workspace.md
                 - Testing & Evaluation: user/testing-evaluation.md
@@ -185,8 +183,6 @@ plugins:
                     - Educational Training: examples/educational-training.md
                 - Image Prompt Workspace:
                     - Import from Prompt Library and Compare Models: examples/image-prompt-garden-nb151.md
-            - Developer Guide:
-                - Media Examples: guide/media.md
   # 多版本：由 mike 管理（无需在此启用插件）
 
 # 额外脚本：Mermaid（无需插件，直接加载 JS 即可）

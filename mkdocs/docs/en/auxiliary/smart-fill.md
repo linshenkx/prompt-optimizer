@@ -54,7 +54,7 @@ After generation, a preview dialog appears showing:
 
 ## Prerequisites
 
-- Evaluation model must be configured (set in Model Management)
+- Configure a function default model under **Model Connections → Function Defaults**
 - Prompt cannot be empty
 
 ## Use Cases
@@ -100,5 +100,5 @@ Smart fill: user_group = AI developers and prompt engineers, core_selling_point 
 ## Related Pages
 
 - [Variable Workspace](../advanced/variables.md)
-- [Model Management](../basic/models.md)
+- [Model Connections](../basic/models.md)
 - [Prompt Garden](../basic/prompt-garden.md)

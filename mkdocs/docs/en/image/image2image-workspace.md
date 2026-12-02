@@ -2,59 +2,33 @@
 
 Route: `/#/image/image2image`
 
-Use this workspace when you already have an input image and want to continue editing from it.
+Optimize prompts for **editing, restyling, or re-rendering an existing input image**. For text-only generation, use [Text-to-Image Workspace](text2image-workspace.md).
 
-Before starting, prepare an input image, a text model, and an image model that supports image-to-image generation; see [Model Management](../basic/models.md#model-types). For example, upload a person photo and ask to preserve the pose while changing the style to watercolor. Run the model on the right to see the actual image.
+**5-step workflow**:
 
-## First-time rule of thumb
+1. Configure **1 text model** and **1 image-to-image capable model** in [Model Connections](../basic/models.md#model-types).
+2. Upload one **input image** (preview or replace anytime).
+3. Describe what to keep and what to change (e.g. "Keep the pose, render in soft watercolor style").
+4. Click **Optimize** on the left to sharpen the editing instructions.
+5. Keep the input image and model fixed on the right to compare `Original / Workspace / vN`.
 
-If both are true, this is usually the right page:
+<!-- more -->
 
-1. your final output is an image, not text
-2. you already have one input image as the starting point
+## Left vs. Right Side
 
-## Typical use cases
+- **Left (Edit Prompt Tuning)**: Uses a **text model** to clarify preservation boundaries and edit goals across `Original / Workspace / vN`.
+- **Right (Image-to-Image Execution)**: Sends your selected prompt version and input image to the chosen **image model**, showing output images, dimensions, and latency.
 
-- testing prompt versions on the same base image
-- comparing image models against the same base image
-- style transfer, repainting, or direction-change validation
+## Keep Your Baseline Clean
 
-If you only have text and no input image, use [Text-to-Image Workspace](text2image-workspace.md).
+Avoid changing the input image, prompt version, and image model all at once—otherwise you cannot tell what caused the visual difference:
 
-## If you only want the fastest start
+1. **Fix the input image + image model** to compare prompt versions (keep variable values identical if using templates).
+2. **Fix the input image + winning prompt** to compare different image models.
 
-1. upload one input image
-2. write the image-to-image prompt on the left
-3. run one left-side analysis or optimization
-4. keep one image model fixed on the right
-5. compare `original / workspace / vN` through real images
-
-## What the left side edits
-
-The left side edits the **image-to-image prompt itself**.
-
-The left side uses a text model, not an image model.
-
-## What the right side tests
-
-The right side tests:
-
-- one prompt version
-- the same input image
-- one image model
-- the real generated image
-
-## Recommended workflow
-
-1. upload one input image
-2. write the original prompt
-3. optimize or analyze it once on the left
-4. keep one image model fixed and compare `original / workspace / vN`
-5. select the better prompt version
-6. then keep that version fixed and compare image models
-
-## Related pages
+## Related Pages
 
 - [Text-to-Image Workspace](text2image-workspace.md)
-- [Model Management](../basic/models.md)
-- [Model Testing Strategy](../user/model-testing-strategy.md)
+- [Multi-Image Workspace](multiimage-workspace.md)
+- [Model Connections](../basic/models.md)
+- [Testing & Evaluation](../user/testing-evaluation.md)

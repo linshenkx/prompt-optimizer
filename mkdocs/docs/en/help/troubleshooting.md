@@ -10,7 +10,7 @@ Check the required input for your workspace: a System Prompt test needs a user m
 
 ## A model request fails
 
-Use **Test Connection** in Model Manager, then check the key, model, quota, URL, and browser network restrictions in [Connection Issues](connection-issues.md). A successful connection test does not guarantee every later request will succeed.
+Use **Test Connection** in Model Connections, then check the key, model, quota, URL, and browser network restrictions in [Connection Issues](connection-issues.md). A successful connection test does not guarantee every later request will succeed.
 
 ## History or settings seem missing
 

@@ -2,101 +2,50 @@
 
 Route: `/#/basic/user`
 
-Use this workspace to improve how one concrete task is phrased.
+Best for refining **a specific one-off task prompt** (writing, rewriting, summarizing, translating, structured extraction). For standing assistant rules and roles, use [System Prompt Workspace](system-optimization.md).
 
-If you are mainly writing role rules or global boundaries, [System Prompt Workspace](system-optimization.md) is usually a better fit.
+**4-step workflow**:
 
-Before starting, [connect one text model](models.md#first-text-model). A successful left-side optimization produces a prompt you can copy. To see the content it generates, run a test on the right. First-time users can follow [Quick Start](../user/quick-start.md).
+1. Enter your task prompt on the left (connect one text model in [Model Connections](models.md#first-text-model) first).
+2. Click **Optimize** to generate a stronger version, then **Iterate** or **Analyze** as needed.
+3. Click **Test All** on the right—no extra test text is needed—to compare Original vs. Workspace.
+4. Run **Result Evaluation** or **Compare Evaluation**, apply helpful feedback, or copy the final prompt.
 
-## First-time rule of thumb
+<!-- more -->
 
-If both are true, this is usually the right page:
+## Left vs. Right Side
 
-1. you are editing one direct task prompt sent to the model
-2. the right side usually does not need extra test text
+- **Left (Prompt Editing)**: Keeps your original prompt on top and your live workspace + `v1 / v2...` version chain below. **Analyze** reviews only the prompt text itself.
+- **Right (Live Testing)**: Sends the selected prompt version straight to your chosen model(s), which is why no separate "Test Text" box is shown. Add columns anytime to compare versions or models.
 
-## Typical use cases
+## Minimal Example
 
-- writing, rewriting, summarizing, translating
-- generating structured content
-- improving task goals, constraints, and output format
-- polishing one direct task prompt
-
-## If you only want the fastest start
-
-1. enter one user prompt on the left
-2. run one left-side optimization
-3. run testing directly on the right
-4. then use Result Evaluation or Compare Evaluation
-
-## What the left side edits
-
-The left side edits the **user prompt itself**.
-
-You can think of the page like this:
-
-- upper-left: original user prompt
-- lower-left: current workspace draft and saved versions
-
-## What the right side tests
-
-The right side tests:
-
-- one prompt version itself
-- the real output produced from that prompt
-
-That is why this workspace usually does **not** need extra test text on the right.
-
-## Analysis vs evaluation in this page
-
-- left-side **Analysis**: inspects the prompt itself
-- right-side **Result Evaluation**: judges one output
-- right-side **Compare Evaluation**: compares multiple outputs
-
-## Recommended workflow
-
-1. enter the original user prompt
-2. optimize it once on the left
-3. use left-side analysis if you want prompt-only feedback first
-4. choose `original / workspace / vN` on the right
-5. run testing
-6. start with **Result Evaluation**
-7. then use **Compare Evaluation** when you have multiple columns
-8. apply valuable suggestions back to the left workspace
-
-## Common confusions
-
-- There is no separate right-side test text in this workspace because the tested object is the user prompt itself.
-- Evaluation suggestions try to apply to the current editable workspace, not to one historical version branch.
-
-## A minimal example
-
-Original prompt:
+**Original**:
 
 ```text
-Write a poem.
+Write a poem
 ```
 
-If you also ask for autumn longing in seven-character regulated verse, one revised version could be:
+**After optimization**:
 
 ```text
-Write a seven-character regulated verse about autumn longing.
+Write an 8-line poem about autumn longing.
 Requirements:
-1. Write eight lines, seven characters per line.
-2. Express longing through imagery instead of direct slogans.
-3. Keep the tone restrained and delicate.
-4. Output only the poem, with no extra explanation.
+1. Convey emotion through seasonal imagery rather than direct statements.
+2. Keep the tone understated and concise.
+3. Output only the poem with no commentary.
 ```
 
-Then the right side can directly compare:
+Running Original and Workspace side by side immediately shows whether the rewrite produces cleaner, more consistent output.
 
-- whether the original prompt is too broad
-- whether the workspace version satisfies constraints more reliably
-- whether different models interpret the same prompt consistently
+## FAQ
 
-## Related pages
+- **Why is there no "Test Text" box on the right?** Because the user prompt itself is the complete input being executed.
+- **Does applying evaluation feedback overwrite saved versions?** No—it updates only your active left workspace.
 
+## Related Pages
+
+- [Quick Start](../user/quick-start.md)
 - [System Prompt Workspace](system-optimization.md)
 - [Testing & Evaluation](../user/testing-evaluation.md)
-- [Templates](templates.md)
-- [User Prompt Examples & Best Practices](../examples/user-prompt-examples.md)
+- [User Prompt Examples](../examples/user-prompt-examples.md)

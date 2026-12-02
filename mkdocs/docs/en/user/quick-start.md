@@ -3,7 +3,7 @@
 This guide starts with model setup and ends with an improved prompt you can copy. You need one working text model for the first run.
 
 !!! warning "Before you begin"
-    Prompt Optimizer does not include a ready-to-use online model. Bring an API key from your model provider, or use a local model that is already running. A chat subscription and API access may be managed separately by the provider. See [Model Management](../basic/models.md) for the full setup.
+    Prompt Optimizer does not include a ready-to-use online model. Bring an API key from your model provider, or use a local model that is already running. A chat subscription and API access may be managed separately by the provider. See [Model Connections](../basic/models.md) for the full setup.
 
 ## 1. Connect a text model
 
@@ -12,9 +12,9 @@ This guide starts with model setup and ends with an improved prompt you can copy
 3. Enter a display name, choose a provider for which you have an API key, enter the key, and select a model your account can use. For a built-in official provider, keep the automatically filled API URL at first.
 4. Click **Test Connection**. When it succeeds, click **Create** and make sure the model is enabled.
 
-If you do not have an API key yet, read [Model Management: Before you start](../basic/models.md#before-you-start). For connection errors, see [Connection Issues](../help/connection-issues.md).
+If you do not have an API key yet, read [Model Connections: Before you start](../basic/models.md#before-you-start). For connection errors, see [Connection Issues](../help/connection-issues.md).
 
-![Text model list in Model Management](../assets/images/product/2026-11/model-manager.jpg)
+![Text model list in Model Connections](../assets/images/product/2026-11/model-manager.jpg)
 
 *Captured in an isolated demo environment on the November 2026 development build. Configure your own working connection; a preset name does not grant API access.*
 
@@ -50,4 +50,4 @@ If **Optimize** is unavailable, check that the original prompt has text and that
 - To keep the prompt, use [Favorites & Import](../basic/favorites.md).
 - To work on reusable rules, variable templates, or images, see [Choose Workspace](choose-workspace.md).
 
-Your first optimization is complete at this point. Image features need additional model setup; see [Model Management](../basic/models.md#model-types).
+Your first optimization is complete at this point. Image features need additional model setup; see [Model Connections](../basic/models.md#model-types).

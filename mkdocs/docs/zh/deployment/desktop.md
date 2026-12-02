@@ -55,7 +55,7 @@ chmod +x PromptOptimizer-<version>-linux-x64.AppImage
 ## 首次使用建议
 
 1. 打开应用
-2. 进入 **模型管理**
+2. 进入 **模型连接**
 3. 配置常用文本模型
 4. 如果你使用 Ollama，优先直接选内置的 `Ollama` provider
 5. 如果你使用 LM Studio、企业网关或其他 OpenAI 兼容接口，再用 `Custom`

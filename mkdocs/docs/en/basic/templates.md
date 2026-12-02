@@ -1,80 +1,37 @@
 # Template Management
 
-The template manager is available from the **Templates** button in the top toolbar.
+Open **Optimization Templates** in the top toolbar to manage the instruction templates used when you click **Optimize** or **Iterate** on the left side of any workspace.
 
-Its purpose is not to generate final answers directly, but to manage the **optimization and iteration templates** used on the left side when rewriting prompts.
+- **Browse built-in templates**: Organized by workspace type, with switchable built-in template language.
+- **Duplicate & customize**: Copy any built-in template to tweak its rules, or create your own simple or multi-message template.
+- **Use in workspaces**: Saved templates appear directly in the matching workspace's **Optimization Template** dropdown.
 
-## What templates are best for
+<!-- more -->
 
-If you repeatedly run the same style of prompt improvement, such as:
+## Templates Are Scoped by Workspace
 
-- refining roles and lasting rules in the System Prompt Workspace
-- rewriting standalone task prompts in the User Prompt Workspace
-- maintaining structured variable prompts in the Variable Workspace
-- applying a consistent revision workflow in the Context Workspace
+Each workspace has its own template group so instructions match its workflow:
 
-templates let you reuse that method consistently.
+- **Basic**: System prompt optimization, User prompt optimization, Iteration
+- **Pro**: Context system message optimization, Variable prompt optimization, Iteration
+- **Image**: Text-to-image optimization, Image-to-image optimization, Iteration
 
-## What the current UI supports
+## Simple vs. Advanced Message Templates
 
-From the template manager modal you can:
+| Type | Best for | Format |
+| --- | --- | --- |
+| **Simple Template** | Straightforward single-block instructions | One text body with placeholders |
+| **Advanced Message Template** | Role separation or few-shot examples | Structured `system / user / assistant` messages (one-click migration from simple templates) |
 
-- browse built-in optimization and iteration templates
-- switch the built-in template language
-- create custom templates
-- edit and delete custom templates
-- copy a built-in template as a starting point for your own version
-- switch between simple templates and advanced multi-message templates
-- migrate a simple template to the advanced multi-message format
+## Practical Tips
 
-## How template categories are organized
+- **Duplicate before writing from scratch**: Cloning a built-in template and adjusting 2–3 rules is faster and more reliable.
+- **Name by purpose**: e.g., `Concise Tech Docs - User Optimize`, so it is easy to spot in dropdowns.
+- **Included in full backups**: Custom templates are automatically backed up via [Data Management](data.md).
 
-Templates are grouped by workspace and workflow, including:
+## Related Pages
 
-- Basic mode system prompt optimization templates
-- Basic mode user prompt optimization templates
-- Basic mode iteration templates
-- Context mode multi-message optimization templates
-- Context mode variable prompt optimization templates
-- Context mode iteration templates
-- Image mode text-to-image, image-to-image, and iteration templates
-- Video mode prompt generation and revision templates
-
-Each category is bound to its matching workspace rather than acting as one global list.
-
-## Simple templates vs. advanced templates
-
-### Simple template
-
-Best when a single block of text serves directly as the optimization instruction, for example:
-
-```text
-Analyze the prompt below for goal clarity, constraints, output structure, and ambiguity, then provide an improved version.
-```
-
-### Advanced message template
-
-Best when your optimization strategy needs multiple `system / user / assistant` messages and template variables such as `originalPrompt`, `lastOptimizedPrompt`, or `iterateInput`.
-
-## How to use a template in a workspace
-
-1. Review or create the template in **Templates**
-2. Return to your workspace
-3. Select that template in the left input panel
-4. Run **Optimize** or **Continue Optimize**
-
-The template manager prepares and organizes templates; each workspace executes the selected template.
-
-## Recommended tips
-
-- Start by duplicating a built-in template and adjusting it slightly rather than writing from scratch
-- Use a simple template when one instruction block is enough
-- Use an advanced template when multi-message role separation or template syntax is needed
-- Name custom templates with both purpose and mode so they stay easy to recognize later
-
-## Related pages
-
-- [System Prompt Workspace](system-optimization.md)
 - [User Prompt Workspace](user-optimization.md)
+- [System Prompt Workspace](system-optimization.md)
 - [Choose Workspace](../user/choose-workspace.md)
-- [History Management](history.md)
+- [Data Management](data.md)

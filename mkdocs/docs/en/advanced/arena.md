@@ -1,46 +1,39 @@
 # Arena
 
-Arena sends one task to multiple columns and displays their actual outputs side by side. Use it to choose a target model or compare settings for the same model.
+Route: `/#/arena`
 
-![GPT-6.2 Astra, GPT-6.2 Sol, and DeepSeek Flash rendering the same mechanical whale prompt](../assets/images/product/2026-11/arena-comparison.jpg)
+Send **one shared prompt to multiple models or parameter setups side by side**—ideal for model selection, parameter tuning, and consistency checks without rewriting the prompt.
 
-*The same task is sent to three models, each generating an HTML/SVG scene with its inherited default parameters.*
+**4-step workflow**:
 
-## Start a comparison
+1. Enable at least one model in [Model Connections](../basic/models.md).
+2. Enter a shared task prompt (or pick a preset benchmark / import from Prompt Garden; attach reference images for image models).
+3. Choose a model per column and tweak column-specific parameters inside its dropdown (click **Add Column** for more).
+4. Click **Test All** to compare outputs side by side—HTML/SVG outputs support live preview.
 
-1. Configure and enable working models in [Model Management](../basic/models.md).
-2. Open **Arena** and enter a complete task.
-3. Select a connection and model for each column. Use **Add test column** for more results.
-4. To compare settings, adjust the current column's model menu.
-5. Select **Test all**, or run one column's **Test** action.
+<!-- more -->
 
-You can also choose a benchmark task or import one from Prompt Garden. You still need your own inputs, model access, and quota.
+![Outputs from GPT-6.2 Astra, GPT-6.2 Sol, and DeepSeek Flash on the same mechanical whale drawing task](../assets/images/product/2026-11/arena-comparison.jpg)
 
-## Change one factor at a time
+*One prompt run across three models with live HTML/SVG preview and independent per-column parameters.*
 
-| Comparison | Keep fixed | Change |
+## Change One Variable at a Time
+
+| What you want to compare | Keep constant | Vary |
 | --- | --- | --- |
-| Different models | Task, reference images, and other conditions where possible | Each column's model |
-| Settings for one model | Task, input, connection, and model | One parameter |
-| Stability of one setting | Task, input, model, and parameters | Results from repeated runs |
+| **Different models** | Prompt, reference images, default settings | Model per column |
+| **Model parameters** | Prompt, input, and same model | Thinking level, temperature, or budget |
+| **Output consistency** | Prompt, model, and settings | Repeated runs across columns |
 
-Check task completion, constraints, and factual errors before judging style. Use available run records and provider metering for time and cost.
+## Per-Column Parameters & Multimodal Output
 
-## Independent parameters
+- **Independent overrides**: Each column inherits its connection's defaults and can override parameters locally without affecting other columns. See [Model Selection & Parameters](../basic/model-parameters.md).
+- **Text, HTML/SVG, and Images**: Switch HTML/SVG replies into live preview, compare image models with shared reference images, and expand reasoning traces when returned by the provider.
+- **Need to rewrite the prompt?**: Arena executes directly without version chains—use [Basic or Pro Workspaces](../user/choose-workspace.md) when optimizing prompts.
 
-In versions with independent controls, the closed menu shows the current thinking or parameter summary. Defaults are inherited. Editing a column does not change another column or the shared connection.
+## Related Pages
 
-A model may expose levels, a switch, a budget, or other parameters. Use values actually offered and supported by the service; equally named levels from different providers are not necessarily equivalent. See [Model Selection & Parameters](../basic/model-parameters.md).
-
-## Text, images, and reasoning
-
-- Text models answer directly. Returned HTML or SVG can use the supported preview.
-- Image models generate pictures. Use **Add reference images** when needed, with a model that supports those inputs.
-- For mixed comparisons, confirm that every column can process the shared input.
-- Thinking content appears when the service returns it. Some services offer none or only a summary; visibility alone does not establish capability.
-
-## Continue after a change
-
-Existing results belong to the previous run. Rerun affected columns after editing the task, model, or settings. Sessions retain their task, settings, and outputs; use [Data Management](../basic/data.md) before moving devices.
-
-Arena directly executes and compares tasks. To rewrite prompts, compare original and revised versions, or apply evaluation feedback, use a [basic or context workspace](../user/choose-workspace.md).
+- [Choose Workspace](../user/choose-workspace.md)
+- [Model Selection & Parameters](../basic/model-parameters.md)
+- [Model Testing Strategy](../user/model-testing-strategy.md)
+- [Data Management](../basic/data.md)

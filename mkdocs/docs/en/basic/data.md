@@ -1,143 +1,53 @@
 # Data Management
 
-The data management entry lives in the top toolbar as **Data Management**.
+**Data Management** in the top toolbar handles full backups, cloud backups, cross-device transfer, and local storage inspection.
 
-Its main job is local backup, restore, inspection, and migration. It is not cloud sync.
+| Feature | When to use it |
+| --- | --- |
+| **Local Backup / Restore** | Export or import a full `.po-backup.zip` archive (also reads legacy `.json`), including settings, history, favorites, and images |
+| **Cloud Backups** | Back up to Google Drive, Cloudflare R2, S3-compatible storage, or WebDAV with selective restore |
+| **Cross-Device Transfer** | Generate an import code or QR code from a cloud backup to restore on another device |
+| **Storage Overview** | Inspect local storage usage by category; desktop builds can open the data folder directly |
 
-## What this page is best for
+<!-- more -->
 
-- exporting a full local backup
-- importing that backup on another device
-- moving context collections separately
-- checking where desktop data is stored
-- spotting abnormal storage growth before it becomes a startup problem
+## Local Backup & Restore
 
-## What the current UI can do
+Click **Export Backup** to create a `.po-backup.zip` archive containing model connections, history, custom templates, settings, favorites, and referenced images.
 
-### Full data export
+When importing:
 
-You can export one complete local backup file that includes multiple areas of app data, such as:
+- Both `.po-backup.zip` archives and legacy `.json` backups are supported.
+- You can pick which parts to restore (app data, favorites, or image assets) before overwriting local state.
+- Backups may contain saved API keys. **Never share a full backup publicly**, and inspect files from others before importing.
 
-- history
-- model configs
-- custom templates
-- user settings
-- context data
+## Cloud Backups & Cross-Device Transfer
 
-The format is JSON. It is intended for local backup and migration.
+Cloud backups help with off-device safety and machine migration (this is not real-time multi-user sync):
 
-### Full data import
+- Supported providers include **Google Drive**, **Cloudflare R2**, **S3-compatible storage**, and **WebDAV**.
+- Web builds may hit browser CORS restrictions on custom endpoints; the desktop app connects more reliably to self-hosted storage.
+- To move data to another device, generate an **Import Code / QR Code** from a cloud backup and restore it on the target device.
+- If some image assets were missing when a backup was created, the restore dialog warns you and lets you restore app/text data only.
 
-You can import a previously exported JSON backup into the current environment.
+## Storage Overview & Desktop Directory
 
-Be careful when importing:
+- **Default location**: Web uses the current browser's local storage; Desktop uses the local app data directory; Extension uses its own extension storage.
+- **Storage overview**: Shows approximate size per category so you can spot oversized caches before exporting.
+- **Desktop extras**: Displays the user data path, main/backup file sizes, and a button to open the storage directory.
 
-- it can affect existing local data
-- model configs may include saved API keys or other sensitive settings
-- if a backup file comes from someone else, inspect it before importing
+## Data Management vs. Favorites Export
 
-### Remote backup (v2.11.0)
-
-Data Management also supports deployment-aware remote backups. It is useful when you want to back up local app data, favorites, and related image resources to a configured remote storage provider, then restore from the remote backup list later.
-
-Keep these points in mind:
-
-- Remote backup is a data-safety and migration helper. It is not multi-user cloud sync.
-- Available providers depend on runtime and deployment configuration; desktop and web connections are not identical.
-- Backups try to include app data, favorites, image cache resources, and favorite image resources.
-- Before restore, you can choose the restore scope, such as app data, favorites, or the matching image resources.
-- If a backup was created with missing image resources, the restore UI warns you; when needed, restore only the JSON data.
-
-Before sharing or restoring a remote backup, check whether it contains model configs, API keys, private prompts, image assets, or other sensitive content.
-
-### Context collection import and export
-
-Data management also supports separate import and export for context collections:
-
-- export to file
-- export to clipboard
-- import from file
-- import from clipboard
-
-This is better for moving advanced context setups without replacing the entire local environment.
-
-### Storage overview
-
-Recent versions also make the storage overview easier to read.
-
-The current UI can summarize storage regions and their approximate footprint so you can answer questions like:
-
-- which category is growing unusually fast
-- how large the local data roughly is on this device
-- whether you should inspect or clean something before exporting
-
-The goal is not exact accounting. The goal is earlier visibility into abnormal growth.
-
-## What extra information appears on desktop
-
-In the desktop app, data management can also show local storage details such as:
-
-- the user data directory path
-- primary data file size
-- backup file size
-- open storage directory
-- refresh storage information
-
-These details are mainly for troubleshooting local persistence issues. The browser version usually cannot expose the same filesystem-level view.
-
-## Where data is stored by default
-
-Storage location depends on how you run the app:
-
-- Web: inside the browser's local storage environment for that site
-- Desktop: inside the local app data directory on your machine
-- Extension: inside the extension's own local storage space
-
-This is not a cloud-sync or shared-team-data feature.
-
-## How startup repair relates to data management
-
-Recent releases made startup storage checks more proactive.
-
-That means:
-
-- Data Management is still your manual backup and restore entry point
-- startup repair exists to keep the app bootable when local data is obviously damaged
-- some clearly invalid, damaged, or unreferenced data may be cleaned automatically
-
-The safest habit is still the same: export a backup before large changes.
-
-## Data management vs favorites import/export
-
-These two entry points are easy to confuse, but they work at different levels:
-
-- **Data Management**: whole-environment backup and restore, with broader impact
-- **Favorites & Import**: selective migration and sharing of chosen content, not a full machine backup
-
-If you only want to carry over a few verified prompts, start with [Favorites & Import](favorites.md).
-
-## Full app backup and favorites package
-
-Use the export that matches what you want to move:
-
-| Entry point | Current output | Best for |
+| Entry point | Format | Best for |
 | --- | --- | --- |
-| **Data Management → Full Export** | App data JSON, including model settings, history, and templates; inspect for keys before sharing | Moving or backing up the app's data |
-| **Favorites → Export** | A `.po-favorites.zip` package with favorites and available referenced images | Moving or sharing favorites and media |
+| **Data Management → Export** | `.po-backup.zip` | Full environment backup or device migration (includes model configs) |
+| **Favorites → Export** | `.po-favorites.zip` | Sharing or moving selected prompts and media assets |
 
-The favorites export may warn if referenced resources are missing. In that case, the package may not contain every image. It is not a full app backup. See [Favorites & Import](favorites.md) for other sharing formats.
+To share a few curated prompts without exposing model configs, use [Favorites & Import](favorites.md).
 
-## Recommended usage
+## Related Pages
 
-- export one full backup before large changes
-- check for sensitive configs before sharing backup files
-- use context collection import/export when you only need context migration
-- if import fails, first verify that the JSON is complete and was exported by the app
-
-## Related pages
-
-- [History Management](history.md)
 - [Favorites & Import](favorites.md)
+- [History Management](history.md)
 - [Context Workspace](../advanced/context.md)
-- [Variable Workspace](../advanced/variables.md)
 - [Troubleshooting](../help/troubleshooting.md)

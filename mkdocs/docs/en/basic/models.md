@@ -1,91 +1,82 @@
-# Model Management
+# Model Connections
 
-Prompt Optimizer uses models you connect to analyze, improve, and test prompts. Start with **one text model**. Add an image model later if you need image generation.
+Open **Model Connections** in the top toolbar to configure models for rewriting, testing, and generation. Start with **one text model**.
+
+| Tab | Purpose |
+| --- | --- |
+| **Text Models** | Prompt rewriting, text testing, and evaluation (required to start) |
+| **Image Models** | Generating images in Text-to-Image, Image-to-Image, and Multi-Image workspaces |
+| **Video Models** | Generating videos in the Video workspace |
+| **Function Defaults** | Default models for helper actions (Smart Variable Fill, Replicate, Style Learning) |
+
+**3-step setup**: Open **Text Models** → click **Add** (or use **Local Discovery / Subscription Connect**) → run **Test Connection** and save.
+
+<!-- more -->
 
 ## Before you start {#before-you-start}
 
-An online model usually needs an **API key** from its provider. Enable API access and create a key in that provider's console; the link next to **API Key** in the model form may take you there. An API key is a credential for calling the model, not your Prompt Optimizer password. Chat subscriptions and API usage may be billed and managed separately. Check your provider's console for access, quotas, and charges.
-
-If you do not have an account yet, choose a built-in provider from which you can obtain a key. Never publish a real key in a screenshot. For a local model, see [Local models](#local-model).
+- **Online API providers**: Create an **API Key** in your provider's console (use the console shortcut next to the API Key field when available). Chat subscriptions and API billing are usually managed separately.
+- **Subscription & local models**: You can also connect a **ChatGPT Subscription**, enable **Chrome Built-in AI**, or auto-discover local services such as **Ollama, Magpie, CLIProxyAPI, LiteLLM, and llama.cpp**.
+- Never expose real API keys in screenshots or shared backups.
 
 ## Connect your first text model {#first-text-model}
 
-The form below uses **DeepSeek** as an example. Use a provider and model available to your own account. Screenshots show the November 2026 development build; available model names can change.
+Using **DeepSeek** as an example (substitute any provider your account supports):
 
-1. Open the [online optimizer](https://prompt.always200.com/#/basic/user) or the desktop app. Click **Model Manager** at the top.
-2. Stay on **Text Models** and click **Add**.
-3. Fill the form as below, leaving **Enabled** selected.
+1. Click **Model Connections** at the top, stay on **Text Models**, and click **Add**.
+2. Fill in the form with **Enabled** checked:
 
 ![Text model setup form with DeepSeek selected](../assets/images/product/2026-11/model-form.jpg)
 
-*Choose your actual provider and enter your own connection details. No real API key is entered in this screenshot.*
-
 | Field | What to enter |
 | --- | --- |
-| Display Name | A name you recognize, such as “My text model” |
-| Provider | **DeepSeek** for this example, or your own provider |
-| API Key | The key from that provider's console, not a chat account password |
-| API URL | Keep the automatically filled URL for a built-in official provider |
-| Select Model | A model that your account can actually call |
-| Advanced Parameters | Keep the defaults for the first run |
+| Display Name | Any recognizable label, e.g. "My Text Model" |
+| Provider | Pick an official provider or **OpenAI Compatible (Custom)** |
+| API Key | The key created in your provider's console |
+| API URL | Keep the default for official providers; enter your endpoint for custom ones |
+| Select Model | Pick a model your account can call |
+| Advanced Parameters | Leave defaults for your first run |
 
-4. Click **Test Connection**. After a success message, click **Create**. Check that your display name appears in the list and the model is enabled.
-5. Close Model Manager, return to the user prompt workspace, and select that model in **Optimization Model**. Continue with [Quick Start](../user/quick-start.md#enter-prompt).
-
-If the connection fails, check the key, account quota, and model access, then see [Connection Issues](../help/connection-issues.md). **A successful connection test only confirms that test request.** A later optimization can still fail because of quota, model capability, or network changes.
+3. Click **Test Connection**, wait for confirmation, and click **Create**.
+4. Return to the workspace, pick it under **Optimization Model**, and follow [Quick Start](../user/quick-start.md#enter-prompt).
 
 ## What the fields mean {#fields}
 
-- **Display Name** identifies this configuration inside the app. It does not change the provider's model ID.
-- **Provider** selects the API adapter and default URL. Use the named provider for its official API; choose **OpenAI Compatible (Custom)** for a compatible third-party service.
-- **API Key** is your provider credential. Do not put it in a public frontend deployment.
-- **API URL** determines where requests go. Leave the default for official built-in providers unless your provider requires another URL.
-- **Select Model** chooses the actual model to call. Confirm your account has access to it.
-- **Request Style and Advanced Parameters** usually need no changes for a first run.
+- **Display Name**: Local label only; does not change the remote model ID.
+- **Provider**: Selects the API adapter and default endpoint.
+- **API Key / API URL**: Stored locally in your current browser, desktop app, or extension.
+- **Select Model**: Default model for this connection. You can still switch models or tweak per-run parameters directly inside workspace dropdowns—see [Model Selection & Parameters](model-parameters.md).
 
 ## How many models do you need? {#model-types}
 
 | Goal | Minimum setup |
 | --- | --- |
-| Improve and copy a text prompt | One text model |
-| Compare the original and revised prompts using the same model | The same one text model |
-| Compare different models | Select another model available through the connection; add a connection for another account or endpoint |
-| Compare settings on one model | Select the same model in two columns and adjust each column's parameters |
-| Improve an image prompt and actually generate an image | One text model plus one image model |
-| Extract information from a reference image, replicate, or learn a style | Also configure a vision-capable function model where required |
-
-In text workspaces, **Optimization Model** on the left rewrites the prompt. The model selected for a test on the right executes that prompt. The same text model can serve both roles. Evaluation also calls a text model; its selection follows the workspace's test and evaluation settings. See [Testing & Evaluation](../user/testing-evaluation.md).
-
-## Connections, models, and per-run parameters
-
-A saved connection contains a provider, endpoint, credentials, and default settings. The workspace dropdown can select concrete models available through that connection without duplicating credentials for each test column. Add another connection when you need a different account or endpoint.
-
-The development build also lets you adjust parameters in the dropdown and restore inherited values individually. Levels, switches, budgets, and other fields vary by model. See [Model Selection & Parameters](model-parameters.md).
+| Rewrite and test text prompts | 1 text model (shared for optimization and testing) |
+| Compare models or settings | Pick other models under the same connection, or add another provider |
+| Image prompt optimization + generation | 1 text model + 1 image model |
+| Video prompt optimization + generation | 1 text model + 1 video model |
+| Reference image replicate / style learning | Assign a vision-capable model under **Function Defaults** |
 
 ## Other connection types {#other-providers}
 
-### Another official provider
+### Local models & auto-discovery {#local-model}
 
-Select its provider in the **Add** form, enter its API key, choose a model available to your account, and test the connection. Some providers have a link to their key console in the form. Keep the prefilled API URL unless the provider tells you to change it.
+- **Auto-discovery**: Use local discovery to detect running **Ollama** (`http://localhost:11434/v1`), **Magpie**, **CLIProxyAPI**, **LiteLLM**, or **llama.cpp** instances in one click.
+- **Custom OpenAI-compatible endpoints**: For LM Studio or other gateways, choose **OpenAI Compatible (Custom)** and enter the URL and model ID.
+- For local or LAN HTTP endpoints, use the [Desktop App](../deployment/desktop.md) (with built-in **Network / Proxy Settings** if needed) to avoid browser CORS blocks.
 
-### Local models {#local-model}
+### Subscriptions & Chrome Built-in AI
 
-For Ollama, select the built-in **Ollama** provider. Start Ollama and install a model first, then choose one of the models available on your computer. The default URL is usually `http://localhost:11434/v1`; an API key is generally not required.
-
-For LM Studio or another OpenAI-compatible service, select **OpenAI Compatible (Custom)**. Enter the service's actual URL, model ID, and any required key. The [desktop app](../deployment/desktop.md) is the easier choice for local or private-network HTTP services; a browser may block those requests.
-
-### Image and function models
-
-Add a generation model under **Image Models** to produce images. Improving the image prompt on the left still needs a text model. Reference-image replication and style learning also need a vision-capable model under **Function Models**. See [Text-to-Image Workspace](../image/text2image-workspace.md).
+- You can connect a **ChatGPT Subscription** or enable **Chrome Built-in AI** (on supported browsers) directly from Model Connections without managing an API key.
 
 ## Common setup problems {#setup-problems}
 
 | Symptom | First check |
 | --- | --- |
-| New model is missing from **Optimization Model** | Was it created, enabled, and added under **Text Models**? |
-| `401` or authentication failure | Does the key belong to the selected provider, and is the account active? |
-| `404` or model not found | Is the selected model available to that account, and does the URL match the provider? |
-| Network error or CORS in the browser | See [Connection Issues](../help/connection-issues.md); try the desktop app for a local service |
-| Test Connection worked, but optimization fails | Check runtime quota, model capabilities, and the detailed error |
+| Model missing from dropdown | Confirm it was created, enabled, and added under the right tab (Text / Image / Video) |
+| `401` / auth failure | Verify the API key matches the provider, has no stray spaces, and has quota |
+| `404` / model not found | Check model access in your account and verify the API URL |
+| Browser network error or CORS | See [Connection Issues](../help/connection-issues.md) or use the Desktop app for local services |
+| Test passes, but runs fail | Check runtime quota, context limit, or desktop proxy settings |
 
-Configuration is saved in the current browser, desktop app, or extension environment. Use [Data Management](data.md) before moving to another device, and inspect backups for API keys before sharing them.
+Model configs stay local to your device. Use [Data Management](data.md) to back up before switching devices.

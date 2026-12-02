@@ -162,7 +162,7 @@ If you mainly connect to local or internal services that are affected by browser
 
 - [Quick Start](quick-start.md)
 - [Testing & Evaluation](testing-evaluation.md)
-- [Model Management](../basic/models.md)
+- [Model Connections](../basic/models.md)
 - [Text-to-Image Workspace](../image/text2image-workspace.md)
 - [Image-to-Image Workspace](../image/image2image-workspace.md)
 - [Multi-Image Workspace](../image/multiimage-workspace.md)
