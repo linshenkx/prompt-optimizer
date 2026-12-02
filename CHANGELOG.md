@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.18.0] - 2026-12-02
+
+- EN: Trim clips, sample keyframes with vision models, and fetch direct URLs in Video Replicate. Default new sessions to User Prompt Optimization, add expandable quick-card help modals backed by slimmed bilingual docs, and ship native Windows ARM64 desktop builds with unified auto-updates. [Release notes](releases/v2.18.0.en.md)
+- 中文：参考视频复刻支持片段裁剪、抽帧识图分析与直链拉取；默认入口改为用户提示词工作区，内置帮助升级为同源文档速查卡并精简全站文档，桌面端新增原生 Windows ARM64 安装包与自动更新支持。[版本说明](releases/v2.18.0.zh-CN.md)
+
 ## [2.17.3] - 2026-12-01
 
 - EN: Manage video connections, turn reference clips into prompts, and run video generation through MCP (`0.2.0-beta.5`). Improve autonomous MCP tool ergonomics and keep explicit constraints intact in general prompt optimization. [Release notes](releases/v2.17.3.en.md)
