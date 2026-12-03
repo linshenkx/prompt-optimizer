@@ -1,6 +1,6 @@
 {
   "name": "@prompt-optimizer/mcp-server",
-  "version": "0.2.0-beta.5",
+  "version": "2.18.0",
   "description": "Optimize, test, and compare prompts with models from your Prompt Optimizer desktop or browser workspace via MCP.",
   "type": "module",
   "main": "./dist/product/index.js",

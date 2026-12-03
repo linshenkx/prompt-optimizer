@@ -42,8 +42,6 @@ async function collectNotices(metafile) {
 const tempRoot = await realpath(tmpdir());
 const staging = await mkdtemp(join(tempRoot, 'prompt-optimizer-mcp-npm-'));
 try {
-  const skill = join('skills', 'prompt-optimizer-compare', 'SKILL.md');
-  await mkdir(join(staging, 'skills', 'prompt-optimizer-compare'), { recursive: true });
   await mkdir(join(staging, 'bin'));
 
   const { metafile } = await build({
@@ -69,13 +67,12 @@ try {
 
   const { dependencies, devDependencies, scripts, files, types, ...manifest } =
     JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8'));
-  manifest.files = [...files, 'skills', 'THIRD_PARTY_NOTICES.txt'];
+  manifest.files = [...files, 'THIRD_PARTY_NOTICES.txt'];
 
   await Promise.all([
     ...Object.values(manifest.bin).map(file => copyFile(join(packageDir, file), join(staging, file))),
     copyFile(join(packageDir, 'README.md'), join(staging, 'README.md')),
     copyFile(join(repoDir, 'LICENSE'), join(staging, 'LICENSE')),
-    copyFile(join(repoDir, '.agents', skill), join(staging, skill)),
     writeFile(join(staging, 'package.json'), JSON.stringify(manifest, null, 2) + '\n'),
     writeFile(join(staging, 'THIRD_PARTY_NOTICES.txt'), await collectNotices(metafile)),
   ]);

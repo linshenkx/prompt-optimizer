@@ -1,6 +1,10 @@
-# Docker MCP 使用指南
+# 旧版 Docker MCP 使用指南（仅保留兼容）
 
-Prompt Optimizer 的 Docker 镜像提供 `/mcp` 服务。客户端通过 Streamable HTTP 连接，模型由容器环境变量配置。
+> **提示**：本文档对应早期 Docker 镜像内置的 Streamable HTTP `/mcp`（仅包含 3 个基础优化工具），现已停止新增功能、仅保留向后兼容。
+>
+> 新接入请直接使用**新版 MCP（`@prompt-optimizer/mcp-server`）**，可直接复用你已有的桌面版或网页版模型、收藏与历史记录：👉 **[新版 MCP 集成指南](https://docs.always200.com/user/mcp-server/)**。
+
+Prompt Optimizer 的 Docker 镜像仍保留 `/mcp` 服务以兼容已有部署。客户端通过 Streamable HTTP 连接，模型由容器环境变量配置。
 
 ## 🎯 功能特性
 

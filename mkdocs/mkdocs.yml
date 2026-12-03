@@ -102,7 +102,7 @@ plugins:
                     - 基础部署: deployment/docker-basic.md
                     - 高级配置: deployment/docker-advanced.md
                     - 故障排除: deployment/docker-troubleshooting.md
-                - MCP服务器: user/mcp-server.md
+                - MCP 集成: user/mcp-server.md
                 - 常见问题: help/common-questions.md
                 - 连接问题: help/connection-issues.md
                 - 故障排除: help/troubleshooting.md
@@ -168,7 +168,7 @@ plugins:
                     - Basic Deployment: deployment/docker-basic.md
                     - Advanced Configuration: deployment/docker-advanced.md
                     - Troubleshooting: deployment/docker-troubleshooting.md
-                - MCP Server: user/mcp-server.md
+                - MCP Integration: user/mcp-server.md
                 - Common Questions: help/common-questions.md
                 - Connection Issues: help/connection-issues.md
                 - Troubleshooting: help/troubleshooting.md

@@ -16,7 +16,7 @@
 
 [官网](https://always200.com) | [在线优化器](https://prompt.always200.com) | [提示词库](https://garden.always200.com) | [文档站](https://docs.always200.com) | [首次使用教程](https://docs.always200.com/user/quick-start/) | [Chrome插件](https://chromewebstore.google.com/detail/prompt-optimizer/cakkkhboolfnadechdlgdcnjammejlna) | [💖赞助支持](images/other/sponsor_wx.jpg)
 
-[开发文档](docs/developer/development.md) | [Vercel部署指南](docs/user/deployment/vercel.md) | [Cloudflare部署指南](docs/user/deployment/cloudflare-pages.md) | [MCP部署使用说明](docs/user/mcp-server.md) | [DeepWiki文档](https://deepwiki.com/linshenkx/prompt-optimizer) | [ZRead文档](https://zread.ai/linshenkx/prompt-optimizer)
+[开发文档](docs/developer/development.md) | [Vercel部署指南](docs/user/deployment/vercel.md) | [Cloudflare部署指南](docs/user/deployment/cloudflare-pages.md) | [MCP 集成指南](https://docs.always200.com/user/mcp-server/) | [DeepWiki文档](https://deepwiki.com/linshenkx/prompt-optimizer) | [ZRead文档](https://zread.ai/linshenkx/prompt-optimizer)
 
 </div>
 
@@ -67,7 +67,7 @@ https://github.com/user-attachments/assets/99b46381-e2f3-4086-975f-82ca19088710
 - 🔒 **安全架构**：应用数据默认保存在本地，模型请求发送至你配置的服务
 - 📱 **多端支持**：同时提供Web应用、桌面应用、Chrome插件和Docker部署四种使用方式
 - 🔐 **访问控制**：支持密码保护功能，保障部署安全
-- 🧩 **MCP协议支持**：支持Model Context Protocol (MCP) 协议，可与Claude Desktop等MCP兼容应用集成
+- 🧩 **MCP 集成**：支持通过 `@prompt-optimizer/mcp-server`（`stdio`）在 Claude Desktop、Codex、Cursor 等 AI 客户端中直接复用你已有的桌面版或网页版模型、收藏与历史，完成优化、同模型对照测试与保存
 
 ## 🚀 高级功能
 
@@ -185,50 +185,31 @@ docker compose --env-file .env -f docker/docker-compose.yml logs -f
 仓库自带的 Compose 配置使用 `http://localhost:28081` 访问 Web 界面，MCP 地址为 `http://localhost:28081/mcp`。如需更改宿主机端口或传入容器的环境变量，可编辑 [Compose 配置](docker/docker-compose.yml)。
 </details>
 
-### 7. MCP Server 使用说明
+### 7. MCP 集成（Claude Desktop / Codex / Cursor）
 <details>
-<summary>点击查看 MCP Server 使用说明</summary>
+<summary>点击查看 MCP 接入说明</summary>
 
-Prompt Optimizer 现在支持 Model Context Protocol (MCP) 协议，可以与 Claude Desktop 等支持 MCP 的 AI 应用集成。
+通过新版 `@prompt-optimizer/mcp-server`（需 Node.js 24–26），AI 助手可直接复用你已有的**桌面版或网页版**模型配置、收藏与历史，在对话中完成提示词优化、同模型 A/B 对照测试、评估并保存定稿，无需重复配置 API Key。
 
-当通过 Docker 运行时，MCP Server 会自动启动，并可通过 `http://ip:port/mcp` 访问。
+#### 快速接入（`stdio`）
 
-#### 环境变量配置
-
-MCP Server 需要配置 API 密钥才能正常工作。主要的 MCP 专属配置：
-
-```bash
-# MCP 服务器配置
-MCP_DEFAULT_MODEL_PROVIDER=openai  # 可选值：openai, gemini, anthropic, deepseek, grok, siliconflow, zhipu, dashscope, openrouter, modelscope, custom
-MCP_LOG_LEVEL=info                 # 日志级别
+```json
+{
+  "mcpServers": {
+    "prompt-optimizer": {
+      "command": "npx",
+      "args": ["-y", "@prompt-optimizer/mcp-server"]
+    }
+  }
+}
 ```
 
-#### Docker 环境下使用 MCP
+- **默认使用桌面版资料**：无参数启动即可读取本机桌面版资料（关闭桌面应用也可优化、测试与保存）；也可用 `--desktop-profile=<目录>` 指定资料目录。
+- **使用网页版资料**：把在线版（`https://prompt.always200.com`）或自部署网址告诉助手（或传 `--product-url=<网址>`），在目标浏览器资料中打开一次性授权链接点击「允许连接」即可。
 
-在 Docker 环境中，MCP Server 会与 Web 应用一起运行，您可以通过 Web 应用的相同端口访问 MCP 服务，路径为 `/mcp`。
+完整配置、能力说明与常见问题请查阅 **[MCP 集成指南](https://docs.always200.com/user/mcp-server/)**。
 
-例如，如果您将容器的 80 端口映射到主机的 8081 端口：
-```bash
-docker run -d -p 8081:80 \
-  -e VITE_OPENAI_API_KEY=your-openai-key \
-  -e MCP_DEFAULT_MODEL_PROVIDER=openai \
-  --name prompt-optimizer \
-  linshen/prompt-optimizer
-```
-
-那么 MCP Server 将可以通过 `http://localhost:8081/mcp` 访问。
-
-支持 Streamable HTTP 的客户端可直接使用该地址。
-
-#### 可用工具
-
-- **optimize-user-prompt**: 优化用户提示词以提高 LLM 性能
-- **optimize-system-prompt**: 优化系统提示词以提高 LLM 性能
-- **iterate-prompt**: 对已经成熟/完善的提示词进行定向迭代优化
-
-更多详细信息，请查看 [MCP 服务器用户指南](docs/user/mcp-server.md)。
-
-如果想让 AI 助手使用你在桌面版或网页版中配置的模型和保存的提示词，可参阅[桌面与浏览器 MCP 试用指南](docs/user/desktop-mcp.md)。
+> **旧版兼容提示**：Docker 镜像内置的 Streamable HTTP `/mcp` 端点（仅含 3 个基础优化工具）已停止新增功能，仅保留兼容，详见 [旧版 Docker MCP 说明](https://docs.always200.com/user/mcp-server/#legacy-docker-mcp)。
 </details>
 
 ## ⚙️ API密钥配置

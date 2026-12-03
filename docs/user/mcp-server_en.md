@@ -1,6 +1,10 @@
-# Docker MCP Server Guide
+# Legacy Docker MCP Server Guide (Compatibility Only)
 
-The Prompt Optimizer Docker image serves MCP at `/mcp`. Clients connect using Streamable HTTP. Set the model credentials in the container environment.
+> **Notice**: This document covers the legacy Streamable HTTP `/mcp` endpoint bundled in the Docker image (3 static optimization tools only). It no longer receives new features and is kept for backwards compatibility only.
+>
+> For new setups, use the **redesigned MCP server (`@prompt-optimizer/mcp-server`)**, which reuses your existing desktop or web models, favorites, and history directly: 👉 **[MCP Integration Guide](https://docs.always200.com/en/user/mcp-server/)**.
+
+The Prompt Optimizer Docker image still serves `/mcp` for existing deployments. Clients connect using Streamable HTTP, and model credentials are configured via container environment variables.
 
 ## 🎯 Features
 

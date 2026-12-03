@@ -16,7 +16,7 @@ English | [中文](README.zh-CN.md)
 
 [Website](https://always200.com) | [Online Optimizer](https://prompt.always200.com) | [Prompt Garden](https://garden.always200.com) | [Docs](https://docs.always200.com) | [Quick Start](#quick-start) | [Chrome Extension](https://chromewebstore.google.com/detail/prompt-optimizer/cakkkhboolfnadechdlgdcnjammejlna) | [💖 Support](https://ko-fi.com/linshenkx)
 
-[First-time Tutorial](https://docs.always200.com/en/user/quick-start/) | [Development Docs](docs/developer/development.md) | [Vercel Deployment Guide](docs/user/deployment/vercel_en.md) | [Cloudflare Deployment Guide](docs/user/deployment/cloudflare-pages_en.md) | [MCP Deployment Guide](docs/user/mcp-server_en.md) | [DeepWiki Docs](https://deepwiki.com/linshenkx/prompt-optimizer) | [ZRead Docs](https://zread.ai/linshenkx/prompt-optimizer)
+[First-time Tutorial](https://docs.always200.com/en/user/quick-start/) | [Development Docs](docs/developer/development.md) | [Vercel Deployment Guide](docs/user/deployment/vercel_en.md) | [Cloudflare Deployment Guide](docs/user/deployment/cloudflare-pages_en.md) | [MCP Guide](https://docs.always200.com/en/user/mcp-server/) | [DeepWiki Docs](https://deepwiki.com/linshenkx/prompt-optimizer) | [ZRead Docs](https://zread.ai/linshenkx/prompt-optimizer)
 
 </div>
 
@@ -67,7 +67,7 @@ https://github.com/user-attachments/assets/add424fc-bcc9-4d6b-8f07-1238f0b39266
 - 🔒 **Secure Architecture**: App data is stored locally by default; model requests go to your configured service
 - 📱 **Multi-platform Support**: Available as web application, desktop application, Chrome extension, and Docker deployment
 - 🔐 **Access Control**: Password protection feature for secure deployment
-- 🧩 **MCP Protocol Support**: Supports Model Context Protocol (MCP), enabling integration with MCP-compatible AI applications like Claude Desktop
+- 🧩 **MCP Integration**: Connect Claude Desktop, Codex, Cursor, and other MCP clients via `@prompt-optimizer/mcp-server` (`stdio`) to reuse your desktop or web models, favorites, and history for optimization, A/B testing, and saving
 
 ## 🚀 Advanced Features
 
@@ -182,50 +182,31 @@ docker compose --env-file .env -f docker/docker-compose.yml logs -f
 The included Compose file serves the web app at `http://localhost:28081` and MCP at `http://localhost:28081/mcp`. Edit the [Compose file](docker/docker-compose.yml) to change the host port or which environment variables are passed to the container.
 </details>
 
-### 7. MCP Server Usage Instructions
+### 7. MCP Integration (Claude Desktop / Codex / Cursor)
 <details>
-<summary>Click to view MCP Server usage instructions</summary>
+<summary>Click to view MCP setup instructions</summary>
 
-Prompt Optimizer now supports the Model Context Protocol (MCP), enabling integration with AI applications that support MCP such as Claude Desktop.
+With the redesigned `@prompt-optimizer/mcp-server` (requires Node.js 24–26), AI assistants can directly reuse your existing **desktop or web** models, favorites, and history to optimize prompts, run side-by-side A/B tests, evaluate outputs, and save results—without duplicating API keys.
 
-When running via Docker, the MCP Server automatically starts and can be accessed via `http://ip:port/mcp`.
+#### Quick Setup (`stdio`)
 
-#### Environment Variable Configuration
-
-MCP Server requires API key configuration to function properly. Main MCP-specific configurations:
-
-```bash
-# MCP Server Configuration
-MCP_DEFAULT_MODEL_PROVIDER=openai  # Options: openai, gemini, anthropic, deepseek, grok, siliconflow, zhipu, dashscope, openrouter, modelscope, custom
-MCP_LOG_LEVEL=info                 # Log level
+```json
+{
+  "mcpServers": {
+    "prompt-optimizer": {
+      "command": "npx",
+      "args": ["-y", "@prompt-optimizer/mcp-server"]
+    }
+  }
+}
 ```
 
-#### Using MCP in Docker Environment
+- **Desktop profile (default)**: Launch with no extra arguments to reuse your local desktop app profile (works even while the desktop app is closed), or pass `--desktop-profile=<dir>`.
+- **Web workspace**: Give your assistant the web app URL (`https://prompt.always200.com` or your self-hosted URL, or pass `--product-url=<url>`), open the one-time authorization link in the target browser profile, and click **Allow Connection**.
 
-In a Docker environment, the MCP Server runs alongside the web application. You can access the MCP service through the same port as the web application at the `/mcp` path.
+See the full **[MCP Integration Guide](https://docs.always200.com/en/user/mcp-server/)** for details and troubleshooting.
 
-For example, if you map the container's port 80 to port 8081 on the host:
-```bash
-docker run -d -p 8081:80 \
-  -e VITE_OPENAI_API_KEY=your-openai-key \
-  -e MCP_DEFAULT_MODEL_PROVIDER=openai \
-  --name prompt-optimizer \
-  linshen/prompt-optimizer
-```
-
-The MCP Server will then be accessible at `http://localhost:8081/mcp`.
-
-Use that URL with a client that supports Streamable HTTP.
-
-#### Available Tools
-
-- **optimize-user-prompt**: Optimize user prompts to improve LLM performance
-- **optimize-system-prompt**: Optimize system prompts to improve LLM performance
-- **iterate-prompt**: Iteratively improve mature prompts based on specific requirements
-
-For more detailed information, please refer to the [MCP Server User Guide](docs/user/mcp-server_en.md).
-
-An AI assistant can also use the models you configure and prompts you save in the desktop or web app. See the [desktop and browser MCP preview guide (in Chinese)](docs/user/desktop-mcp.md).
+> **Legacy note**: The Docker Streamable HTTP `/mcp` endpoint (3 static optimization tools) is kept for backwards compatibility only and receives no new features. See [Legacy Docker MCP](https://docs.always200.com/en/user/mcp-server/#legacy-docker-mcp).
 </details>
 
 ## ⚙️ API Key Configuration

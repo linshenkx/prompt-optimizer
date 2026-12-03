@@ -101,7 +101,7 @@ nav:
           - 基础部署: deployment/docker-basic.md
           - 高级配置: deployment/docker-advanced.md
           - 故障排除: deployment/docker-troubleshooting.md
-      - MCP服务器: user/mcp-server.md
+      - MCP 集成: user/mcp-server.md
       - 常见问题: help/common-questions.md
       - 连接问题: help/connection-issues.md
       - 故障排除: help/troubleshooting.md

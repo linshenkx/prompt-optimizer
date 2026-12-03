@@ -104,6 +104,7 @@ function fixture(t) {
   write('package.json', { version: '2.12.0-beta.1' });
   write('packages/desktop/package.json', { version: '2.11.13', name: 'desktop' });
   write('packages/extension/public/manifest.json', { version: '2.11.13', manifest_version: 3 });
+  write('packages/mcp-server/package.json', { version: '0.2.0-beta.5', name: '@prompt-optimizer/mcp-server' });
   return { dir, write, git };
 }
 
@@ -112,10 +113,12 @@ test('version sync produces a valid beta extension and clears its name on stable
   syncVersions(dir);
   const extension = () => JSON.parse(read(path.join(dir, 'packages/extension/public/manifest.json')));
   assert.deepEqual(extension(), { version: '2.12.0', manifest_version: 3, version_name: '2.12.0-beta.1' });
+  assert.equal(JSON.parse(read(path.join(dir, 'packages/mcp-server/package.json'))).version, '2.12.0-beta.1');
   write('package.json', { version: '2.12.0' });
   syncVersions(dir);
   assert.deepEqual(extension(), { version: '2.12.0', manifest_version: 3 });
   assert.equal(JSON.parse(read(path.join(dir, 'packages/desktop/package.json'))).name, 'desktop');
+  assert.equal(JSON.parse(read(path.join(dir, 'packages/mcp-server/package.json'))).version, '2.12.0');
 });
 
 test('real Git tags must resolve to the exact tested source; missing tags and moved HEAD fail', t => {

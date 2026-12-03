@@ -1,12 +1,14 @@
-# 新版 MCP 使用说明
+# 新版 MCP 技术参考与验收记录
+
+> 面向日常接入与快速上手的完整中英文指南已发布至文档站：👉 **[MCP 集成指南（中文）](https://docs.always200.com/user/mcp-server/)** · **[MCP Integration Guide (English)](https://docs.always200.com/en/user/mcp-server/)**。本页保留完整的工具域契约、资源桥细节与内部验收记录。
 
 MCP 连接已有的桌面或网页资料，使用同一套工具查询和编辑资料、运行模型、对照提示词并保存结果。
 
 ## 安装和选择资料
 
-从 0.2.0-beta.5 起，使用 Node.js 24、25 或 26，在 MCP 客户端将启动命令设为 `npx -y @prompt-optimizer/mcp-server@beta`。若需分别填写，命令为 `npx`（Windows 可用 `npx.cmd`），参数依次为 `-y` 和包名（含 `@beta`）。也可以追加下文的资料参数。
+从 `2.18.0` 起（与主应用版本同步），使用 Node.js 24、25 或 26，在 MCP 客户端将启动命令设为 `npx -y @prompt-optimizer/mcp-server`。若需分别填写，命令为 `npx`（Windows 可用 `npx.cmd`），参数依次为 `-y` 和 `@prompt-optimizer/mcp-server`。也可以追加下文的资料参数。
 
-在发布前试用本地构建时，在仓库根目录运行 `pnpm mcp:pack`，再用 `npx -y file:./dist/npm/prompt-optimizer-mcp-server-0.2.0-beta.5.tgz` 启动该包。从源码构建 Core 和 MCP 后，也可以直接运行下列命令。
+在发布前试用本地构建时，在仓库根目录运行 `pnpm mcp:pack`，再用 `npx -y file:./dist/npm/prompt-optimizer-mcp-server-2.18.0.tgz` 启动该包。从源码构建 Core 和 MCP 后，也可以直接运行下列命令。
 
 ```powershell
 node packages/mcp-server/bin/prompt-optimizer-product-mcp.cjs
@@ -92,11 +94,9 @@ HTTPS 部署需要包含网页授权组件，并允许网页连接本机 MCP 的
 
 `po_runs_save` 默认将结果归档到当前资料，可用 `po_runs_list(savedOnly=true)` 与 `po_runs_get` 回看。要让优化或迭代结果随产品备份迁移，保存时传入 `target: "history"` 写入「历史记录」。也可通过 `po_mutate` 将定稿提示词写入「收藏夹」，随完整 ZIP 迁移。删除归档须带最新的 `expectedUpdatedAt`，删除后保留防重标记。最多可保留 200 条未删除记录，总载荷上限为 32 MiB，达到上限时返回错误。
 
-## 文本对照与 Skill
+## 文本对照
 
 使用 `po_query` 查看已启用模型（`models.getEnabledModels`）和收藏版本（`assets.listAssets/listAssetVersions/getAssetVersion`）。使用 `po_runs_start` 的 `test-batch` 运行 2–4 个候选。每个候选都调用产品的普通文本测试，可以共享提示词比较模型，也可以共享模型比较提示词。用 `po_runs_get` 查看每一项的输入、模型、输出和状态，需要长期保存时用 `po_runs_save` 归档并通过 `po_runs_list(savedOnly=true)` / `po_runs_get` 回看，或将定稿提示词写入「收藏夹」。
-
-在带仓库 Skill 的 Codex 项目里，可以直接请求 `$prompt-optimizer-compare` 完成上述对照。[Skill 与参数示例](../../.agents/skills/prompt-optimizer-compare/SKILL.md)
 
 ## 图片资源与完整备份
 
