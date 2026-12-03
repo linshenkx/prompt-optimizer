@@ -2,6 +2,11 @@
 
 This guide starts with model setup and ends with an improved prompt you can copy. You need one working text model for the first run.
 
+??? info "32-second product overview (optional)"
+    <video controls playsinline preload="metadata" poster="https://always200.com/videos/poster-en.jpg" style="width: 100%; border-radius: 10px; display: block;">
+      <source src="https://always200.com/videos/showcase-en.mp4" type="video/mp4">
+    </video>
+
 !!! warning "Before you begin"
     Prompt Optimizer does not include a ready-to-use online model. Bring an API key from your model provider, or use a local model that is already running. A chat subscription and API access may be managed separately by the provider. See [Model Connections](../basic/models.md) for the full setup.
 

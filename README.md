@@ -28,6 +28,11 @@ Prompts can start from manual writing, templates, local imports, or sources such
 
 ### 🎥 Feature Demonstration
 
+https://github.com/user-attachments/assets/add424fc-bcc9-4d6b-8f07-1238f0b39266
+
+<details>
+<summary>📸 View full-resolution screenshots (Optimization / Variable Templates / Arena)</summary>
+<br>
 <div align="center">
   <p id="reviewer"><b>1. Prompt Optimization: Clearer, Better-Structured Output</b></p>
   <p>Clarify goals, constraints, and output structure. Compare both prompt versions on the same model to see changes in organization and emphasis.</p>
@@ -45,6 +50,7 @@ Prompts can start from manual writing, templates, local imports, or sources such
   <p>Give the same prompt to multiple models. Compare output quality, style, and instruction following side by side to choose a model for your task.</p>
   <img src="images/product/2026-11/arena-comparison-en.jpg" alt="Arena comparing GPT-6.2 Astra, GPT-6.2 Sol, and DeepSeek Flash on the same task" width="100%">
 </div>
+</details>
 
 ## ✨ Core Features
 

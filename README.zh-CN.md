@@ -28,6 +28,11 @@ Prompt Optimizer是一个强大的AI提示词优化工具，帮助你编写更�
 
 ### 🎥 功能演示
 
+https://github.com/user-attachments/assets/99b46381-e2f3-4086-975f-82ca19088710
+
+<details>
+<summary>📸 展开查看高清静态截图与实测细节（提示词优化 / 变量模板 / 竞技场）</summary>
+<br>
 <div align="center">
   <p id="reviewer"><b>1. 提示词优化：让输出更清晰、更有条理</b></p>
   <p>补充任务目标、约束和输出结构，在同一模型下并排对比优化前后，直观看到内容组织和重点表达的变化。</p>
@@ -45,6 +50,7 @@ Prompt Optimizer是一个强大的AI提示词优化工具，帮助你编写更�
   <p>将同一提示词交给多个模型，并排比较输出效果、风格和指令遵循，选择更适合当前任务的模型。</p>
   <img src="images/product/2026-11/arena-comparison-zh-CN.jpg" alt="竞技场中 GPT-6.2 Astra、GPT-6.2 Sol 和 DeepSeek Flash 的同题输出对比" width="100%">
 </div>
+</details>
 
 ## ✨ 核心特性
 

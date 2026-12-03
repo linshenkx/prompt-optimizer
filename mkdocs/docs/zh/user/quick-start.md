@@ -2,6 +2,11 @@
 
 这份教程从准备模型开始，带你优化一条提示词并复制结果。第一次使用只需要一个可用的文本模型。
 
+??? info "32 秒功能全景演示（可选先看）"
+    <video controls playsinline preload="metadata" poster="https://always200.com/videos/poster-zh.jpg" style="width: 100%; border-radius: 10px; display: block;">
+      <source src="https://always200.com/videos/showcase-zh.mp4" type="video/mp4">
+    </video>
+
 !!! warning "开始前先确认"
     Prompt Optimizer 不提供可直接调用的在线模型。你需要自己的模型平台 API Key，或已经运行的本地模型。聊天产品的会员与 API 服务可能分开管理，请以你使用的平台说明为准。[模型连接](../basic/models.md)提供完整配置步骤。
 

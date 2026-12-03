@@ -37,7 +37,13 @@ const translations = {
       secondary: '快速开始',
       guide: 'https://docs.always200.com/user/quick-start/',
       setupNote: '首次使用需配置 API Key 或连接已运行的本地模型。',
-      visualTitle: '左侧改写提示词，右侧对比两版回答',
+      visualTitle: '32 秒全景演示：优化 → 同模型对比 → 竞技场 → 文生图',
+      screenshotTitle: '左侧改写提示词，右侧对比两版回答',
+      videoTab: '32s 演示视频',
+      screenshotTab: '工作区截图',
+      videoSrc: '/videos/showcase-zh.mp4',
+      videoPoster: '/videos/poster-zh.jpg',
+      videoAriaLabel: 'Prompt Optimizer 32 秒中文功能演示视频',
       screenshotLabel: '点击放大工作区截图',
       screenshotAlt: '提示词优化器工作区截图，右侧并排展示改写前后的回答',
       screenshot: 'system-workspace-zh-CN.jpg'
@@ -166,7 +172,13 @@ const translations = {
       secondary: 'Quick start',
       guide: 'https://docs.always200.com/en/user/quick-start/',
       setupNote: 'To get started, add an API key or connect to a running local model.',
-      visualTitle: 'Edit on the left, compare answers on the right',
+      visualTitle: '32s overview: Optimize → Same-model A/B → Arena → Image',
+      screenshotTitle: 'Edit on the left, compare answers on the right',
+      videoTab: '32s Demo Video',
+      screenshotTab: 'Workspace Screenshot',
+      videoSrc: '/videos/showcase-en.mp4',
+      videoPoster: '/videos/poster-en.jpg',
+      videoAriaLabel: 'Prompt Optimizer 32-second product showcase video',
       screenshotLabel: 'Click to enlarge the workspace screenshot',
       screenshotAlt: 'Prompt Optimizer workspace with answers before and after rewriting shown side by side',
       screenshot: 'system-workspace-en.jpg'
@@ -425,7 +437,7 @@ function renderApp(locale, themeMode) {
       </header>
 
       <main>
-        <section class="hero">
+        <section class="hero" id="demo">
           <div class="hero-copy">
             <h1 class="hero-title">${copy.hero.title}</h1>
             <p class="hero-lead">${copy.hero.lead}</p>
@@ -436,14 +448,55 @@ function renderApp(locale, themeMode) {
             <p class="hero-setup" id="hero-setup">${copy.hero.setupNote}</p>
           </div>
 
-          <a class="hero-visual" href="/images/product/2026-11/${copy.hero.screenshot}" data-image-preview aria-haspopup="dialog" aria-controls="image-preview" aria-label="${copy.hero.screenshotLabel}" aria-describedby="hero-screenshot-caption">
-            <p class="hero-visual__meta" id="hero-screenshot-caption">
-              ${copy.hero.visualTitle}<span class="screenshot-hint" aria-hidden="true">${copy.imagePreview.hint}</span>
-            </p>
-            <div class="hero-shot">
-              <img src="/images/product/2026-11/${copy.hero.screenshot}" alt="${copy.hero.screenshotAlt}" width="2047" height="1018" fetchpriority="high" />
+          <div class="hero-visual">
+            <div class="hero-visual__bar${currentHeroMedia === 'video' ? ' hero-visual__bar--end' : ''}">
+              ${
+                currentHeroMedia === 'screenshot'
+                  ? `<p class="hero-visual__meta" id="hero-screenshot-caption">${copy.hero.screenshotTitle}<span class="screenshot-hint" aria-hidden="true">${copy.imagePreview.hint}</span></p>`
+                  : ''
+              }
+              <div class="hero-media-switch" role="tablist" aria-label="Hero media view">
+                <button
+                  type="button"
+                  role="tab"
+                  class="hero-media-switch__btn${currentHeroMedia === 'video' ? ' is-active' : ''}"
+                  aria-selected="${currentHeroMedia === 'video'}"
+                  data-hero-media="video"
+                >${copy.hero.videoTab}</button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="hero-media-switch__btn${currentHeroMedia === 'screenshot' ? ' is-active' : ''}"
+                  aria-selected="${currentHeroMedia === 'screenshot'}"
+                  data-hero-media="screenshot"
+                >${copy.hero.screenshotTab}</button>
+              </div>
             </div>
-          </a>
+            ${
+              currentHeroMedia === 'video'
+                ? `
+                  <div class="hero-shot hero-shot--video">
+                    <video
+                      class="hero-video"
+                      controls
+                      playsinline
+                      preload="metadata"
+                      poster="${copy.hero.videoPoster}"
+                      aria-label="${copy.hero.videoAriaLabel}"
+                    >
+                      <source src="${copy.hero.videoSrc}" type="video/mp4" />
+                    </video>
+                  </div>
+                `
+                : `
+                  <a class="hero-visual__shot-link" href="/images/product/2026-11/${copy.hero.screenshot}" data-image-preview aria-haspopup="dialog" aria-controls="image-preview" aria-label="${copy.hero.screenshotLabel}" aria-describedby="hero-screenshot-caption">
+                    <div class="hero-shot">
+                      <img src="/images/product/2026-11/${copy.hero.screenshot}" alt="${copy.hero.screenshotAlt}" width="2047" height="1018" fetchpriority="high" />
+                    </div>
+                  </a>
+                `
+            }
+          </div>
         </section>
 
         <section class="section">
@@ -590,6 +643,16 @@ function bindInteractions(locale, themeMode) {
       renderApp(currentLocale, currentThemeMode)
     })
   })
+
+  document.querySelectorAll('[data-hero-media]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const nextMedia = button.getAttribute('data-hero-media')
+      if (nextMedia && nextMedia !== currentHeroMedia) {
+        currentHeroMedia = nextMedia
+        renderApp(currentLocale, currentThemeMode)
+      }
+    })
+  })
 }
 
 function bindImagePreview(copy) {
@@ -686,6 +749,7 @@ function bindMotionEffects() {
 
 let currentLocale = getInitialLocale()
 let currentThemeMode = getInitialThemeMode()
+let currentHeroMedia = 'video'
 
 document.addEventListener('pointerdown', (event) => {
   if (event.target.closest('.site-header')) return
