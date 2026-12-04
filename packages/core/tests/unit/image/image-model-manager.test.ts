@@ -107,7 +107,7 @@ describe('ImageModelManager initialization behavior', () => {
       gemini: presets['image-gemini-nanobanana'],
       openai: presets['image-openai-gpt'],
       dashscope: presets['image-dashscope'],
-      seedream: presets['image-seedream-50-lite'],
+      seedream: presets['image-seedream'],
       grok: presets['image-grok-imagine'],
     }
 
@@ -132,10 +132,28 @@ describe('ImageModelManager initialization behavior', () => {
         modelId: 'qwen-image-2.0',
         model: { ...defaults.dashscope!.model, id: 'qwen-image-2.0' }
       },
+      'image-seedream': {
+        ...defaults.seedream,
+        modelId: 'doubao-seedream-4-0-250828',
+        model: { ...defaults.seedream!.model, id: 'doubao-seedream-4-0-250828' },
+        paramOverrides: {
+          size: '4K',
+          sequential_image_generation: 'disabled',
+          response_format: 'b64_json',
+          watermark: false
+        }
+      },
       'image-seedream-50-lite': {
         ...defaults.seedream,
-        modelId: 'doubao-seedream-5-0-260128',
-        model: { ...defaults.seedream!.model, id: 'doubao-seedream-5-0-260128' }
+        id: 'image-seedream-50-lite',
+        name: 'Doubao Seedream 5.0 Lite',
+        modelId: 'doubao-seedream-5-0-lite-260128',
+        model: { ...defaults.seedream!.model, id: 'doubao-seedream-5-0-lite-260128' },
+        paramOverrides: {
+          size: '2048x2048',
+          output_format: 'webp',
+          tools: []
+        }
       },
       'image-grok-imagine': {
         ...defaults.grok,
@@ -151,7 +169,14 @@ describe('ImageModelManager initialization behavior', () => {
     expect((await reloadedManager.getConfig('image-gemini-nanobanana'))?.modelId).toBe('gemini-3.1-flash-image')
     expect((await reloadedManager.getConfig('image-openai-gpt'))?.modelId).toBe('gpt-image-2.5-flare')
     expect((await reloadedManager.getConfig('image-dashscope'))?.modelId).toBe('qwen-image-3.0-pro')
-    expect((await reloadedManager.getConfig('image-seedream-50-lite'))?.modelId).toBe('doubao-seedream-5-0-lite-260128')
+    const migratedSeedream = await reloadedManager.getConfig('image-seedream')
+    expect(migratedSeedream?.modelId).toBe('doubao-seedream-5-5-261028')
+    expect(migratedSeedream?.paramOverrides).toEqual({ size: '2K', watermark: false })
+
+    const migratedSeedreamLite = await reloadedManager.getConfig('image-seedream-50-lite')
+    expect(migratedSeedreamLite?.modelId).toBe('doubao-seedream-5-0-flash-260915')
+    expect(migratedSeedreamLite?.name).toBe('Doubao Seedream 5.0 Flash')
+    expect(migratedSeedreamLite?.paramOverrides).toEqual({ size: '2048x2048', watermark: false })
     expect((await reloadedManager.getConfig('image-grok-imagine'))?.modelId).toBe('grok-imagine-image-2.0')
   })
 

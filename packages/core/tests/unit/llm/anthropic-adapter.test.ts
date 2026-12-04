@@ -95,8 +95,7 @@ describe('AnthropicAdapter', () => {
       expect(models.map(model => model.id)).toEqual([
         'claude-sonnet-5-5',
         'claude-opus-5-5',
-        'claude-haiku-5-5',
-        'claude-fable-5-2'
+        'claude-haiku-5-5'
       ]);
     });
   });

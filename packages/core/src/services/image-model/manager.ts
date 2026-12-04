@@ -98,6 +98,14 @@ export class ImageModelManager implements IImageModelManager {
           }
         }
       }
+      const retiredSeedreamLite = data['image-seedream-50-lite']
+      if (retiredSeedreamLite) {
+        const migratedSeedreamLite = this.patchRetiredSeedreamLiteUpgrade(retiredSeedreamLite)
+        if (migratedSeedreamLite !== retiredSeedreamLite) {
+          data['image-seedream-50-lite'] = migratedSeedreamLite
+          console.log('[ImageModelManager] Migrated retired builtin model: image-seedream-50-lite')
+        }
+      }
       return data
     })
   }
@@ -111,6 +119,51 @@ export class ImageModelManager implements IImageModelManager {
     await this.reconcileDefaults(getDefaultImageModels(this.registry), references)
   }
 
+  private sanitizeMigratedParamOverrides(
+    previousOverrides: Record<string, unknown> | undefined,
+    targetModel: ImageModelConfig['model']
+  ): Record<string, unknown> {
+    const cleaned: Record<string, unknown> = { ...(previousOverrides || {}) }
+    if (targetModel.providerId === 'seedream') {
+      delete cleaned.sequential_image_generation
+      delete cleaned.response_format
+      if (Array.isArray(cleaned.tools) && cleaned.tools.length === 0) {
+        delete cleaned.tools
+      }
+    }
+    for (const def of targetModel.parameterDefinitions || []) {
+      if (def.allowedValues?.length && cleaned[def.name] !== undefined && !def.allowedValues.includes(cleaned[def.name] as never)) {
+        delete cleaned[def.name]
+      }
+    }
+    return {
+      ...(targetModel.defaultParameterValues || {}),
+      ...cleaned
+    }
+  }
+
+  private patchRetiredSeedreamLiteUpgrade(config: ImageModelConfig): ImageModelConfig {
+    const currentModelId = config.modelId || config.model?.id
+    const legacyLiteIds = ['doubao-seedream-5-0-260128', 'doubao-seedream-5-0-lite-260128']
+    if (config.providerId !== 'seedream' || !currentModelId || !legacyLiteIds.includes(currentModelId)) {
+      return config
+    }
+
+    const seedreamModels = this.registry.getStaticModels('seedream')
+    const replacementModel = seedreamModels.find(model => model.id === 'doubao-seedream-5-0-flash-260915') || seedreamModels[0]
+    if (!replacementModel) {
+      return config
+    }
+
+    return {
+      ...config,
+      name: config.name === 'Doubao Seedream 5.0 Lite' ? replacementModel.name : config.name,
+      modelId: replacementModel.id,
+      model: replacementModel,
+      paramOverrides: this.sanitizeMigratedParamOverrides(config.paramOverrides, replacementModel)
+    }
+  }
+
   private patchBuiltinModelUpgrade(
     key: string,
     config: ImageModelConfig,
@@ -121,7 +174,12 @@ export class ImageModelManager implements IImageModelManager {
       'image-gemini-nanobanana': ['gemini-2.5-flash-image', 'gemini-3.1-flash-image-preview'],
       'image-openai-gpt': ['gpt-image-2'],
       'image-dashscope': ['qwen-image', 'qwen-image-2.0'],
-      'image-seedream-50-lite': ['doubao-seedream-5-0-260128'],
+      'image-seedream': [
+        'doubao-seedream-4-0-250828',
+        'doubao-seedream-4-5-251128',
+        'doubao-seedream-5-0-260128',
+        'doubao-seedream-5-0-lite-260128'
+      ],
       'image-grok-imagine': ['grok-imagine-image-quality']
     }
     const currentModelId = config.modelId || config.model?.id
@@ -135,7 +193,7 @@ export class ImageModelManager implements IImageModelManager {
       model: defaultConfig.model,
       paramOverrides: {
         ...(defaultConfig.paramOverrides || {}),
-        ...(config.paramOverrides || {})
+        ...this.sanitizeMigratedParamOverrides(config.paramOverrides, defaultConfig.model)
       }
     }
   }

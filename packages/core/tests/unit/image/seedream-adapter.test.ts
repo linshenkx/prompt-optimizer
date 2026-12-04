@@ -56,44 +56,47 @@ describe('SeedreamImageAdapter', () => {
       })
     })
 
-    test('should include Seedream 4.0, 4.5, and 5.0 lite model ids', () => {
+    test('should expose current Seedream 5.5, 5.0 Pro, and 5.0 Flash model ids', () => {
       const modelIds = adapter.getModels().map(model => model.id)
 
-      expect(modelIds).toEqual(expect.arrayContaining([
-        'doubao-seedream-4-0-250828',
-        'doubao-seedream-4-5-251128',
-        'doubao-seedream-5-0-lite-260128'
-      ]))
+      expect(modelIds).toEqual([
+        'doubao-seedream-5-5-261028',
+        'doubao-seedream-5-0-pro-260628',
+        'doubao-seedream-5-0-flash-260915'
+      ])
     })
 
-    test('should declare multi-image capability for Seedream 4.0', () => {
-      const model = adapter.getModels()[0]
-
-      expect(model.capabilities.image2image).toBe(true)
-      expect(model.capabilities.multiImage).toBe(true)
+    test('should declare multi-image capability for all Seedream 5.x models', () => {
+      for (const model of adapter.getModels()) {
+        expect(model.capabilities.text2image).toBe(true)
+        expect(model.capabilities.image2image).toBe(true)
+        expect(model.capabilities.multiImage).toBe(true)
+      }
     })
 
-    test('should declare multi-image capability for Seedream 4.5', () => {
-      const model = adapter.getModels().find(item => item.id === 'doubao-seedream-4-5-251128')
-
-      expect(model).toBeDefined()
-      expect(model?.capabilities.image2image).toBe(true)
-      expect(model?.capabilities.multiImage).toBe(true)
-    })
-
-    test('should include watermark and size parameters', () => {
+    test('should include watermark, output_format, background, and size parameters for Seedream 5.5', () => {
       const models = adapter.getModels()
       const model = models[0]
 
+      expect(model.id).toBe('doubao-seedream-5-5-261028')
       expect(model.parameterDefinitions).toBeDefined()
       const watermarkParam = model.parameterDefinitions?.find(p => p.name === 'watermark')
       const sizeParam = model.parameterDefinitions?.find(p => p.name === 'size')
+      const outputFormatParam = model.parameterDefinitions?.find(p => p.name === 'output_format')
+      const backgroundParam = model.parameterDefinitions?.find(p => p.name === 'background')
 
       expect(watermarkParam).toBeDefined()
       expect(watermarkParam?.type).toBe('boolean')
 
       expect(sizeParam).toBeDefined()
-      expect(sizeParam?.allowedValues).toContain('1024x1024')
+      expect(sizeParam?.defaultValue).toBe('2K')
+      expect(sizeParam?.allowedValues).toEqual(['1K', '1.5K', '2K', '2048x2048'])
+
+      expect(outputFormatParam).toBeDefined()
+      expect(outputFormatParam?.allowedValues).toEqual(['png', 'jpeg'])
+
+      expect(backgroundParam).toBeDefined()
+      expect(backgroundParam?.allowedValues).toEqual(['auto', 'opaque', 'transparent'])
     })
   })
 
@@ -338,12 +341,12 @@ describe('SeedreamImageAdapter', () => {
       expect(body.response_format).toBe('b64_json')
     })
 
-    test('should send Seedream 5.0 lite specific payload fields', async () => {
+    test('should omit unsupported 4.x fields and strip empty tools for Seedream 5.x models', async () => {
       const config: ImageModelConfig = {
-        id: 'seedream-50-config',
-        name: 'Seedream 5.0 Config',
+        id: 'seedream-55-config',
+        name: 'Seedream 5.5 Config',
         providerId: 'seedream',
-        modelId: 'doubao-seedream-5-0-lite-260128',
+        modelId: 'doubao-seedream-5-5-261028',
         enabled: true,
         connectionConfig: {
           apiKey: 'test-api-key',
@@ -351,13 +354,16 @@ describe('SeedreamImageAdapter', () => {
         },
         paramOverrides: {
           output_format: 'jpeg',
-          tools: ['web_search'],
-          size: '2048x2048'
+          size: '2K',
+          watermark: false,
+          sequential_image_generation: 'disabled',
+          tools: [],
+          outputMimeType: 'image/png'
         }
       }
 
       const request: ImageRequest = {
-        prompt: '结合联网信息生成新闻插画',
+        prompt: '生成一张极简海报',
         configId: config.id,
         count: 1
       }
@@ -370,15 +376,60 @@ describe('SeedreamImageAdapter', () => {
         })
       })
 
-      await adapter.generate(request, config)
+      const result = await adapter.generate(request, config)
 
       const [, init] = vi.mocked(fetch).mock.calls[0]!
       const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>
 
+      expect(body.model).toBe('doubao-seedream-5-5-261028')
       expect(body.output_format).toBe('jpeg')
-      expect(body.tools).toEqual(['web_search'])
+      expect(body.watermark).toBe(false)
       expect(body.response_format).toBe('b64_json')
       expect(body.sequential_image_generation).toBeUndefined()
+      expect(body.n).toBeUndefined()
+      expect(body.tools).toBeUndefined()
+      expect(body.outputMimeType).toBeUndefined()
+      expect(result.images[0].mimeType).toBe('image/jpeg')
+    })
+
+    test('should enforce png output_format when Seedream 5.5 requests transparent background', async () => {
+      const config: ImageModelConfig = {
+        id: 'seedream-55-transparent-config',
+        name: 'Seedream 5.5 Transparent Config',
+        providerId: 'seedream',
+        modelId: 'doubao-seedream-5-5-261028',
+        enabled: true,
+        connectionConfig: {
+          apiKey: 'test-api-key',
+          baseURL: 'https://ark.cn-beijing.volces.com/api/v3'
+        },
+        paramOverrides: {
+          background: 'transparent',
+          output_format: 'jpeg',
+          size: '2K'
+        }
+      }
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({
+          code: 0,
+          data: [{ b64_json: 'aGVsbG8=' }]
+        })
+      })
+
+      const result = await adapter.generate({
+        prompt: '透明背景白兔贴纸',
+        configId: config.id,
+        count: 1
+      }, config)
+
+      const [, init] = vi.mocked(fetch).mock.calls[0]!
+      const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>
+
+      expect(body.background).toBe('transparent')
+      expect(body.output_format).toBe('png')
+      expect(result.images[0].mimeType).toBe('image/png')
     })
   })
 
@@ -401,32 +452,24 @@ describe('SeedreamImageAdapter', () => {
   })
 
   describe('Parameter Validation', () => {
-    test('should validate size parameter values', () => {
-      const models = adapter.getModels()
-      const model = models[0]
-      const sizeParam = model.parameterDefinitions?.find(p => p.name === 'size')
-
-      expect(sizeParam?.allowedValues).toContain('1024x1024')
-      expect(sizeParam?.allowedValues).toContain('512x512')
+    test('should expose documented 5.x size values for Seedream 5.5, 5.0 Pro, and 5.0 Flash', () => {
+      for (const model of adapter.getModels()) {
+        const sizeParam = model.parameterDefinitions?.find(p => p.name === 'size')
+        expect(sizeParam?.defaultValue).toBe('2K')
+        expect(sizeParam?.allowedValues).toEqual(['1K', '1.5K', '2K', '2048x2048'])
+      }
     })
 
-    test('should use the documented size schema for Seedream 4.5', () => {
-      const model = adapter.getModels().find(item => item.id === 'doubao-seedream-4-5-251128')
-      const sizeParam = model?.parameterDefinitions?.find(p => p.name === 'size')
+    test('should expose Seedream 5.0 Pro and Flash parameters without deprecated 4.x fields', () => {
+      for (const id of ['doubao-seedream-5-0-pro-260628', 'doubao-seedream-5-0-flash-260915']) {
+        const model = adapter.getModels().find(item => item.id === id)
+        const parameterNames = model?.parameterDefinitions.map(p => p.name) || []
 
-      expect(sizeParam?.defaultValue).toBe('2048x2048')
-      expect(sizeParam?.allowedValues).toEqual(expect.arrayContaining(['2K', '4K', '2048x2048']))
-      expect(sizeParam?.allowedValues).not.toContain('1K')
-      expect(sizeParam?.allowedValues).not.toContain('512x512')
-    })
-
-    test('should expose Seedream 5.0 lite specific parameters', () => {
-      const model = adapter.getModels().find(item => item.id === 'doubao-seedream-5-0-lite-260128')
-      const parameterNames = model?.parameterDefinitions.map(p => p.name) || []
-
-      expect(parameterNames).toEqual(expect.arrayContaining(['size', 'output_format', 'tools']))
-      expect(parameterNames).not.toContain('sequential_image_generation')
-      expect(parameterNames).not.toContain('watermark')
+        expect(parameterNames).toEqual(['size', 'output_format', 'watermark'])
+        expect(parameterNames).not.toContain('sequential_image_generation')
+        expect(parameterNames).not.toContain('background')
+        expect(parameterNames).not.toContain('tools')
+      }
     })
 
     test('should validate watermark parameter', () => {
@@ -436,6 +479,17 @@ describe('SeedreamImageAdapter', () => {
 
       expect(watermarkParam?.type).toBe('boolean')
       expect(watermarkParam?.defaultValue).toBe(false)
+    })
+
+    test('should build a 5.x-capable default model for custom endpoint ids', () => {
+      const customModel = adapter.buildDefaultModel('ep-custom-seedream')
+
+      expect(customModel.capabilities).toEqual({
+        text2image: true,
+        image2image: true,
+        multiImage: true
+      })
+      expect(customModel.parameterDefinitions.map(p => p.name)).toEqual(['size', 'output_format', 'watermark'])
     })
   })
 
@@ -457,7 +511,7 @@ describe('SeedreamImageAdapter', () => {
           baseURL: process.env.VITE_SEEDREAM_BASE_URL || process.env.VITE_ARK_BASE_URL || 'https://ark.cn-beijing.volces.com/api/v3'
         },
         paramOverrides: {
-          size: '1024x1024',
+          size: '2K',
           watermark: false
         }
       }

@@ -21,9 +21,9 @@ const ZHIPU_STATIC_MODELS: ModelOverride[] = [
     }
   },
   {
-    id: 'glm-5.3',
-    name: 'GLM-5.3',
-    description: 'Latest GLM flagship model for complex reasoning, coding, and agentic tasks',
+    id: 'glm-5.4',
+    name: 'GLM-5.4',
+    description: 'Latest GLM flagship model with Loop Transformer architecture for deep reasoning and coding',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -31,9 +31,9 @@ const ZHIPU_STATIC_MODELS: ModelOverride[] = [
     }
   },
   {
-    id: 'glm-5.2',
-    name: 'GLM-5.2',
-    description: 'Previous GLM flagship model retained for compatibility',
+    id: 'glm-5.3',
+    name: 'GLM-5.3',
+    description: 'High-capability GLM model for complex reasoning, coding, and agentic tasks',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -87,7 +87,7 @@ export class ZhipuAdapter extends OpenAIAdapter {
 
   protected getParameterDefinitions(modelId: string): readonly ParameterDefinition[] {
     return super.getParameterDefinitions(modelId).map((definition) => {
-      if (definition.name !== 'reasoning_effort' || !/^glm-5\.(?:2|3)/.test(modelId)) {
+      if (definition.name !== 'reasoning_effort' || !/^glm-5\.(?:2|3|4)/.test(modelId)) {
         return definition
       }
 

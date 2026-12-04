@@ -16,6 +16,19 @@ interface ModelOverride {
 
 const GROK_STATIC_MODELS: ModelOverride[] = [
   {
+    id: 'grok-4.7',
+    name: 'Grok 4.7',
+    description: 'Latest xAI Grok flagship reasoning model via OpenAI-compatible Chat Completions API',
+    capabilities: {
+      supportsTools: true,
+      supportsReasoning: true,
+      maxContextLength: 500000
+    },
+    defaultParameterValues: {
+      reasoning_effort: 'high'
+    }
+  },
+  {
     id: 'grok-4.6',
     name: 'Grok 4.6',
     description: 'xAI Grok 4.6 reasoning model via OpenAI-compatible Chat Completions API',
@@ -125,7 +138,7 @@ export class GrokAdapter extends OpenAIAdapter {
         name: 'reasoning_effort',
         labelKey: 'params.reasoning_effort.label',
         descriptionKey: 'params.reasoning_effort.description',
-        description: 'Reasoning effort for Grok 4.6.',
+        description: 'Reasoning effort for Grok models.',
         type: 'string',
         defaultValue: 'high',
         default: 'high',

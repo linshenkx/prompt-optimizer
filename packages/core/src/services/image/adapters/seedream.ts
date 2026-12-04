@@ -10,13 +10,13 @@ import type {
 } from '../types'
 import { IMAGE_ERROR_CODES } from '../../../constants/error-codes'
 
-const SEEDREAM_40_MODEL_ID = 'doubao-seedream-4-0-250828'
-const SEEDREAM_45_MODEL_ID = 'doubao-seedream-4-5-251128'
-const SEEDREAM_50_LITE_MODEL_ID = 'doubao-seedream-5-0-lite-260128'
+const SEEDREAM_55_MODEL_ID = 'doubao-seedream-5-5-261028'
+const SEEDREAM_50_PRO_MODEL_ID = 'doubao-seedream-5-0-pro-260628'
+const SEEDREAM_50_FLASH_MODEL_ID = 'doubao-seedream-5-0-flash-260915'
 
-const SEEDREAM_40_SIZE_VALUES = ['1K', '2K', '4K', '1024x1024', '512x512', '768x768', '1024x768', '768x1024'] as const
-const SEEDREAM_45_SIZE_VALUES = ['2K', '4K', '2048x2048'] as const
-const SEEDREAM_50_LITE_SIZE_VALUES = ['2K', '4K', '2048x2048'] as const
+const SEEDREAM_5X_SIZE_VALUES = ['1K', '1.5K', '2K', '2048x2048'] as const
+const SEEDREAM_OUTPUT_FORMAT_VALUES = ['png', 'jpeg'] as const
+const SEEDREAM_BACKGROUND_VALUES = ['auto', 'opaque', 'transparent'] as const
 
 type SeedreamModelSpec = {
   id: string
@@ -27,145 +27,85 @@ type SeedreamModelSpec = {
   defaultParameterValues: Record<string, unknown>
 }
 
+const SEEDREAM_5X_COMMON_PARAMETER_DEFINITIONS: readonly ImageParameterDefinition[] = [
+  {
+    name: 'size',
+    labelKey: 'params.size.label',
+    descriptionKey: 'params.size.description',
+    type: 'string',
+    defaultValue: '2K',
+    allowedValues: [...SEEDREAM_5X_SIZE_VALUES]
+  },
+  {
+    name: 'output_format',
+    labelKey: 'params.outputFormat.label',
+    descriptionKey: 'params.outputFormat.description',
+    type: 'string',
+    defaultValue: 'png',
+    allowedValues: [...SEEDREAM_OUTPUT_FORMAT_VALUES]
+  },
+  {
+    name: 'watermark',
+    labelKey: 'params.watermark.label',
+    descriptionKey: 'params.watermark.description',
+    type: 'boolean',
+    defaultValue: false
+  }
+] as const
+
+const SEEDREAM_5X_DEFAULT_PARAMETER_VALUES: Record<string, unknown> = {
+  size: '2K',
+  watermark: false
+}
+
 const SEEDREAM_MODEL_SPECS: readonly SeedreamModelSpec[] = [
   {
-    id: SEEDREAM_40_MODEL_ID,
-    name: 'Doubao Seedream 4.0',
-    description: 'Doubao Seedream 4.0 high-quality image generation model',
+    id: SEEDREAM_55_MODEL_ID,
+    name: 'Doubao Seedream 5.5',
+    description: 'Doubao Seedream 5.5 flagship image generation and editing model with native transparent background support',
     capabilities: {
       text2image: true,
       image2image: true,
       multiImage: true
     },
     parameterDefinitions: [
+      SEEDREAM_5X_COMMON_PARAMETER_DEFINITIONS[0],
+      SEEDREAM_5X_COMMON_PARAMETER_DEFINITIONS[1],
       {
-        name: 'size',
-        labelKey: 'params.size.label',
-        descriptionKey: 'params.size.description',
+        name: 'background',
+        labelKey: 'params.background.label',
+        descriptionKey: 'params.background.description',
         type: 'string',
-        defaultValue: '2K',
-        allowedValues: [...SEEDREAM_40_SIZE_VALUES]
+        defaultValue: 'auto',
+        allowedValues: [...SEEDREAM_BACKGROUND_VALUES]
       },
-      {
-        name: 'sequential_image_generation',
-        labelKey: 'params.sequentialGeneration.label',
-        descriptionKey: 'params.sequentialGeneration.description',
-        type: 'string',
-        defaultValue: 'disabled',
-        allowedValues: ['disabled']
-      },
-      {
-        name: 'response_format',
-        labelKey: 'params.responseFormat.label',
-        descriptionKey: 'params.responseFormat.description',
-        type: 'string',
-        defaultValue: 'b64_json',
-        allowedValues: ['b64_json', 'url']
-      },
-      {
-        name: 'watermark',
-        labelKey: 'params.watermark.label',
-        descriptionKey: 'params.watermark.description',
-        type: 'boolean',
-        defaultValue: false
-      }
+      SEEDREAM_5X_COMMON_PARAMETER_DEFINITIONS[2]
     ],
-    defaultParameterValues: {
-      size: '2K',
-      sequential_image_generation: 'disabled',
-      response_format: 'b64_json',
-      watermark: false
-    }
+    defaultParameterValues: { ...SEEDREAM_5X_DEFAULT_PARAMETER_VALUES }
   },
   {
-    id: SEEDREAM_45_MODEL_ID,
-    name: 'Doubao Seedream 4.5',
-    description: 'Doubao Seedream 4.5 high-quality image generation model',
+    id: SEEDREAM_50_PRO_MODEL_ID,
+    name: 'Doubao Seedream 5.0 Pro',
+    description: 'Doubao Seedream 5.0 Pro high-precision image generation and editing model',
     capabilities: {
       text2image: true,
       image2image: true,
       multiImage: true
     },
-    parameterDefinitions: [
-      {
-        name: 'size',
-        labelKey: 'params.size.label',
-        descriptionKey: 'params.size.description',
-        type: 'string',
-        defaultValue: '2048x2048',
-        allowedValues: [...SEEDREAM_45_SIZE_VALUES]
-      },
-      {
-        name: 'sequential_image_generation',
-        labelKey: 'params.sequentialGeneration.label',
-        descriptionKey: 'params.sequentialGeneration.description',
-        type: 'string',
-        defaultValue: 'disabled',
-        allowedValues: ['disabled']
-      },
-      {
-        name: 'response_format',
-        labelKey: 'params.responseFormat.label',
-        descriptionKey: 'params.responseFormat.description',
-        type: 'string',
-        defaultValue: 'b64_json',
-        allowedValues: ['b64_json', 'url']
-      },
-      {
-        name: 'watermark',
-        labelKey: 'params.watermark.label',
-        descriptionKey: 'params.watermark.description',
-        type: 'boolean',
-        defaultValue: false
-      }
-    ],
-    defaultParameterValues: {
-      size: '2048x2048',
-      sequential_image_generation: 'disabled',
-      response_format: 'b64_json',
-      watermark: false
-    }
+    parameterDefinitions: [...SEEDREAM_5X_COMMON_PARAMETER_DEFINITIONS],
+    defaultParameterValues: { ...SEEDREAM_5X_DEFAULT_PARAMETER_VALUES }
   },
   {
-    id: SEEDREAM_50_LITE_MODEL_ID,
-    name: 'Doubao Seedream 5.0 Lite',
-    description: 'Doubao Seedream 5.0 Lite high-quality image generation model',
+    id: SEEDREAM_50_FLASH_MODEL_ID,
+    name: 'Doubao Seedream 5.0 Flash',
+    description: 'Doubao Seedream 5.0 Flash fast and cost-effective image generation and editing model',
     capabilities: {
       text2image: true,
       image2image: true,
-      multiImage: false
+      multiImage: true
     },
-    parameterDefinitions: [
-      {
-        name: 'size',
-        labelKey: 'params.size.label',
-        descriptionKey: 'params.size.description',
-        type: 'string',
-        defaultValue: '2048x2048',
-        allowedValues: [...SEEDREAM_50_LITE_SIZE_VALUES]
-      },
-      {
-        name: 'output_format',
-        labelKey: 'params.outputFormat.label',
-        descriptionKey: 'params.outputFormat.description',
-        type: 'string',
-        defaultValue: 'png',
-        allowedValues: ['png', 'jpeg', 'webp']
-      },
-      {
-        name: 'tools',
-        labelKey: 'params.tools.label',
-        descriptionKey: 'params.tools.description',
-        type: 'string',
-        defaultValue: [],
-        tags: ['string-array']
-      }
-    ],
-    defaultParameterValues: {
-      size: '2048x2048',
-      output_format: 'png',
-      tools: []
-    }
+    parameterDefinitions: [...SEEDREAM_5X_COMMON_PARAMETER_DEFINITIONS],
+    defaultParameterValues: { ...SEEDREAM_5X_DEFAULT_PARAMETER_VALUES }
   }
 ] as const
 
@@ -278,19 +218,20 @@ export class SeedreamImageAdapter extends AbstractImageProviderAdapter {
     })
 
     const data = response
+    const requestedFormat = typeof payload.output_format === 'string' ? payload.output_format : undefined
 
     // 解析响应
     const images = data.data?.map((item: any) => ({
       url: item.url,
       b64: item.b64_json,
-      mimeType: 'image/png'
+      mimeType: this.getOutputMimeType(item.b64_json, data.output_format || requestedFormat)
     })) || []
 
     if (images.length === 0) {
       throw new ImageError(IMAGE_ERROR_CODES.INVALID_RESPONSE_FORMAT)
     }
 
-      return {
+    return {
       images,
       metadata: {
         providerId: 'seedream',
@@ -299,6 +240,20 @@ export class SeedreamImageAdapter extends AbstractImageProviderAdapter {
         usage: data.usage
       }
     }
+  }
+
+  private getOutputMimeType(b64: string | undefined, format = 'png'): string {
+    if (b64) {
+      try {
+        const header = atob(b64.slice(0, 32))
+        if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png'
+        if (header.startsWith('\xff\xd8\xff')) return 'image/jpeg'
+        if (header.startsWith('RIFF') && header.slice(8, 12) === 'WEBP') return 'image/webp'
+      } catch {
+        // Fall back to the response/request format if header inspection is unavailable.
+      }
+    }
+    return ({ png: 'image/png', jpeg: 'image/jpeg', jpg: 'image/jpeg', webp: 'image/webp' } as Record<string, string>)[format.toLowerCase()] || 'image/png'
   }
 
   private async apiCall(config: ImageModelConfig, endpoint: string, options: any) {
@@ -325,30 +280,10 @@ export class SeedreamImageAdapter extends AbstractImageProviderAdapter {
       capabilities: {
         text2image: true,
         image2image: true,
-        multiImage: false
+        multiImage: true
       },
-      parameterDefinitions: [
-        {
-          name: 'size',
-          labelKey: 'params.size.label',
-          descriptionKey: 'params.size.description',
-          type: 'string',
-          defaultValue: '2K',
-          allowedValues: [...SEEDREAM_40_SIZE_VALUES]
-        },
-        {
-          name: 'response_format',
-          labelKey: 'params.responseFormat.label',
-          descriptionKey: 'params.responseFormat.description',
-          type: 'string',
-          defaultValue: 'b64_json',
-          allowedValues: ['b64_json', 'url']
-        }
-      ],
-      defaultParameterValues: {
-        size: '2K',
-        response_format: 'b64_json'
-      }
+      parameterDefinitions: [...SEEDREAM_5X_COMMON_PARAMETER_DEFINITIONS],
+      defaultParameterValues: { ...SEEDREAM_5X_DEFAULT_PARAMETER_VALUES }
     }
   }
 
@@ -356,30 +291,33 @@ export class SeedreamImageAdapter extends AbstractImageProviderAdapter {
     const overrides = { ...rawOverrides }
     delete overrides.n
     delete overrides.batch_size
+    delete overrides.response_format
+    delete overrides.outputMimeType
 
-    if (config.modelId === SEEDREAM_50_LITE_MODEL_ID) {
-      delete overrides.response_format
-      delete overrides.sequential_image_generation
-      delete overrides.watermark
-
+    if (/^doubao-seedream-4[-.]/i.test(config.modelId)) {
       return {
         model: config.modelId,
         prompt: request.prompt,
+        sequential_image_generation: 'disabled',
         response_format: 'b64_json',
         ...overrides,
         n: 1
       }
     }
 
-    delete overrides.response_format
+    delete overrides.sequential_image_generation
+    if (Array.isArray(overrides.tools) && overrides.tools.length === 0) {
+      delete overrides.tools
+    }
+    if (overrides.background === 'transparent') {
+      overrides.output_format = 'png'
+    }
 
     return {
       model: config.modelId,
       prompt: request.prompt,
-      sequential_image_generation: 'disabled',
       response_format: 'b64_json',
-      ...overrides,
-      n: 1
+      ...overrides
     }
   }
 }

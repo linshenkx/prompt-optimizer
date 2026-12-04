@@ -68,12 +68,13 @@ describe('XiaomiMimoTokenPlanAdapter', () => {
     expect(provider.connectionSchema?.optional).toEqual(['baseURL'])
   })
 
-  it('should expose only MiMo 2.5 Pro and MiMo 2.5 as static defaults', () => {
+  it('should expose MiMo 2.6 series as static defaults', () => {
     const models = adapter.getModels()
 
     expect(models.map(model => model.id)).toEqual([
-      'mimo-v2.5-pro',
-      'mimo-v2.5'
+      'mimo-v2.6-pro',
+      'mimo-v2.6-flash',
+      'mimo-v2.6-pro-ultraspeed'
     ])
     expect(models[0].capabilities.maxContextLength).toBe(1000000)
     expect(models[1].capabilities.supportsTools).toBe(true)
@@ -95,7 +96,7 @@ describe('XiaomiMimoTokenPlanAdapter', () => {
 
     expect(mockOpenAIInstance.chat.completions.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'mimo-v2.5-pro',
+        model: 'mimo-v2.6-pro',
         messages: [{ role: 'user', content: 'Hello' }],
         max_completion_tokens: 1024
       })

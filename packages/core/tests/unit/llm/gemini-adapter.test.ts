@@ -89,9 +89,9 @@ describe('GeminiAdapter', () => {
       expect(models.length).toBeGreaterThan(0);
 
       expect(models.map(model => model.id)).toEqual([
-        'gemini-3.8-flash',
-        'gemini-3.5-flash-lite',
-        'gemini-3.1-pro-preview'
+        'gemini-4-hydrogen',
+        'gemini-4-neon',
+        'gemini-4-carbon'
       ]);
       expect(models[0].providerId).toBe('gemini');
     });
@@ -114,19 +114,18 @@ describe('GeminiAdapter', () => {
 
       const paramNames = model.parameterDefinitions.map(p => p.name);
 
-      // Gemini 3.5/3.8 已弃用这些采样参数
-      expect(paramNames).not.toContain('temperature');
-      expect(paramNames).not.toContain('topP');
-      expect(paramNames).not.toContain('topK');
+      // Gemini 4 支持常规采样参数与 thinkingLevel
+      expect(paramNames).toContain('temperature');
+      expect(paramNames).toContain('topP');
       expect(paramNames).toContain('maxOutputTokens');
 
-      // Gemini 3 使用 thinkingLevel，不再使用 token budget
+      // Gemini 4 使用 thinkingLevel，不再使用 token budget
       expect(paramNames).not.toContain('thinkingBudget');
       expect(paramNames).toContain('thinkingLevel');
       expect(paramNames).toContain('includeThoughts');
 
       const thinkingLevel = model.parameterDefinitions.find(p => p.name === 'thinkingLevel');
-      expect(thinkingLevel?.allowedValues).toEqual(['low', 'medium', 'high']);
+      expect(thinkingLevel?.allowedValues).toEqual(['low', 'medium', 'high', 'xhigh']);
 
       const includeThoughts = model.parameterDefinitions.find(p => p.name === 'includeThoughts');
       expect(includeThoughts).toBeDefined();
@@ -161,7 +160,7 @@ describe('GeminiAdapter', () => {
 
       await adapter.sendMessage(mockMessages, {
         ...mockConfig,
-        modelMeta: adapter.getModels()[0],
+        modelMeta: adapter.buildDefaultModel('gemini-3.6-flash'),
         paramOverrides: {
           temperature: 0.2,
           topP: 0.8,
@@ -180,6 +179,30 @@ describe('GeminiAdapter', () => {
       expect(requestConfig.candidateCount).toBeUndefined();
       expect(requestConfig.maxOutputTokens).toBe(2048);
       expect(requestConfig.thinkingConfig).toEqual({ thinkingLevel: 'high' });
+    });
+
+    it('sends thinkingLevel and temperature for Gemini 4 requests', async () => {
+      const generateContent = vi.fn().mockResolvedValue({
+        text: 'ok',
+        candidates: [{ content: { parts: [{ text: 'ok' }] } }]
+      });
+      (adapter as any).createClient = () => ({ models: { generateContent } });
+
+      await adapter.sendMessage(mockMessages, {
+        ...mockConfig,
+        modelMeta: adapter.getModels()[0],
+        paramOverrides: {
+          temperature: 0.7,
+          thinkingBudget: 2000,
+          thinkingLevel: 'xhigh',
+          maxOutputTokens: 2048
+        }
+      });
+
+      const requestConfig = generateContent.mock.calls[0][0].config;
+      expect(requestConfig.temperature).toBe(0.7);
+      expect(requestConfig.maxOutputTokens).toBe(2048);
+      expect(requestConfig.thinkingConfig).toEqual({ thinkingLevel: 'xhigh' });
     });
 
     it('should throw error when API key is missing', async () => {

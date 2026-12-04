@@ -105,19 +105,6 @@ export class AnthropicAdapter extends AbstractTextProviderAdapter {
         },
         parameterDefinitions: this.getParameterDefinitions('claude-haiku-5-5'),
         defaultParameterValues: this.getDefaultParameterValues('claude-haiku-5-5')
-      },
-      {
-        id: 'claude-fable-5-2',
-        name: 'Claude Fable 5.2',
-        description: 'Most capable Claude model for the most demanding reasoning and long-horizon work',
-        providerId,
-        capabilities: {
-          supportsTools: true,
-          supportsReasoning: true,
-          maxContextLength: 1000000
-        },
-        parameterDefinitions: this.getParameterDefinitions('claude-fable-5-2'),
-        defaultParameterValues: this.getDefaultParameterValues('claude-fable-5-2')
       }
     ]
   }

@@ -13,9 +13,9 @@ interface ModelOverride {
 
 const XIAOMI_MIMO_STATIC_MODELS: ModelOverride[] = [
   {
-    id: 'mimo-v2.5-pro',
-    name: 'MiMo-V2.5-Pro',
-    description: 'Xiaomi MiMo flagship reasoning model via OpenAI-compatible Chat Completions API',
+    id: 'mimo-v2.6-pro',
+    name: 'MiMo-V2.6-Pro',
+    description: 'Latest Xiaomi MiMo flagship omnimodal reasoning model via OpenAI-compatible Chat Completions API',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -23,9 +23,19 @@ const XIAOMI_MIMO_STATIC_MODELS: ModelOverride[] = [
     }
   },
   {
-    id: 'mimo-v2.5',
-    name: 'MiMo-V2.5',
-    description: 'Xiaomi MiMo multimodal-capable model via OpenAI-compatible Chat Completions API',
+    id: 'mimo-v2.6-flash',
+    name: 'MiMo-V2.6-Flash',
+    description: 'Fast, cost-efficient Xiaomi MiMo omnimodal model via OpenAI-compatible Chat Completions API',
+    capabilities: {
+      supportsTools: true,
+      supportsReasoning: true,
+      maxContextLength: 1000000
+    }
+  },
+  {
+    id: 'mimo-v2.6-pro-ultraspeed',
+    name: 'MiMo-V2.6-Pro UltraSpeed',
+    description: 'High-throughput UltraSpeed variant of Xiaomi MiMo flagship model',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,

@@ -142,6 +142,36 @@ describe('ModelManager', () => {
       expect(reloaded?.connectionConfig.baseURL).toBe('https://custom-openai.example/v1')
     })
 
+    it('should migrate retired and previous-generation builtin text defaults across providers', async () => {
+      const defaults = getDefaultTextModels(undefined, () => '')
+      const withModelId = (config: TextModelConfig, modelId: string): TextModelConfig => ({
+        ...config,
+        enabled: true,
+        modelId,
+        modelMeta: { ...config.modelMeta, id: modelId }
+      })
+
+      await storageProvider.setItem('models', JSON.stringify({
+        cloudflare: withModelId(defaults.cloudflare, '@cf/qwen/qwen3-30b-a3b-fp8'),
+        gemini: withModelId(defaults.gemini, 'gemini-3.8-flash'),
+        dashscope: withModelId(defaults.dashscope, 'qwen3.7-plus'),
+        grok: withModelId(defaults.grok, 'grok-4.6'),
+        minimax: withModelId(defaults.minimax, 'MiniMax-M3'),
+        'xiaomi-mimo-token-plan': withModelId(defaults['xiaomi-mimo-token-plan'], 'mimo-v2.5-pro'),
+        deepseek: withModelId(defaults.deepseek, 'deepseek-v4-flash')
+      }))
+
+      const reloadedManager = new ModelManager(storageProvider, new TextAdapterRegistry())
+
+      expect((await reloadedManager.getModel('cloudflare'))?.modelId).toBe('@cf/qwen/qwen3.8-27b')
+      expect((await reloadedManager.getModel('gemini'))?.modelId).toBe('gemini-4-hydrogen')
+      expect((await reloadedManager.getModel('dashscope'))?.modelId).toBe('qwen3.8-flash')
+      expect((await reloadedManager.getModel('grok'))?.modelId).toBe('grok-4.7')
+      expect((await reloadedManager.getModel('minimax'))?.modelId).toBe('MiniMax-M4')
+      expect((await reloadedManager.getModel('xiaomi-mimo-token-plan'))?.modelId).toBe('mimo-v2.6-pro')
+      expect((await reloadedManager.getModel('deepseek'))?.modelId).toBe('deepseek-flash')
+    })
+
     it('should not migrate a legacy model id stored under a custom config key', async () => {
       const existing = createTextModelConfig('openai', 'OpenAI')
       const custom = {
@@ -297,7 +327,7 @@ describe('ModelManager', () => {
       const reloadedManager = new ModelManager(storageProvider, new TextAdapterRegistry())
       const reloaded = await reloadedManager.getModel('deepseek')
 
-      expect(reloaded?.modelMeta.id).toBe('deepseek-v4-flash')
+      expect(reloaded?.modelMeta.id).toBe('deepseek-flash')
       expect(reloaded?.paramOverrides).toEqual({
         temperature: 0.3,
         thinking_type: 'disabled'

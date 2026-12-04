@@ -26,9 +26,9 @@ const MINIMAX_REGIONAL_ENDPOINTS = [
 
 const MINIMAX_STATIC_MODELS: ModelOverride[] = [
   {
-    id: 'MiniMax-M3',
-    name: 'MiniMax M3',
-    description: 'Latest flagship model with enhanced reasoning and coding',
+    id: 'MiniMax-M4',
+    name: 'MiniMax M4',
+    description: 'Latest flagship multimodal MiniMax model for complex reasoning, coding, and agentic tasks',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -36,23 +36,13 @@ const MINIMAX_STATIC_MODELS: ModelOverride[] = [
     }
   },
   {
-    id: 'MiniMax-M2.7',
-    name: 'MiniMax M2.7',
-    description: 'Previous flagship model retained for compatibility',
+    id: 'MiniMax-M3',
+    name: 'MiniMax M3',
+    description: 'High-capability MiniMax model with enhanced reasoning and coding',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
-      maxContextLength: 204800
-    }
-  },
-  {
-    id: 'MiniMax-M2.7-highspeed',
-    name: 'MiniMax M2.7 HighSpeed',
-    description: 'High-speed version of M2.7 for low-latency scenarios',
-    capabilities: {
-      supportsTools: true,
-      supportsReasoning: true,
-      maxContextLength: 204800
+      maxContextLength: 1000000
     }
   }
 ]

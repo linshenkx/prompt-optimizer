@@ -79,21 +79,6 @@ export class GeminiImageAdapter extends AbstractImageProviderAdapter {
         defaultParameterValues: {
           outputMimeType: 'image/png'
         }
-      },
-      {
-        id: 'gemini-2.5-flash-image',
-        name: 'Gemini 2.5 Flash Image',
-        description: 'Legacy Gemini 2.5 Flash image model retained for compatibility',
-        providerId: 'gemini',
-        capabilities: {
-          text2image: true,
-          image2image: true,
-          multiImage: true
-        },
-        parameterDefinitions: [],
-        defaultParameterValues: {
-          outputMimeType: 'image/png'
-        }
       }
     ]
   }

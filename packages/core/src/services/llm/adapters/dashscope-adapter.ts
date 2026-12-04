@@ -14,9 +14,9 @@ interface ModelOverride {
  */
 const DASHSCOPE_STATIC_MODELS: ModelOverride[] = [
   {
-    id: 'qwen3.7-plus',
-    name: 'Qwen3.7 Plus',
-    description: 'Latest Qwen Plus model for complex reasoning and agentic workloads',
+    id: 'qwen3.8-flash',
+    name: 'Qwen3.8 Flash',
+    description: 'Fast Qwen model for low-latency general-purpose and agentic workloads',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -24,9 +24,9 @@ const DASHSCOPE_STATIC_MODELS: ModelOverride[] = [
     }
   },
   {
-    id: 'qwen3.8-flash',
-    name: 'Qwen3.8 Flash',
-    description: 'Fast Qwen model for low-latency general-purpose workloads',
+    id: 'qwen4-max',
+    name: 'Qwen4 Max',
+    description: 'Latest Qwen flagship multimodal model for deep reasoning and complex agentic workloads',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -36,41 +36,11 @@ const DASHSCOPE_STATIC_MODELS: ModelOverride[] = [
   {
     id: 'qwen3.8-max',
     name: 'Qwen3.8 Max',
-    description: 'Latest Qwen flagship model for complex reasoning and agentic workloads',
+    description: 'High-capability Qwen model for complex reasoning and agentic workloads',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
       maxContextLength: 1000000
-    }
-  },
-  {
-    id: 'qwen-plus',
-    name: 'Qwen Plus',
-    description: 'High-performance Qwen model for complex tasks with long-context support',
-    capabilities: {
-      supportsTools: true,
-      supportsReasoning: false,
-      maxContextLength: 131072
-    }
-  },
-  {
-    id: 'qwen-turbo',
-    name: 'Qwen Turbo',
-    description: 'Fast Qwen model with long-context support up to 1M tokens',
-    capabilities: {
-      supportsTools: true,
-      supportsReasoning: false,
-      maxContextLength: 1000000
-    }
-  },
-  {
-    id: 'qwen-flash',
-    name: 'Qwen Flash',
-    description: 'Lightweight Qwen model optimized for fast responses and simple tasks',
-    capabilities: {
-      supportsTools: true,
-      supportsReasoning: false,
-      maxContextLength: 131072
     }
   }
 ]

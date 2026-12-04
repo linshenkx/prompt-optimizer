@@ -228,11 +228,14 @@ export class ModelManager implements IModelManager {
   ): TextModelConfig {
     const legacyDefaultIds: Record<string, readonly string[]> = {
       openai: ['gpt-5-mini'],
-      gemini: ['gemini-2.5-flash', 'gemini-3.6-flash'],
+      gemini: ['gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-3.8-flash'],
       anthropic: ['claude-opus-4-20250514', 'claude-sonnet-4-20250514'],
       zhipu: ['glm-4.7', 'glm-5.2'],
-      dashscope: ['qwen3.5-27b'],
-      grok: ['grok-4.3', 'grok-4.5']
+      dashscope: ['qwen3.5-27b', 'qwen3.7-plus'],
+      grok: ['grok-4.3', 'grok-4.5', 'grok-4.6'],
+      cloudflare: ['@cf/qwen/qwen3-30b-a3b-fp8'],
+      minimax: ['MiniMax-M2.7', 'MiniMax-M3'],
+      'xiaomi-mimo-token-plan': ['mimo-v2.5-pro']
     };
     const currentModelId = config.modelId || config.modelMeta?.id;
     if (!currentModelId || !legacyDefaultIds[key]?.includes(currentModelId)) {
@@ -755,8 +758,8 @@ export class ModelManager implements IModelManager {
       return 'deepseek-v4-pro'
     }
 
-    if (!modelId || modelId === 'deepseek-chat') {
-      return 'deepseek-v4-flash'
+    if (!modelId || modelId === 'deepseek-chat' || modelId === 'deepseek-v4-flash') {
+      return 'deepseek-flash'
     }
 
     return modelId
@@ -766,7 +769,7 @@ export class ModelManager implements IModelManager {
     modelId: string | undefined,
     defaultConfig?: TextModelConfig
   ): TextModelConfig['modelMeta'] | undefined {
-    const targetModelId = modelId || 'deepseek-v4-flash'
+    const targetModelId = modelId || 'deepseek-flash'
 
     try {
       const adapter = this.registry?.getAdapter('deepseek')

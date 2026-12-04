@@ -49,8 +49,7 @@ describe('GeminiImageAdapter', () => {
       expect(models.map(model => model.id)).toEqual([
         'gemini-3.1-flash-image',
         'gemini-3.1-flash-lite-image',
-        'gemini-3-pro-image',
-        'gemini-2.5-flash-image'
+        'gemini-3-pro-image'
       ])
 
       const geminiModel = models.find(m => m.id.includes('gemini'))
@@ -121,8 +120,7 @@ describe('GeminiImageAdapter', () => {
       expect(models.map(model => model.id)).toEqual([
         'gemini-3.1-flash-image',
         'gemini-3.1-flash-lite-image',
-        'gemini-3-pro-image',
-        'gemini-2.5-flash-image'
+        'gemini-3-pro-image'
       ])
     })
   })

@@ -34,22 +34,14 @@ describe('default image models', () => {
     expect(models['image-seedream'].enabled).toBe(true)
   })
 
-  it('keeps the builtin image-seedream config pinned to the 4.0 model for compatibility', () => {
+  it('uses Doubao Seedream 5.5 for the builtin image-seedream config and retires image-seedream-50-lite', () => {
     process.env.VITE_SEEDREAM_API_KEY = 'seed'
     const models = getDefaultImageModels(registry)
 
-    expect(models['image-seedream'].modelId).toBe('doubao-seedream-4-0-250828')
-    expect(models['image-seedream'].model.name).toBe('Doubao Seedream 4.0')
-  })
-
-  it('adds a builtin Seedream 5.0 lite config while keeping the 4.0 config intact', () => {
-    process.env.VITE_SEEDREAM_API_KEY = 'seed'
-    const models = getDefaultImageModels(registry)
-
-    expect(models['image-seedream-50-lite']).toBeDefined()
-    expect(models['image-seedream-50-lite'].providerId).toBe('seedream')
-    expect(models['image-seedream-50-lite'].modelId).toBe('doubao-seedream-5-0-lite-260128')
-    expect(models['image-seedream-50-lite'].enabled).toBe(true)
+    expect(models['image-seedream'].modelId).toBe('doubao-seedream-5-5-261028')
+    expect(models['image-seedream'].model.name).toBe('Doubao Seedream 5.5')
+    expect(models['image-seedream'].model.capabilities.multiImage).toBe(true)
+    expect(models['image-seedream-50-lite']).toBeUndefined()
   })
 
   it('includes OpenRouter configuration when API key is present', () => {
@@ -164,5 +156,14 @@ describe('default image models', () => {
     expect(grokConfig.model.capabilities.multiImage).toBe(true)
     expect(grokConfig.connectionConfig?.apiKey).toBe('grok-image-key')
     expect(grokConfig.enabled).toBe(true)
+  })
+
+  it('caps static model presets to at most 3 models per image provider', () => {
+    for (const provider of registry.getAllProviders()) {
+      expect(
+        registry.getStaticModels(provider.id).length,
+        `image provider ${provider.id} should expose at most 3 static models (1 default + up to 2 alternates)`
+      ).toBeLessThanOrEqual(3)
+    }
   })
 })

@@ -16,12 +16,8 @@
   - apiKey: 复用 `VITE_GEMINI_API_KEY`
 - Seedream（image-seedream）
   - provider: `seedream`
-  - defaultModel: `doubao-seedream-4-0-250828`
+  - defaultModel: `doubao-seedream-5-5-261028`（可选 `doubao-seedream-5-0-pro-260628`、`doubao-seedream-5-0-flash-260915`）
   - apiKey: 读取 `VITE_SEEDREAM_API_KEY` | `VITE_ARK_API_KEY`（或 `process.env.ARK_API_KEY`）
-- Seedream 5.0 Lite（image-seedream-50-lite）
-  - provider: `seedream`
-  - defaultModel: `doubao-seedream-5-0-260128`
-  - apiKey: 复用 `VITE_SEEDREAM_API_KEY` | `VITE_ARK_API_KEY`（或 `process.env.ARK_API_KEY`）
 
 > 提示：配置好以上环境变量后，内置图像模型将自动注入并按需启用。
 
@@ -39,7 +35,7 @@
 ## 校验与限制
 - 本地图片：仅 `image/png` 或 `image/jpeg`；大小 ≤ 10MB（前端与后端均有校验）。
 - count：1~4，串行执行。
-- Seedream 请求固定关闭组图（`sequential_image_generation='disabled'`），返回 `b64_json`。
+- Seedream 5.x 请求返回 `b64_json`，不再发送仅旧版 4.x 支持的 `sequential_image_generation` 参数。
 
 ## 开发说明
 - 核心层：`ImageService` + 适配器（Gemini/Seedream/OpenAI），适配器注册表按 provider 路由。

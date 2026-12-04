@@ -177,7 +177,7 @@ describe.skipIf(!RUN_REAL_API)('Image Adapters Real API Integration Tests', () =
   describe('Seedream (火山方舟) 适配器测试', () => {
     const runSeedreamTests = hasSeedreamKey
 
-    it.runIf(runSeedreamTests)('应该能使用Doubao Seedream 4.0生成图像', async () => {
+    it.runIf(runSeedreamTests)('应该能使用Doubao Seedream 5.5生成图像', async () => {
       // 添加Seedream模型 - 使用与 curl 示例匹配的参数
       const seedreamModelId = new SeedreamImageAdapter().getModels()[0].id
       const seedreamApiKey = process.env.VITE_SEEDREAM_API_KEY ||
@@ -185,7 +185,7 @@ describe.skipIf(!RUN_REAL_API)('Image Adapters Real API Integration Tests', () =
                             process.env.ARK_API_KEY
       await imageModelManager.addConfig({
         id: 'test-seedream',
-        name: 'Doubao Seedream 4.0',
+        name: 'Doubao Seedream 5.5',
         providerId: 'seedream',
         modelId: seedreamModelId,
         enabled: true,

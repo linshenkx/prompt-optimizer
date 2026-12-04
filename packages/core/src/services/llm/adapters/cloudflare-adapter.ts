@@ -25,13 +25,23 @@ interface CloudflareModelSearchResult {
 
 const CLOUDFLARE_STATIC_MODELS: ModelOverride[] = [
   {
-    id: '@cf/qwen/qwen3-30b-a3b-fp8',
-    name: 'Qwen3 30B A3B FP8',
-    description: 'Default recommended Cloudflare Workers AI text model with tool calling and reasoning output support',
+    id: '@cf/qwen/qwen3.8-27b',
+    name: 'Qwen3.8 27B',
+    description: 'Default recommended Cloudflare Workers AI text model with tool calling and reasoning support',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
-      maxContextLength: 32768
+      maxContextLength: 131072
+    }
+  },
+  {
+    id: '@cf/google/gemma-4-26b-a4b-it',
+    name: 'Gemma 4 26B A4B IT',
+    description: 'Fast Cloudflare Workers AI instruction-tuned Gemma 4 model with tool calling support',
+    capabilities: {
+      supportsTools: true,
+      supportsReasoning: true,
+      maxContextLength: 131072
     }
   }
 ];

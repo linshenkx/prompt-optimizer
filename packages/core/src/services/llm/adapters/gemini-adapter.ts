@@ -36,9 +36,9 @@ interface ModelOverride {
  */
 const GEMINI_STATIC_MODELS: ModelOverride[] = [
   {
-    id: 'gemini-3.8-flash',
-    name: 'Gemini 3.8 Flash',
-    description: 'Latest Gemini Flash model for fast multimodal reasoning and agentic workloads',
+    id: 'gemini-4-hydrogen',
+    name: 'Gemini 4 Hydrogen',
+    description: 'Fast, cost-efficient Gemini 4 model for everyday multimodal, coding, and agentic workloads',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -46,9 +46,9 @@ const GEMINI_STATIC_MODELS: ModelOverride[] = [
     }
   },
   {
-    id: 'gemini-3.5-flash-lite',
-    name: 'Gemini 3.5 Flash-Lite',
-    description: 'Efficient Gemini model for high-throughput, cost-sensitive workloads',
+    id: 'gemini-4-neon',
+    name: 'Gemini 4 Neon',
+    description: 'Balanced Gemini 4 model for high-performance reasoning, coding, and multimodal workflows',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -56,9 +56,9 @@ const GEMINI_STATIC_MODELS: ModelOverride[] = [
     }
   },
   {
-    id: 'gemini-3.1-pro-preview',
-    name: 'Gemini 3.1 Pro Preview',
-    description: 'Advanced Gemini Pro preview model for complex reasoning and coding',
+    id: 'gemini-4-carbon',
+    name: 'Gemini 4 Carbon',
+    description: 'Flagship Gemini 4 frontier model for deep reasoning and complex long-horizon work',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
@@ -294,11 +294,13 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
       }
     ]
 
-    if (this.isGemini3Model(modelId)) {
+    if (this.supportsThinkingLevel(modelId)) {
       const normalizedModelId = modelId.replace(/^models\//, '')
-      const allowedValues = normalizedModelId.startsWith('gemini-3.1-pro') || normalizedModelId.startsWith('gemini-3.8-')
-        ? ['low', 'medium', 'high']
-        : ['minimal', 'low', 'medium', 'high']
+      const allowedValues = this.isGemini4Model(modelId)
+        ? ['low', 'medium', 'high', 'xhigh']
+        : normalizedModelId.startsWith('gemini-3.1-pro') || normalizedModelId.startsWith('gemini-3.8-')
+          ? ['low', 'medium', 'high']
+          : ['minimal', 'low', 'medium', 'high']
       return [
         ...definitions.filter((definition) => {
           if (definition.name === 'thinkingBudget') return false
@@ -311,7 +313,7 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
           name: 'thinkingLevel',
           labelKey: 'params.reasoning_effort.label',
           descriptionKey: 'params.reasoning_effort.description',
-          description: 'Dynamic thinking level for Gemini 3 models.',
+          description: 'Dynamic thinking level for Gemini 3 and Gemini 4 models.',
           type: 'string',
           allowedValues
         }
@@ -413,11 +415,11 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
     if (thinkingBudget !== undefined || thinkingLevel !== undefined || includeThoughts !== undefined) {
       ;(config as any).thinkingConfig = {}
 
-      if (!this.isGemini3Model(modelId) && thinkingBudget !== undefined) {
+      if (!this.supportsThinkingLevel(modelId) && thinkingBudget !== undefined) {
         ;(config as any).thinkingConfig.thinkingBudget = thinkingBudget
       }
 
-      if (this.isGemini3Model(modelId) && thinkingLevel !== undefined) {
+      if (this.supportsThinkingLevel(modelId) && thinkingLevel !== undefined) {
         ;(config as any).thinkingConfig.thinkingLevel = thinkingLevel
       }
 
@@ -441,8 +443,13 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
     return normalizedModelId.startsWith('gemini-3.5-') || normalizedModelId.startsWith('gemini-3.6-') || normalizedModelId.startsWith('gemini-3.8-')
   }
 
-  private isGemini3Model(modelId: string): boolean {
-    return modelId.replace(/^models\//, '').startsWith('gemini-3')
+  private isGemini4Model(modelId: string): boolean {
+    return modelId.replace(/^models\//, '').startsWith('gemini-4')
+  }
+
+  private supportsThinkingLevel(modelId: string): boolean {
+    const normalized = modelId.replace(/^models\//, '')
+    return normalized.startsWith('gemini-3') || normalized.startsWith('gemini-4')
   }
 
   /**

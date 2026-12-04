@@ -63,7 +63,7 @@ describe('parameter definition compatibility', () => {
 
   it('recognizes declared regional endpoints', () => {
     const definitions = resolveTextModelParameterDefinitions({
-      providerId: 'minimax', modelId: 'MiniMax-M2.7', registry, savedDefinitions,
+      providerId: 'minimax', modelId: registry.getStaticModels('minimax')[0].id, registry, savedDefinitions,
       connectionConfig: { baseURL: 'https://api.minimaxi.com/v1/' },
     })
     expect(definitions.find(definition => definition.name === 'max_tokens')?.maxValue).toBe(1000000)

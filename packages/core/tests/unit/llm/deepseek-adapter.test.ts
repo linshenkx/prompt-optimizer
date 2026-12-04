@@ -61,7 +61,7 @@ describe('DeepseekAdapter', () => {
     const models = adapter.getModels()
 
     expect(models.map((model) => model.id)).toEqual([
-      'deepseek-v4-flash',
+      'deepseek-flash',
       'deepseek-v4-pro'
     ])
     expect(models[0].defaultParameterValues).toEqual({
@@ -76,14 +76,14 @@ describe('DeepseekAdapter', () => {
     mockOpenAIInstance.models.list.mockResolvedValue({
       data: [
         { id: 'deepseek-v4-pro', object: 'model', owned_by: 'deepseek' },
-        { id: 'deepseek-v4-flash', object: 'model', owned_by: 'deepseek' }
+        { id: 'deepseek-flash', object: 'model', owned_by: 'deepseek' }
       ]
     })
 
     const models = await adapter.getModelsAsync(config)
 
     expect(models.map((model) => model.id)).toEqual([
-      'deepseek-v4-flash',
+      'deepseek-flash',
       'deepseek-v4-pro'
     ])
     expect(models[0].defaultParameterValues).toEqual({
@@ -116,7 +116,7 @@ describe('DeepseekAdapter', () => {
 
     expect(mockOpenAIInstance.chat.completions.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'deepseek-v4-flash',
+        model: 'deepseek-flash',
         messages: [{ role: 'user', content: 'Hello' }],
         thinking: { type: 'enabled' },
         reasoning_effort: 'max',

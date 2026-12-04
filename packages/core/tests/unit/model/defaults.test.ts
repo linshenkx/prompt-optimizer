@@ -1,3 +1,4 @@
+import { TextAdapterRegistry } from '../../../src/services/llm/adapters/registry'
 import { getBuiltinModelIds, getDefaultTextModels } from '../../../src/services/model/defaults'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
@@ -183,7 +184,7 @@ describe('model defaults provider env mapping', () => {
     expect(models.cloudflare.providerMeta.corsRestricted).toBe(true)
     expect(models.cloudflare.connectionConfig.apiKey).toBe('test-cloudflare-token')
     expect(models.cloudflare.connectionConfig.accountId).toBe('test-cloudflare-account')
-    expect(models.cloudflare.modelMeta.id).toBe('@cf/qwen/qwen3-30b-a3b-fp8')
+    expect(models.cloudflare.modelMeta.id).toBe('@cf/qwen/qwen3.8-27b')
   })
 
   it('should keep cloudflare disabled when only legacy CF_* variables are provided', () => {
@@ -227,24 +228,24 @@ describe('model defaults provider env mapping', () => {
     })
   })
 
-  it('should use DeepSeek V4 Flash with thinking disabled by default', () => {
+  it('should use DeepSeek Flash with thinking disabled by default', () => {
     const models = getDefaultTextModels()
 
     expect(models.deepseek).toBeDefined()
     expect(models.deepseek.providerMeta.id).toBe('deepseek')
-    expect(models.deepseek.modelMeta.id).toBe('deepseek-v4-flash')
+    expect(models.deepseek.modelMeta.id).toBe('deepseek-flash')
     expect(models.deepseek.modelMeta.parameterDefinitions.map((definition) => definition.name)).toContain('thinking_type')
     expect(models.deepseek.paramOverrides).toEqual({
       thinking_type: 'disabled'
     })
   })
 
-  it('should include Grok 4.6 with high reasoning effort by default', () => {
+  it('should include Grok 4.7 with high reasoning effort by default', () => {
     const models = getDefaultTextModels()
 
     expect(models.grok).toBeDefined()
     expect(models.grok.providerMeta.id).toBe('grok')
-    expect(models.grok.modelMeta.id).toBe('grok-4.6')
+    expect(models.grok.modelMeta.id).toBe('grok-4.7')
     expect(models.grok.enabled).toBe(false)
     expect(models.grok.paramOverrides).toEqual({
       reasoning_effort: 'high'
@@ -268,7 +269,7 @@ describe('model defaults provider env mapping', () => {
     expect(models.grok.connectionConfig.apiKey).toBe('test-xai-key')
   })
 
-  it('should include Xiaomi MiMo Token Plan with MiMo 2.5 Pro and China endpoint by default', () => {
+  it('should include Xiaomi MiMo Token Plan with MiMo 2.6 Pro and China endpoint by default', () => {
     const builtinModelIds = getBuiltinModelIds()
     const models = getDefaultTextModels()
 
@@ -276,7 +277,7 @@ describe('model defaults provider env mapping', () => {
     expect(models['xiaomi-mimo']).toBeUndefined()
     expect(models['xiaomi-mimo-token-plan']).toBeDefined()
     expect(models['xiaomi-mimo-token-plan'].providerMeta.id).toBe('xiaomi-mimo-token-plan')
-    expect(models['xiaomi-mimo-token-plan'].modelMeta.id).toBe('mimo-v2.5-pro')
+    expect(models['xiaomi-mimo-token-plan'].modelMeta.id).toBe('mimo-v2.6-pro')
     expect(models['xiaomi-mimo-token-plan'].connectionConfig.baseURL).toBe('https://token-plan-cn.xiaomimimo.com/v1')
     expect(models['xiaomi-mimo-token-plan'].enabled).toBe(false)
   })
@@ -290,5 +291,16 @@ describe('model defaults provider env mapping', () => {
     expect(models['xiaomi-mimo-token-plan'].enabled).toBe(true)
     expect(models['xiaomi-mimo-token-plan'].connectionConfig.apiKey).toBe('tp-test-key')
     expect(models['xiaomi-mimo-token-plan'].connectionConfig.baseURL).toBe('https://token-plan-sgp.xiaomimimo.com/v1')
+  })
+
+  it('should cap static model presets to at most 3 models per text provider', () => {
+    const registry = new TextAdapterRegistry()
+
+    for (const provider of registry.getAllProviders()) {
+      expect(
+        registry.getStaticModels(provider.id).length,
+        `provider ${provider.id} should expose at most 3 static models (1 default + up to 2 alternates)`
+      ).toBeLessThanOrEqual(3)
+    }
   })
 })

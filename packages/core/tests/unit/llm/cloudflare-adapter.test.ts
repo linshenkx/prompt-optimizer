@@ -77,13 +77,16 @@ describe('CloudflareAdapter', () => {
   })
 
   describe('getModels', () => {
-    it('should return the static Qwen3 model', () => {
+    it('should return the current Cloudflare static models', () => {
       const models = adapter.getModels()
 
-      expect(models).toHaveLength(1)
+      expect(models.map(model => model.id)).toEqual([
+        '@cf/qwen/qwen3.8-27b',
+        '@cf/google/gemma-4-26b-a4b-it'
+      ])
       expect(models[0]).toMatchObject({
-        id: '@cf/qwen/qwen3-30b-a3b-fp8',
-        name: 'Qwen3 30B A3B FP8',
+        id: '@cf/qwen/qwen3.8-27b',
+        name: 'Qwen3.8 27B',
         providerId: 'cloudflare'
       })
     })
@@ -93,7 +96,7 @@ describe('CloudflareAdapter', () => {
 
       expect(model.capabilities.supportsTools).toBe(true)
       expect(model.capabilities.supportsReasoning).toBe(true)
-      expect(model.capabilities.maxContextLength).toBe(32768)
+      expect(model.capabilities.maxContextLength).toBe(131072)
     })
   })
 
@@ -193,13 +196,13 @@ describe('CloudflareAdapter', () => {
 
       expect(mockOpenAIInstance.chat.completions.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: '@cf/qwen/qwen3-30b-a3b-fp8',
+          model: '@cf/qwen/qwen3.8-27b',
           messages: mockMessages
         })
       )
       expect(mockOpenAIConfig?.baseURL).toBe('https://api.cloudflare.com/client/v4/accounts/test-account-id/ai/v1')
       expect(response.content).toBe('RAG 是检索增强生成。')
-      expect(response.metadata?.model).toBe('@cf/qwen/qwen3-30b-a3b-fp8')
+      expect(response.metadata?.model).toBe('@cf/qwen/qwen3.8-27b')
     })
   })
 

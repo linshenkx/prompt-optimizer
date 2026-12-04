@@ -21,9 +21,9 @@ interface ModelOverride {
 
 const DEEPSEEK_STATIC_MODELS: ModelOverride[] = [
   {
-    id: 'deepseek-v4-flash',
-    name: 'DeepSeek V4 Flash',
-    description: 'DeepSeek V4 Flash model via OpenAI-compatible API',
+    id: 'deepseek-flash',
+    name: 'DeepSeek Flash',
+    description: 'Latest DeepSeek Flash multimodal model (V4.1) via OpenAI-compatible API',
     capabilities: {
       supportsTools: true,
       supportsReasoning: true,
