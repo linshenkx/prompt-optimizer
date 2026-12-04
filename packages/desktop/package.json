@@ -108,7 +108,8 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "buildUniversalInstaller": false
+      "buildUniversalInstaller": false,
+      "include": "nsis/installer.nsh"
     }
   },
   "keywords": [

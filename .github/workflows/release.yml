@@ -221,6 +221,46 @@ jobs:
 
           echo "Build artifacts verification passed"
 
+      - name: Windows NSIS 静默安装与覆盖升级冒烟测试
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "packages/desktop/dist" -Filter "PromptOptimizer-*-win-x64.exe" | Select-Object -First 1
+          if (-not $installer) {
+            throw "Missing PromptOptimizer win-x64 NSIS installer for smoke test"
+          }
+
+          $smokeDir = Join-Path $env:RUNNER_TEMP "po-nsis-smoke\PromptOptimizer"
+          Write-Host "Running fresh /S install into $smokeDir ..."
+          $installProc = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', '/currentuser', '--no-desktop-shortcut', "/D=$smokeDir") -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) {
+            throw "Fresh silent install failed with exit code $($installProc.ExitCode)"
+          }
+          if (-not (Test-Path (Join-Path $smokeDir "PromptOptimizer.exe"))) {
+            throw "PromptOptimizer.exe was not installed into $smokeDir"
+          }
+
+          Write-Host "Running silent in-place upgrade (/S /currentuser) ..."
+          $upgradeProc = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', '/currentuser') -Wait -PassThru
+          if ($upgradeProc.ExitCode -ne 0) {
+            throw "Silent upgrade install failed with exit code $($upgradeProc.ExitCode)"
+          }
+
+          $uninstallerSrc = Join-Path $smokeDir "Uninstall PromptOptimizer.exe"
+          $uninstallerTmp = Join-Path $env:RUNNER_TEMP "po-nsis-smoke-uninstaller.exe"
+          Copy-Item -Path $uninstallerSrc -Destination $uninstallerTmp -Force
+          Write-Host "Running silent uninstall ..."
+          $uninstProc = Start-Process -FilePath $uninstallerTmp -ArgumentList "/S /currentuser _?=$smokeDir" -Wait -PassThru
+          if ($uninstProc.ExitCode -ne 0) {
+            throw "Silent uninstall failed with exit code $($uninstProc.ExitCode)"
+          }
+          if (Test-Path (Join-Path $smokeDir "PromptOptimizer.exe")) {
+            throw "PromptOptimizer.exe still exists after silent uninstall"
+          }
+
+          Remove-Item -Path (Join-Path $env:LOCALAPPDATA "promptoptimizer-updater") -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path $uninstallerTmp -Force -ErrorAction SilentlyContinue
+          Write-Host "Windows NSIS silent install/upgrade/uninstall smoke test passed"
+
       - name: 清理调试文件
         shell: bash
         run: find packages/desktop/dist -type f -name "builder-debug.yml" -delete
