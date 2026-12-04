@@ -221,8 +221,11 @@ jobs:
 
           echo "Build artifacts verification passed"
 
-      - name: Windows NSIS 静默安装与覆盖升级冒烟测试
+      - name: Windows NSIS 跨版本静默升级与卸载冒烟测试
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ needs.prepare-release.outputs.version_no_prefix }}
         run: |
           $installer = Get-ChildItem -Path "packages/desktop/dist" -Filter "PromptOptimizer-*-win-x64.exe" | Select-Object -First 1
           if (-not $installer) {
@@ -230,19 +233,68 @@ jobs:
           }
 
           $smokeDir = Join-Path $env:RUNNER_TEMP "po-nsis-smoke\PromptOptimizer"
-          Write-Host "Running fresh /S install into $smokeDir ..."
-          $installProc = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', '/currentuser', '--no-desktop-shortcut', "/D=$smokeDir") -Wait -PassThru
-          if ($installProc.ExitCode -ne 0) {
-            throw "Fresh silent install failed with exit code $($installProc.ExitCode)"
-          }
-          if (-not (Test-Path (Join-Path $smokeDir "PromptOptimizer.exe"))) {
-            throw "PromptOptimizer.exe was not installed into $smokeDir"
+          $prevDir = Join-Path $env:RUNNER_TEMP "po-nsis-prev-release"
+          $uninstallRegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\6b66757e-9dfb-5648-8654-e4b7d1a508e9"
+          $prevInstallerPath = $null
+          $prevTag = $null
+
+          try {
+            $latestJson = gh api "repos/${{ github.repository }}/releases/latest" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $latestJson) {
+              $latestRelease = $latestJson | ConvertFrom-Json
+              $prevAsset = $latestRelease.assets | Where-Object { $_.name -like "PromptOptimizer-*-win-x64.exe" } | Select-Object -First 1
+              if ($prevAsset) {
+                New-Item -ItemType Directory -Force -Path $prevDir | Out-Null
+                Write-Host "Downloading previous stable installer $($prevAsset.name) from $($latestRelease.tag_name) ..."
+                gh release download $latestRelease.tag_name --pattern $prevAsset.name --dir $prevDir --repo "${{ github.repository }}" --clobber
+                if ($LASTEXITCODE -eq 0) {
+                  $candidate = Join-Path $prevDir $prevAsset.name
+                  if (Test-Path $candidate) {
+                    $prevInstallerPath = $candidate
+                    $prevTag = $latestRelease.tag_name
+                  }
+                }
+              }
+            }
+          } catch {
+            Write-Host "Notice: Could not fetch previous stable win-x64 installer ($($_.Exception.Message)); falling back to fresh install baseline."
           }
 
-          Write-Host "Running silent in-place upgrade (/S /currentuser) ..."
-          $upgradeProc = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', '/currentuser') -Wait -PassThru
-          if ($upgradeProc.ExitCode -ne 0) {
-            throw "Silent upgrade install failed with exit code $($upgradeProc.ExitCode)"
+          if ($prevInstallerPath) {
+            Write-Host "Installing previous stable release ($prevTag) silently into $smokeDir ..."
+            $prevProc = Start-Process -FilePath $prevInstallerPath -ArgumentList @('/S', '/currentuser', '--no-desktop-shortcut', "/D=$smokeDir") -Wait -PassThru
+            if ($prevProc.ExitCode -ne 0) {
+              throw "Previous stable silent install ($prevTag) failed with exit code $($prevProc.ExitCode)"
+            }
+            if (-not (Test-Path (Join-Path $smokeDir "PromptOptimizer.exe"))) {
+              throw "Previous stable PromptOptimizer.exe was not installed into $smokeDir"
+            }
+
+            Write-Host "Upgrading silently from $prevTag to $env:TARGET_VERSION ..."
+            $crossUpgradeProc = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', '/currentuser', '--no-desktop-shortcut') -Wait -PassThru
+            if ($crossUpgradeProc.ExitCode -ne 0) {
+              throw "Cross-version silent upgrade ($prevTag -> $env:TARGET_VERSION) failed with exit code $($crossUpgradeProc.ExitCode)"
+            }
+          } else {
+            Write-Host "Running fresh /S install into $smokeDir ..."
+            $installProc = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', '/currentuser', '--no-desktop-shortcut', "/D=$smokeDir") -Wait -PassThru
+            if ($installProc.ExitCode -ne 0) {
+              throw "Fresh silent install failed with exit code $($installProc.ExitCode)"
+            }
+          }
+
+          if (-not (Test-Path (Join-Path $smokeDir "PromptOptimizer.exe"))) {
+            throw "PromptOptimizer.exe missing in $smokeDir after install/upgrade"
+          }
+          $regProps = Get-ItemProperty -Path $uninstallRegPath -ErrorAction Stop
+          if ($regProps.DisplayVersion -ne $env:TARGET_VERSION) {
+            throw "Expected DisplayVersion '$env:TARGET_VERSION' in registry, got '$($regProps.DisplayVersion)'"
+          }
+
+          Write-Host "Running silent same-version reinstall/upgrade (/S /currentuser) ..."
+          $reinstallProc = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', '/currentuser', '--no-desktop-shortcut') -Wait -PassThru
+          if ($reinstallProc.ExitCode -ne 0) {
+            throw "Silent reinstall failed with exit code $($reinstallProc.ExitCode)"
           }
 
           $uninstallerSrc = Join-Path $smokeDir "Uninstall PromptOptimizer.exe"
@@ -258,8 +310,9 @@ jobs:
           }
 
           Remove-Item -Path (Join-Path $env:LOCALAPPDATA "promptoptimizer-updater") -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path $prevDir -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item -Path $uninstallerTmp -Force -ErrorAction SilentlyContinue
-          Write-Host "Windows NSIS silent install/upgrade/uninstall smoke test passed"
+          Write-Host "Windows NSIS cross-version silent upgrade & uninstall smoke test passed"
 
       - name: 清理调试文件
         shell: bash

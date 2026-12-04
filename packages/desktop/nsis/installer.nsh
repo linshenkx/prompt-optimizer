@@ -30,6 +30,9 @@ Var poPrefixMachine
   Var poUninstallFlags
   Var poKeepShortcutsReg
   Var poRetryCount
+  Var poDiagFile
+  Var poDiagBusyFile
+  Var poDiagMessage
 !endif
 
 # Strip all double-quote characters from stack top string.
@@ -540,7 +543,18 @@ Var poPrefixMachine
     Return
 
     ${if} $R0 != 0
-      MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0" /SD IDOK
+      StrCpy $poDiagBusyFile ""
+      ${if} $poDiagFile != ""
+        ReadINIStr $poDiagBusyFile "$poDiagFile" "uninstall" "busyFile"
+      ${endIf}
+      ${if} $poDiagBusyFile != ""
+        StrCpy $poDiagMessage "$(uninstallFailed) (code $R0)$\r$\n$\r$\n$poDiagBusyFile"
+      ${elseif} $poOldInstallDir != ""
+        StrCpy $poDiagMessage "$(uninstallFailed) (code $R0)$\r$\n$\r$\n$poOldInstallDir"
+      ${else}
+        StrCpy $poDiagMessage "$(uninstallFailed): $R0"
+      ${endIf}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$poDiagMessage" /SD IDOK
       DetailPrint `Uninstall was not successful. Uninstaller error code: $R0.`
       SetErrorLevel 2
       Quit
@@ -557,6 +571,9 @@ Var poPrefixMachine
 !endif
 
 !ifdef BUILD_UNINSTALLER
+  Var poBusyFilePath
+  Var poDiagEnvPath
+
   Function un._poStripQuotes
     !insertmacro _PO_STRIP_QUOTES_BODY
   FunctionEnd
@@ -572,6 +589,97 @@ Var poPrefixMachine
   Function un._poProcessPass
     !insertmacro _PO_PROCESS_PASS_BODY "un."
   FunctionEnd
+
+  Function un._poAtomicRMDir
+    Exch $R0
+    Push $R1
+    Push $R2
+    Push $R3
+
+    StrCpy $R3 "$INSTDIR$R0\*.*"
+    FindFirst $R1 $R2 $R3
+
+    _po_arm_loop:
+      StrCmp $R2 "" _po_arm_break
+      StrCmp $R2 "." _po_arm_continue
+      StrCmp $R2 ".." _po_arm_continue
+
+      IfFileExists "$INSTDIR$R0\$R2\*.*" _po_arm_isdir _po_arm_isfile
+
+    _po_arm_isdir:
+      CreateDirectory "$PLUGINSDIR\old-install$R0\$R2"
+      Push "$R0\$R2"
+      Call un._poAtomicRMDir
+      Pop $R3
+      ${if} $R3 != 0
+        Goto _po_arm_done
+      ${endIf}
+      Goto _po_arm_continue
+
+    _po_arm_isfile:
+      ClearErrors
+      Rename "$INSTDIR$R0\$R2" "$PLUGINSDIR\old-install$R0\$R2"
+
+      # Ignore errors when renaming ourselves (both "\Uninstall ..." at root and "Uninstall ...")
+      StrCmp "$R0\$R2" "\Uninstall ${PRODUCT_FILENAME}.exe" 0 +2
+      ClearErrors
+      StrCmp "$R0\$R2" "Uninstall ${PRODUCT_FILENAME}.exe" 0 +2
+      ClearErrors
+
+      IfErrors 0 +3
+      StrCpy $R3 "$INSTDIR$R0\$R2"
+      Goto _po_arm_done
+
+    _po_arm_continue:
+      FindNext $R1 $R2
+      Goto _po_arm_loop
+
+    _po_arm_break:
+      StrCpy $R3 0
+
+    _po_arm_done:
+      FindClose $R1
+      StrCpy $R0 $R3
+      Pop $R3
+      Pop $R2
+      Pop $R1
+      Exch $R0
+  FunctionEnd
+
+  !macro customRemoveFiles
+    ${if} ${isUpdated}
+      CreateDirectory "$PLUGINSDIR\old-install"
+
+      Push ""
+      Call un._poAtomicRMDir
+      Pop $poBusyFilePath
+
+      ${if} $poBusyFilePath != 0
+        DetailPrint "File is busy, aborting: $poBusyFilePath"
+
+        ReadEnvStr $poDiagEnvPath "PO_NSIS_DIAG_FILE"
+        ${if} $poDiagEnvPath != ""
+          WriteINIStr "$poDiagEnvPath" "uninstall" "stage" "atomicRMDir"
+          WriteINIStr "$poDiagEnvPath" "uninstall" "busyFile" "$poBusyFilePath"
+        ${endIf}
+
+        Push ""
+        Call un.restoreFiles
+        Pop $R0
+
+        Abort `Can't rename "$poBusyFilePath" to "$PLUGINSDIR\old-install".`
+      ${endIf}
+    ${endIf}
+
+    SetOutPath $TEMP
+    RMDir /r $INSTDIR
+    Goto _po_crf_end
+
+    # Keep stock un.atomicRMDir / un.restoreFiles referenced so makensis -WX emits zero warnings
+    Call un.atomicRMDir
+    Call un.restoreFiles
+    _po_crf_end:
+  !macroend
 !endif
 
 !macro customCheckAppRunning

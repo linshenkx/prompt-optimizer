@@ -104,18 +104,33 @@
     !insertmacro copyFile "$poOldUninstallerFile" "$poOldUninstallerTemp"
   ${endIf}
 
+  # Configure diagnostic INI file so child uninstaller can report the exact locked file path on failure
+  ReadEnvStr $poDiagFile "PO_NSIS_DIAG_FILE"
+  ${if} $poDiagFile == ""
+    StrCpy $poDiagFile "$PLUGINSDIR\po-uninst-diag.ini"
+    System::Call 'Kernel32::SetEnvironmentVariableW(w "PO_NSIS_DIAG_FILE", w "$poDiagFile")'
+  ${endIf}
+
   StrCpy $poRetryCount 0
 
   _po_uov_loop_${_PO_UOV_ID}:
     IntOp $poRetryCount $poRetryCount + 1
 
     ${if} $poRetryCount > 5
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(uninstallFailed): $R0" /SD IDCANCEL IDRETRY _po_uov_attempt_${_PO_UOV_ID}
+      StrCpy $poDiagBusyFile ""
+      ReadINIStr $poDiagBusyFile "$poDiagFile" "uninstall" "busyFile"
+      ${if} $poDiagBusyFile != ""
+        StrCpy $poDiagMessage "$(uninstallFailed) (code $R0)$\r$\n$\r$\n$poDiagBusyFile"
+      ${else}
+        StrCpy $poDiagMessage "$(uninstallFailed) (code $R0)$\r$\n$\r$\n$poOldInstallDir"
+      ${endIf}
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$poDiagMessage" /SD IDCANCEL IDRETRY _po_uov_attempt_${_PO_UOV_ID}
       SetErrorLevel 2
       Quit
     ${endIf}
 
   _po_uov_attempt_${_PO_UOV_ID}:
+    Delete "$poDiagFile"
     ClearErrors
     ExecWait '"$poOldUninstallerTemp" /S /KEEP_APP_DATA $poUninstallFlags _?=$poOldInstallDir' $R0
     IfErrors _po_uov_inplace_${_PO_UOV_ID} _po_uov_check_${_PO_UOV_ID}

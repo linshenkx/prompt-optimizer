@@ -23,9 +23,10 @@ test('desktop package.json wires custom NSIS installer hooks and avoids shell pr
   const installerNsh = fs.readFileSync(installerNshPath, 'utf8');
   const overrideNsh = fs.readFileSync(overrideUninstallNshPath, 'utf8');
 
-  // Must provide customCheckAppRunning, customInit, and silent-safe uninstall checks
+  // Must provide customCheckAppRunning, customInit, customRemoveFiles, and silent-safe uninstall checks
   assert.match(installerNsh, /!macro\s+customCheckAppRunning\b/);
   assert.match(installerNsh, /!macro\s+customInit\b/);
+  assert.match(installerNsh, /!macro\s+customRemoveFiles\b/);
   assert.match(installerNsh, /!macro\s+customUnInstallCheck\b/);
   assert.match(installerNsh, /!macro\s+customUnInstallCheckCurrentUser\b/);
 
@@ -39,6 +40,7 @@ test('desktop package.json wires custom NSIS installer hooks and avoids shell pr
   // Must use Win32 Toolhelp + QueryFullProcessImageNameW rather than spawning PowerShell/cmd/tasklist
   assert.match(executableNsh, /CreateToolhelp32Snapshot/);
   assert.match(executableNsh, /QueryFullProcessImageNameW/);
+  assert.match(executableNsh, /PO_NSIS_DIAG_FILE/);
   assert.doesNotMatch(executableNsh, /powershell\.exe/i);
   assert.doesNotMatch(executableNsh, /Get-CimInstance/i);
   assert.doesNotMatch(executableNsh, /\btasklist\b/i);
@@ -284,35 +286,42 @@ class L {
         ];
 
         const makensisEnv = { ...process.env, ...(makensisInfo.env || {}) };
+        const runMakensisChecked = (args) => {
+          try {
+            execFileSync(makensisInfo.path, args, {
+              input: fullScript,
+              cwd: nsisTemplatesDir,
+              env: makensisEnv,
+              stdio: 'pipe',
+            });
+          } catch (err) {
+            const out = err.stdout ? err.stdout.toString('utf8') : '';
+            const stderr = err.stderr ? err.stderr.toString('utf8') : '';
+            throw new Error(`makensis failed:\n${out}\n${stderr}`);
+          }
+        };
+
         const uninstGenExe = path.join(buildDir, 'uninst-gen.exe');
         const uninstOutExe = path.join(buildDir, 'uninstaller.exe');
-        execFileSync(
-          makensisInfo.path,
-          [
-            ...baseDefines,
-            '-DBUILD_UNINSTALLER',
-            `-DUNINSTALLER_OUT_FILE=${uninstOutExe}`,
-            `-XOutFile "${uninstGenExe}"`,
-            '-XUnicode true',
-            '-',
-          ],
-          { input: fullScript, cwd: nsisTemplatesDir, env: makensisEnv, stdio: 'pipe' },
-        );
+        runMakensisChecked([
+          ...baseDefines,
+          '-DBUILD_UNINSTALLER',
+          `-DUNINSTALLER_OUT_FILE=${uninstOutExe}`,
+          `-XOutFile "${uninstGenExe}"`,
+          '-XUnicode true',
+          '-',
+        ]);
         execFileSync(uninstGenExe, [], { stdio: 'pipe' });
 
         const finalExe = path.join(workDir, `${outName}.exe`);
-        execFileSync(
-          makensisInfo.path,
-          [
-            ...baseDefines,
-            `-DUNINSTALLER_OUT_FILE=${uninstOutExe}`,
-            `-XOutFile "${finalExe}"`,
-            '-XUnicode true',
-            '-XSetCompressor zlib',
-            '-',
-          ],
-          { input: fullScript, cwd: nsisTemplatesDir, env: makensisEnv, stdio: 'pipe' },
-        );
+        runMakensisChecked([
+          ...baseDefines,
+          `-DUNINSTALLER_OUT_FILE=${uninstOutExe}`,
+          `-XOutFile "${finalExe}"`,
+          '-XUnicode true',
+          '-XSetCompressor zlib',
+          '-',
+        ]);
         return finalExe;
       };
 
@@ -375,18 +384,31 @@ class L {
       });
       assert.equal(res.status, 2, 'Broken legacy uninstaller should reproduce exit code 2');
 
-      // 2. Locked DLL inside 2.16.2 $INSTDIR must abort /S cleanly (exit 2, no hang) and roll back intact
+      // 2. Locked DLL inside 2.16.2 $INSTDIR must abort /S cleanly (exit 2, no hang), report exact busy file path, and roll back intact
       const origUninstSize = fs.statSync(path.join(instDir, `Uninstall ${productName}.exe`)).size;
-      const lockProc = spawn(lockHolderExe, [path.join(instDir, 'locked.dll')], { detached: true, stdio: 'ignore' });
+      const lockedDllPath = path.join(instDir, 'locked.dll');
+      const diagIniPath = path.join(workDir, 'uninst-diag.ini');
+      const lockProc = spawn(lockHolderExe, [lockedDllPath], { detached: true, stdio: 'ignore' });
       lockProc.unref();
       spawnedPids.push(lockProc.pid);
       sleepMs(400);
 
-      res = spawnSync(fixed2181, ['/S', '/currentuser'], { stdio: 'pipe' });
+      res = spawnSync(fixed2181, ['/S', '/currentuser'], {
+        stdio: 'pipe',
+        env: { ...process.env, PO_NSIS_DIAG_FILE: diagIniPath },
+      });
       assert.equal(res.status, 2, 'Locked DLL upgrade should fail cleanly with exit 2');
       assert.equal(fs.readFileSync(path.join(instDir, 'version.txt'), 'utf8'), '2.16.2');
       assert.equal(fs.existsSync(path.join(instDir, 'legacy-only.txt')), true);
       assert.equal(fs.statSync(path.join(instDir, `Uninstall ${productName}.exe`)).size, origUninstSize);
+      assert.equal(fs.existsSync(diagIniPath), true, 'Diagnostic INI should capture failed file migration details');
+      const diagContent = fs.readFileSync(diagIniPath, 'utf8');
+      assert.match(diagContent, /stage=atomicRMDir/);
+      assert.equal(
+        diagContent.toLowerCase().includes(`busyfile=${lockedDllPath.toLowerCase()}`),
+        true,
+        `Expected diagnostic INI to report exact locked DLL path (${lockedDllPath}), got: ${diagContent}`,
+      );
       try {
         process.kill(lockProc.pid);
       } catch {}
