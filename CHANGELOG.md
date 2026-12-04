@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.18.1-beta.1] - 2026-12-04
+
+- EN: Replace fragile shell-based Windows NSIS process checks with native Win32 handle-verified checks, preserve existing installations and surface exact blocking processes or locked files on upgrade failure, refresh built-in text and image model defaults with legacy migrations, and add native MCP server instructions. [Release notes](releases/v2.18.1-beta.1.en.md)
+- 中文：重做 Windows NSIS 安装器进程检测与静默升级流程，修复无进程时误报「无法关闭」与 `/S` 静默升级异常并在失败时保留旧安装、明确提示占用进程或被锁文件；更新内置文本/生图模型预设与旧默认迁移；为 MCP 服务端补充原生 instructions 说明。[版本说明](releases/v2.18.1-beta.1.zh-CN.md)
+
 ## [2.18.0] - 2026-12-02
 
 - EN: Trim clips, sample keyframes with vision models, and fetch direct URLs in Video Replicate. Default new sessions to User Prompt Optimization, add expandable quick-card help modals backed by slimmed bilingual docs, and ship native Windows ARM64 desktop builds with unified auto-updates. [Release notes](releases/v2.18.0.en.md)
