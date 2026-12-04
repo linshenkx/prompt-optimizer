@@ -7,29 +7,11 @@
   !define _PO_UOV_ID ${__LINE__}
 
   ClearErrors
-  StrCpy $poRootKey "${ROOT_KEY}"
   StrCpy $R0 0
-  StrCpy $poOldUninstallStr ""
-  StrCpy $poOldDisplayVersion ""
-  StrCpy $poOldInstallDir ""
-  StrCpy $poKeepShortcutsReg ""
-
-  ${if} "$poRootKey" == "SHELL_CONTEXT"
-    ReadRegStr $poOldUninstallStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
-    ReadRegStr $poOldDisplayVersion SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
-    ReadRegStr $poOldInstallDir SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
-    ReadRegStr $poKeepShortcutsReg SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" KeepShortcuts
-  ${elseif} "$poRootKey" == "HKEY_CURRENT_USER"
-    ReadRegStr $poOldUninstallStr HKEY_CURRENT_USER "${UNINSTALL_REGISTRY_KEY}" UninstallString
-    ReadRegStr $poOldDisplayVersion HKEY_CURRENT_USER "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
-    ReadRegStr $poOldInstallDir HKEY_CURRENT_USER "${INSTALL_REGISTRY_KEY}" InstallLocation
-    ReadRegStr $poKeepShortcutsReg HKEY_CURRENT_USER "${INSTALL_REGISTRY_KEY}" KeepShortcuts
-  ${elseif} "$poRootKey" == "HKEY_LOCAL_MACHINE"
-    ReadRegStr $poOldUninstallStr HKEY_LOCAL_MACHINE "${UNINSTALL_REGISTRY_KEY}" UninstallString
-    ReadRegStr $poOldDisplayVersion HKEY_LOCAL_MACHINE "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
-    ReadRegStr $poOldInstallDir HKEY_LOCAL_MACHINE "${INSTALL_REGISTRY_KEY}" InstallLocation
-    ReadRegStr $poKeepShortcutsReg HKEY_LOCAL_MACHINE "${INSTALL_REGISTRY_KEY}" KeepShortcuts
-  ${endIf}
+  ReadRegStr $poOldUninstallStr ${ROOT_KEY} "${UNINSTALL_REGISTRY_KEY}" UninstallString
+  ReadRegStr $poOldDisplayVersion ${ROOT_KEY} "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
+  ReadRegStr $poOldInstallDir ${ROOT_KEY} "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ReadRegStr $poKeepShortcutsReg ${ROOT_KEY} "${INSTALL_REGISTRY_KEY}" KeepShortcuts
 
   ${if} $poOldUninstallStr == ""
     ClearErrors
@@ -70,7 +52,7 @@
   ${endIf}
 
   ${if} $installMode == "CurrentUser"
-  ${orIf} $poRootKey == "HKEY_CURRENT_USER"
+  ${orIf} "${ROOT_KEY}" == "HKEY_CURRENT_USER"
     StrCpy $poUninstallFlags "/currentuser"
   ${else}
     StrCpy $poUninstallFlags "/allusers"
@@ -104,13 +86,6 @@
     !insertmacro copyFile "$poOldUninstallerFile" "$poOldUninstallerTemp"
   ${endIf}
 
-  # Configure diagnostic INI file so child uninstaller can report the exact locked file path on failure
-  ReadEnvStr $poDiagFile "PO_NSIS_DIAG_FILE"
-  ${if} $poDiagFile == ""
-    StrCpy $poDiagFile "$PLUGINSDIR\po-uninst-diag.ini"
-    System::Call 'Kernel32::SetEnvironmentVariableW(w "PO_NSIS_DIAG_FILE", w "$poDiagFile")'
-  ${endIf}
-
   StrCpy $poRetryCount 0
 
   _po_uov_loop_${_PO_UOV_ID}:
@@ -118,7 +93,12 @@
 
     ${if} $poRetryCount > 5
       StrCpy $poDiagBusyFile ""
-      ReadINIStr $poDiagBusyFile "$poDiagFile" "uninstall" "busyFile"
+      ClearErrors
+      FileOpen $poDiagHandle "$PLUGINSDIR\${PO_UPGRADE_DIAGNOSTIC}" r
+      ${ifNot} ${Errors}
+        FileReadUTF16LE $poDiagHandle $poDiagBusyFile
+        FileClose $poDiagHandle
+      ${endIf}
       ${if} $poDiagBusyFile != ""
         StrCpy $poDiagMessage "$(uninstallFailed) (code $R0)$\r$\n$\r$\n$poDiagBusyFile"
       ${else}
@@ -130,9 +110,13 @@
     ${endIf}
 
   _po_uov_attempt_${_PO_UOV_ID}:
-    Delete "$poDiagFile"
     ClearErrors
-    ExecWait '"$poOldUninstallerTemp" /S /KEEP_APP_DATA $poUninstallFlags _?=$poOldInstallDir' $R0
+    FileOpen $poDiagHandle "$PLUGINSDIR\${PO_UPGRADE_DIAGNOSTIC}" w
+    ${ifNot} ${Errors}
+      FileClose $poDiagHandle
+    ${endIf}
+    ClearErrors
+    ExecWait '"$poOldUninstallerTemp" /S /KEEP_APP_DATA $poUninstallFlags --po-staged-upgrade _?=$poOldInstallDir' $R0
     IfErrors _po_uov_inplace_${_PO_UOV_ID} _po_uov_check_${_PO_UOV_ID}
 
   _po_uov_inplace_${_PO_UOV_ID}:
@@ -154,8 +138,9 @@
     Goto _po_uov_loop_${_PO_UOV_ID}
 
   _po_uov_missing_${_PO_UOV_ID}:
-    SetErrors
-    Goto _po_uov_end_${_PO_UOV_ID}
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed)$\r$\n$poOldInstallDir" /SD IDOK
+    SetErrorLevel 2
+    Quit
 
   # Keep stock installUtil.nsh uninstallOldVersion referenced so makensis -WX emits zero warnings
   Call uninstallOldVersion

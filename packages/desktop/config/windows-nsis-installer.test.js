@@ -40,7 +40,10 @@ test('desktop package.json wires custom NSIS installer hooks and avoids shell pr
   // Must use Win32 Toolhelp + QueryFullProcessImageNameW rather than spawning PowerShell/cmd/tasklist
   assert.match(executableNsh, /CreateToolhelp32Snapshot/);
   assert.match(executableNsh, /QueryFullProcessImageNameW/);
-  assert.match(executableNsh, /PO_NSIS_DIAG_FILE/);
+  const verifiedProcess = executableNsh.match(/QueryFullProcessImageNameW\(i r5,[\s\S]*?TerminateProcess\(i r5,/);
+  assert.ok(verifiedProcess, 'Query and termination must use the same process handle');
+  assert.doesNotMatch(verifiedProcess[0], /(?:OpenProcess|CloseHandle)\(/);
+  assert.doesNotMatch(executableNsh, /PO_NSIS_DIAG_FILE/);
   assert.doesNotMatch(executableNsh, /powershell\.exe/i);
   assert.doesNotMatch(executableNsh, /Get-CimInstance/i);
   assert.doesNotMatch(executableNsh, /\btasklist\b/i);
@@ -131,6 +134,50 @@ test(
     };
 
     try {
+      // Exercise both install modes without modifying HKLM or closing any processes.
+      const scopeKey = `Software\\${testGuid}\\ScopeProbe`;
+      const machineHive = `Software\\${testGuid}\\MockHKLM`;
+      const scopeExe = path.join(workDir, 'scope-probe.exe');
+      const scopeScript = String.raw`
+Unicode true
+Name "Installer scope probe"
+OutFile "${scopeExe}"
+RequestExecutionLevel user
+SilentInstall silent
+!define APP_GUID "${testGuid}"
+!define UNINSTALL_APP_KEY "${testGuid}"
+!define INSTALL_REGISTRY_KEY "${scopeKey}"
+Var installMode
+!include "${installerNshPath}"
+Section
+  WriteRegStr HKCU "${scopeKey}" InstallLocation "$EXEDIR\user"
+  WriteRegStr HKCU "${path.win32.join(machineHive, scopeKey)}" InstallLocation "$EXEDIR\machine"
+  System::Call 'Advapi32::RegOpenKeyExW(p 0x80000001, w "${machineHive}", i 0, i 0x20019, *p .r0) i .r1'
+  StrCmp $1 0 0 failed
+  System::Call 'Advapi32::RegOverridePredefKey(p 0x80000002, p r0) i .r1'
+  StrCmp $1 0 0 failed
+
+  StrCpy $installMode all
+  !insertmacro _PO_LOAD_PROCESS_PREFIXES ""
+  StrCmp $poPrefixMachine "$EXEDIR\machine\" 0 failed
+  StrCmp $poPrefixUser "$EXEDIR\user\" 0 failed
+
+  StrCpy $installMode CurrentUser
+  !insertmacro _PO_LOAD_PROCESS_PREFIXES ""
+  StrCmp $poPrefixMachine "" 0 failed
+  StrCmp $poPrefixUser "$EXEDIR\user\" 0 failed
+  Goto done
+failed:
+  SetErrorLevel 1
+done:
+SectionEnd`;
+      execFileSync(makensisInfo.path, ['-V1', '-INPUTCHARSET', 'UTF8', '-'], {
+        input: scopeScript,
+        cwd: workDir,
+        env: { ...process.env, ...makensisInfo.env },
+      });
+      assert.equal(spawnSync(scopeExe, ['/S']).status, 0, 'Only all-users upgrades should scan the registered machine installation');
+
       const dummyAppExe = path.join(workDir, `${productName}.exe`);
       buildHelperExe(
         dummyAppExe,
@@ -367,7 +414,7 @@ class L {
         version: '2.18.2',
         includePath: installerNshPath,
         outName: 'PO-2.18.2-fixed',
-        extraAppFiles: { 'locked.dll': 'dll-2.18.2' },
+        extraAppFiles: { 'locked.dll': 'dll-2.18.2', 'only-2182.txt': 'new payload' },
       });
 
       // 1. Fresh install of 2.16.2
@@ -387,28 +434,47 @@ class L {
       // 2. Locked DLL inside 2.16.2 $INSTDIR must abort /S cleanly (exit 2, no hang), report exact busy file path, and roll back intact
       const origUninstSize = fs.statSync(path.join(instDir, `Uninstall ${productName}.exe`)).size;
       const lockedDllPath = path.join(instDir, 'locked.dll');
-      const diagIniPath = path.join(workDir, 'uninst-diag.ini');
+      const privateTemp = path.join(workDir, 'upgrade-temp');
+      fs.mkdirSync(privateTemp);
+      const sentinel = path.join(workDir, 'external-sentinel.txt');
+      fs.writeFileSync(sentinel, 'must remain intact');
       const lockProc = spawn(lockHolderExe, [lockedDllPath], { detached: true, stdio: 'ignore' });
       lockProc.unref();
       spawnedPids.push(lockProc.pid);
       sleepMs(400);
 
-      res = spawnSync(fixed2181, ['/S', '/currentuser'], {
-        stdio: 'pipe',
-        env: { ...process.env, PO_NSIS_DIAG_FILE: diagIniPath },
+      const lockedUpgrade = spawn(fixed2181, ['/S', '/currentuser'], {
+        stdio: 'ignore',
+        env: { ...process.env, TMP: privateTemp, TEMP: privateTemp, PO_NSIS_DIAG_FILE: sentinel },
       });
-      assert.equal(res.status, 2, 'Locked DLL upgrade should fail cleanly with exit 2');
+      let readBusyFile = '';
+      const observeDiagnostic = () => {
+        for (const entry of fs.readdirSync(privateTemp, { withFileTypes: true })) {
+          if (!entry.isDirectory()) continue;
+          const diagnostic = path.join(privateTemp, entry.name, 'po-upgrade-busy-file.txt');
+          try {
+            const busyFile = fs.readFileSync(diagnostic, 'utf16le');
+            if (busyFile) readBusyFile = busyFile;
+          } catch (err) {
+            if (!['ENOENT', 'EBUSY', 'EACCES', 'EPERM'].includes(err.code)) throw err;
+          }
+        }
+      };
+      const observer = setInterval(observeDiagnostic, 100);
+      try {
+        const status = await new Promise((resolve, reject) => {
+          lockedUpgrade.once('error', reject);
+          lockedUpgrade.once('exit', resolve);
+        });
+        assert.equal(status, 2, 'Locked DLL upgrade should fail cleanly with exit 2');
+      } finally {
+        clearInterval(observer);
+      }
       assert.equal(fs.readFileSync(path.join(instDir, 'version.txt'), 'utf8'), '2.16.2');
       assert.equal(fs.existsSync(path.join(instDir, 'legacy-only.txt')), true);
       assert.equal(fs.statSync(path.join(instDir, `Uninstall ${productName}.exe`)).size, origUninstSize);
-      assert.equal(fs.existsSync(diagIniPath), true, 'Diagnostic INI should capture failed file migration details');
-      const diagContent = fs.readFileSync(diagIniPath, 'utf8');
-      assert.match(diagContent, /stage=atomicRMDir/);
-      assert.equal(
-        diagContent.toLowerCase().includes(`busyfile=${lockedDllPath.toLowerCase()}`),
-        true,
-        `Expected diagnostic INI to report exact locked DLL path (${lockedDllPath}), got: ${diagContent}`,
-      );
+      assert.equal(readBusyFile.toLowerCase(), lockedDllPath.toLowerCase());
+      assert.equal(fs.readFileSync(sentinel, 'utf8'), 'must remain intact');
       try {
         process.kill(lockProc.pid);
       } catch {}
@@ -455,6 +521,23 @@ class L {
       assert.equal(fs.existsSync(path.join(instDir, 'legacy-only.txt')), false);
       assert.equal(isPidAlive(pSibling.pid), true, 'Sibling directory process must remain untouched');
       assert.equal(isPidAlive(pUnrelated.pid), true, 'Unrelated same-named process must remain untouched');
+
+      // Both ExecWait calls must fail for an unlaunchable installed uninstaller.
+      const installedUninstaller = path.join(instDir, `Uninstall ${productName}.exe`);
+      const originalUninstaller = fs.readFileSync(installedUninstaller);
+      try {
+        fs.writeFileSync(installedUninstaller, 'not an executable');
+        res = spawnSync(fixed2182, ['/S', '/currentuser'], { stdio: 'pipe' });
+        assert.equal(res.status, 2, 'An unlaunchable uninstaller must stop the upgrade');
+        assert.equal(fs.readFileSync(path.join(instDir, 'version.txt'), 'utf8'), '2.18.1');
+        assert.equal(fs.existsSync(path.join(instDir, 'only-2182.txt')), false);
+        const registered = execFileSync('reg', [
+          'query', `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${testGuid}`, '/v', 'DisplayVersion',
+        ], { encoding: 'utf8' });
+        assert.match(registered, /REG_SZ\s+2\.18\.1\b/);
+      } finally {
+        fs.writeFileSync(installedUninstaller, originalUninstaller);
+      }
 
       // 4. Upgrade 2.18.1 -> 2.18.2 with a single stubborn running process inside $INSTDIR
       const pTarget = spawn(path.join(instDir, `${productName}.exe`), ['--ignore-close'], {
