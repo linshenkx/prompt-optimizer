@@ -100,7 +100,7 @@
 - [docs/architecture/import-export-interface-design.md](../../architecture/import-export-interface-design.md)
 - [docs/architecture/storage-key-architecture.md](../../architecture/storage-key-architecture.md)
 - [docs/architecture/storage-refactoring-summary.md](../../architecture/storage-refactoring-summary.md)
-- [docs/architecture/preference-service-optimization.md](../../architecture/preference-service-optimization.md)
+- [偏好服务阶段优化记录](https://github.com/linshenkx/prompt-optimizer/blob/5df3d6c291a341096d6807113d6fa255dcca5d97/docs/architecture/preference-service-optimization.md)
 
 ### 测试文档
 - [docs/testing/ai-automation/storage-key-consistency/](../../testing/ai-automation/storage-key-consistency/)

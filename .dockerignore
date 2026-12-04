@@ -16,6 +16,8 @@ build
 .agents
 .claude
 .codex
+.codex-run
+.codex-tmp
 .trellis
 .idea
 .vscode
@@ -65,9 +67,9 @@ LICENSE
 docs
 mkdocs/*
 !mkdocs/docs
-mkdocs/docs/**/assets
 !mkdocs/docs/zh/**/*.md
 !mkdocs/docs/en/**/*.md
+mkdocs/docs/**/assets
 site
 images
 releases

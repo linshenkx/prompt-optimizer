@@ -43,8 +43,8 @@ jobs:
       - name: Run repo and gate checks
         run: pnpm test:gate
 
-      - name: Check SQLite concurrency, interrupted migrations and business recovery
-        run: node --test scripts/sqlite-storage.test.mjs scripts/sqlite-migration.test.mjs scripts/sqlite-business-regression.test.mjs
+      - name: Check SQLite build isolation, concurrency, migration and business recovery
+        run: node --test scripts/check-core-entrypoints.test.mjs scripts/sqlite-storage.test.mjs scripts/sqlite-migration.test.mjs scripts/sqlite-business-regression.test.mjs
 
       - name: Check MCP business operations and source access
         run: |

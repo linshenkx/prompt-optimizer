@@ -14,10 +14,12 @@
 
 已完成并归档。
 
-当前面向日常使用的正式入口请优先参考：
+### 当前测试入口
 
-- `docs/testing/README.md`
-- `docs/testing/vcr-usage-guide.md`
+- `pnpm test:gate` 运行日常门禁。
+- `pnpm test:gate:full` 追加关键浏览器回归。
+- `pnpm test:e2e:replay` 回放扩展浏览器用例。
+- `pnpm test:e2e:record -- <spec 路径>` 录制指定用例，需要可用的模型配置。
 
 本目录主要保留：
 
@@ -49,5 +51,4 @@
 
 ## 使用建议
 
-- 如果你想知道“现在怎么跑测试”，看 `docs/testing/`。
 - 如果你想知道“为什么测试体系是这样设计的”，看本归档目录。

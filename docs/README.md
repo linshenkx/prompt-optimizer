@@ -68,7 +68,6 @@
 
 ### 专项文档
 - [LLM参数配置指南](./developer/llm-params-guide.md) - LLM参数配置详细说明
-- [AI开发流程规范](./developer/ai-development-workflow.md) - AI辅助开发的标准化流程
 
 ## 📋 使用指南
 

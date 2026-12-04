@@ -4,7 +4,7 @@
 
 本文只确定场景、职责与验收需求。以下能力名称均为业务语义，不是已接受的 MCP 工具名或字段；本轮不编写、安装或发布 Skill，不执行模型调用。
 
-独立桌面 MCP 已提供预览、执行、取消、保存和界面重开所需的文本对照工具。Skill 支持同一收藏版本比较两个模型，也支持固定模型比较两版提示词，按需保存和回读完整结果。[MCP 工具](../../packages/mcp-server/README.md#桌面文本比较模式) · [Skill](../../.agents/skills/prompt-optimizer-compare/SKILL.md)
+这是比较 Skill 的早期场景记录。当前工作流由 MCP 服务初始化消息和工具目录提供。 [MCP 使用指南](../../mkdocs/docs/zh/user/mcp-server.md)
 
 ## 1. 产品边界与已核对事实
 
@@ -41,7 +41,7 @@
 
 ### 场景一与已接受合同 v0.2 的接续
 
-依据为提交 `34898b04d07cb2abf656f13117cf22d5802f7d99` 中的 `docs/architecture/mcp-capability-contract.md`。以下收敛前文的首版语义：表中使用合同的语义操作名。已实现的工具名和请求参数以 [桌面文本比较模式](../../packages/mcp-server/README.md#桌面文本比较模式) 为准。
+下表记录提交 `34898b04d07cb2abf656f13117cf22d5802f7d99` 中采用的首版合同语义。 [当前 MCP 工具](../../mkdocs/docs/zh/user/mcp-server.md)
 
 | 场景一步骤 | 合同语义操作 | 接续边界 |
 | --- | --- | --- |

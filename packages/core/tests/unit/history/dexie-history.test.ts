@@ -153,7 +153,7 @@ describe('HistoryManager with DexieStorageProvider', () => {
     expect(updatedB.versions.map(v => v.version)).toEqual([1, 2]);
   });
 
-  it('preserves roots of all active chains when alternating iterations exceed 50 records', async () => {
+  it('preserves active roots and returns a branch relinked after its parent is evicted', async () => {
     const provider = new DexieStorageProvider();
     providers.push(provider);
     const manager = new HistoryManager(provider, stubModelManager);
@@ -192,13 +192,19 @@ describe('HistoryManager with DexieStorageProvider', () => {
       });
     }
 
-    await manager.addIteration({
+    const [, branchBase] = (await manager.getChain(chainA.chainId)).versions;
+    const branched = await manager.addIteration({
       chainId: chainA.chainId,
+      previousId: branchBase.id,
       originalPrompt: 'Original A',
       optimizedPrompt: 'A v26',
       modelKey: 'openai',
       templateId: 'tpl-1',
     });
+    await expect(manager.getRecord(branchBase.id)).rejects.toBeInstanceOf(RecordNotFoundError);
+    expect(branched.currentRecord.previousId).toBe(chainA.rootRecord.id);
+    expect(branched).toEqual(await manager.getChain(chainA.chainId));
+
     await manager.addIteration({
       chainId: chainB.chainId,
       originalPrompt: 'Original B',

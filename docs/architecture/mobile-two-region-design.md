@@ -354,7 +354,7 @@ E/F 沿用“两区承载本模式编辑与验证”的组织方式，但需要�
 - 结构依据：本地两区原型，预览地址 `http://127.0.0.1:18234/#/basic/system`。用户本轮确认的是基本结构。
 - 原型操作、截图和技术验证记录：[design-qa.md](../../design-qa.md)。此前通过的检查只证明原型当时的对应范围，不能替代正式实现验收。
 - 当前业务实现依据：两个 Basic 工作区、各模式 session store、`utils/testPanelVersion.ts`、`PromptPanel` 和 `PromptOptimizerApp`。
-- 国际化遵循：[i18n-policy.md](../developer/i18n-policy.md)。
+- 国际化参考[当时的约定](https://github.com/linshenkx/prompt-optimizer/blob/5df3d6c291a341096d6807113d6fa255dcca5d97/docs/developer/i18n-policy.md)。
 - 历史版本选择设计文档描述过更早的 `latest` 等方案；本文按当前代码中的 `workspace / previous / V0 / 指定版本` 语义设计，不将旧文档当作当前实现。
 
 2026-10-20：已按本方案完成基础系统、基础用户模式的本地实现和模拟浏览器验证，进入用户体验阶段。实现、真实模型流程、工程检查和仍待实机验证的项目见 [mobile-basic-implementation.md](./mobile-basic-implementation.md)。A–C 已有可运行实现；D 的手机实机与用户体验验收仍待完成。

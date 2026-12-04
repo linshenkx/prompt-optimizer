@@ -306,7 +306,7 @@ describe('Data Consistency', () => {
 ## 🔗 相关文档
 
 - [112-Desktop IPC修复](../112-desktop-ipc-fixes/) - IPC架构问题和语言切换修复
-- [Electron IPC最佳实践](../../developer/electron-ipc-best-practices.md) - 当前开发指南
+- [IPC 回归测试](../../../scripts/desktop-ipc-handlers.test.mjs)
 
 ## 💡 文档分工
 

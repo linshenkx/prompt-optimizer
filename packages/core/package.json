@@ -41,7 +41,7 @@
     "test:browser-bridge": "vitest run --config vitest.browser-bridge.config.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:gate": "vitest run tests/unit/utils/vcr.spec.ts tests/unit/utils/llm-mock-service.spec.ts tests/unit/preference/read-snapshot.test.ts tests/unit/preference/compare-and-set.test.ts tests/unit/preference/indexeddb-compare-and-set.test.ts tests/unit/preference/import-export.test.ts tests/unit/preference/global-settings-import.test.ts tests/unit/model/parameter-definition-compatibility.test.ts tests/unit/model/manager.parameter-compatibility.test.ts tests/unit/history/dexie-history.test.ts",
+    "test:gate": "vitest run tests/unit/utils/vcr.spec.ts tests/unit/utils/llm-mock-service.spec.ts tests/unit/preference/read-snapshot.test.ts tests/unit/preference/compare-and-set.test.ts tests/unit/preference/indexeddb-compare-and-set.test.ts tests/unit/preference/import-export.test.ts tests/unit/preference/global-settings-import.test.ts tests/unit/model/parameter-definition-compatibility.test.ts tests/unit/model/manager.parameter-compatibility.test.ts tests/unit/history/dexie-history.test.ts tests/unit/data/workspace-session-transfer.test.ts tests/unit/utils/ipc-serialization.test.ts tests/unit/services/electron-proxy-ipc-serialization.test.ts tests/unit/favorite/electron-proxy.test.ts tests/services/favorite/manager-extended.test.ts tests/unit/evaluation/result-compare-evidence-behavior.test.ts tests/unit/evaluation/structured-compare-prompts.test.ts tests/unit/evaluation/rewrite-from-evaluation.test.ts",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "typecheck": "tsc -p tsconfig.json --noEmit"
