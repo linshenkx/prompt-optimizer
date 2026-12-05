@@ -44,6 +44,16 @@ const MINIMAX_STATIC_MODELS: ModelOverride[] = [
       supportsReasoning: true,
       maxContextLength: 1000000
     }
+  },
+  {
+    id: 'MiniMax-M3.1-Flash',
+    name: 'MiniMax M3.1 Flash',
+    description: 'Efficient MiniMax model for reasoning, coding, and agentic tasks',
+    capabilities: {
+      supportsTools: true,
+      supportsReasoning: true,
+      maxContextLength: 1000000
+    }
   }
 ]
 
