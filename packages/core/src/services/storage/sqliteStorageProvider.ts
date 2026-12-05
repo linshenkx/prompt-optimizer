@@ -144,11 +144,10 @@ export class SQLiteStorageProvider implements IStorageProvider {
     }
   }
 
-  private async waitForLock(action: () => void): Promise<void> {
+  private async waitForLock<T>(action: () => T): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
-        action();
-        return;
+        return action();
       } catch (error) {
         if (!isBusy(error) || attempt >= this.options.maxRetries) throw error;
         await new Promise(resolve => setTimeout(resolve, this.options.retryDelayMs));
@@ -213,7 +212,7 @@ export class SQLiteStorageProvider implements IStorageProvider {
     });
     try {
       if (this.existingWriter) {
-        db.exec('PRAGMA synchronous=FULL');
+        await this.waitForLock(() => { db.exec('PRAGMA synchronous=FULL'); });
         await this.transaction(db, () => {
           this.validateExistingSchema(db);
           this.existingMigration = this.readMigrationMarker(db);
@@ -224,29 +223,33 @@ export class SQLiteStorageProvider implements IStorageProvider {
       if (this.readOnly) {
         // Query-only is connection-local; readOnly above also enforces this in SQLite.
         db.exec('PRAGMA query_only=ON');
-        db.exec('BEGIN');
-        try {
-          this.validateExistingSchema(db);
-          this.existingMigration = this.readMigrationMarker(db);
-          db.exec('COMMIT');
-        } catch (error) {
-          if (db.isTransaction) db.exec('ROLLBACK');
-          throw error;
-        }
+        await this.waitForLock(() => {
+          db.exec('BEGIN');
+          try {
+            this.validateExistingSchema(db);
+            this.existingMigration = this.readMigrationMarker(db);
+            db.exec('COMMIT');
+          } catch (error) {
+            if (db.isTransaction) db.exec('ROLLBACK');
+            throw error;
+          }
+        });
         this.db = db;
         return db;
       }
       // Validate existing structure BEFORE changing journal mode or issuing any DDL.
       // Recheck under the writer lock as a different cold opener may initialize meanwhile.
-      if (!this.isUninitializedSchema(db)) this.validateExistingSchema(db);
+      await this.waitForLock(() => {
+        if (!this.isUninitializedSchema(db)) this.validateExistingSchema(db);
+      });
       await this.waitForLock(() => { db.exec('PRAGMA journal_mode=WAL'); });
-      const mode = db.prepare('PRAGMA journal_mode').get();
+      const mode = await this.waitForLock(() => db.prepare('PRAGMA journal_mode').get());
       if (mode?.journal_mode !== 'wal') {
         throw new StorageError('SQLite WAL mode is required', 'config', {
           reason: DESKTOP_STORAGE_WAL_UNSUPPORTED_REASON,
         });
       }
-      db.exec('PRAGMA synchronous=FULL');
+      await this.waitForLock(() => { db.exec('PRAGMA synchronous=FULL'); });
       await this.transaction(db, () => {
         if (this.isUninitializedSchema(db)) {
           db.exec(`

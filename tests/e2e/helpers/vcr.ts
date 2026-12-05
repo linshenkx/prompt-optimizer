@@ -82,6 +82,16 @@ interface VCRFixture {
 const CURRENT_TEST_VCR_FAILURE_KEY = '__PROMPT_OPTIMIZER_CURRENT_TEST_VCR_FAILURE__'
 const INLINE_IMAGE_DATA_URL_RE = /^data:image\/([a-z0-9.+-]+)(?:;charset=[^;,]+)?;base64,/iu
 const INLINE_BASE64_FIELD_KEYS = new Set(['b64', 'base64', 'b64_json', 'data'])
+const LEGACY_DEFAULT_MODEL_ALIASES: Partial<Record<LLMProvider, Record<string, string>>> = {
+  deepseek: {
+    'deepseek-chat': 'deepseek-flash',
+    'deepseek-v4-flash': 'deepseek-flash',
+  },
+  dashscope: {
+    'qwen3.5-27b': 'qwen3.8-flash',
+    'qwen3.7-plus': 'qwen3.8-flash',
+  },
+}
 const HTTP_URL_RE = /^https?:\/\//iu
 const REPLAY_PLACEHOLDER_SVG = [
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="240" height="160">',
@@ -398,8 +408,15 @@ class E2EVCR {
     return this.normalizeRequestValue(content)
   }
 
-  private normalizeRequestValue(value: any, key?: string): any {
+  private normalizeRequestValue(value: any, key?: string, provider?: LLMProvider): any {
     if (typeof value === 'string') {
+      if (key === 'model' && provider) {
+        const canonicalModel = LEGACY_DEFAULT_MODEL_ALIASES[provider]?.[value]
+        if (canonicalModel) {
+          return canonicalModel
+        }
+      }
+
       const inlineImageMatch = value.match(INLINE_IMAGE_DATA_URL_RE)
       if (inlineImageMatch) {
         return `__inline_image_data_url_${inlineImageMatch[1].toLowerCase()}__`
@@ -413,7 +430,7 @@ class E2EVCR {
     }
 
     if (Array.isArray(value)) {
-      return value.map((item) => this.normalizeRequestValue(item, key))
+      return value.map((item) => this.normalizeRequestValue(item, key, provider))
     }
 
     if (value && typeof value === 'object') {
@@ -429,7 +446,7 @@ class E2EVCR {
         return Object.fromEntries(
           Object.entries(value).map(([entryKey, entryValue]) => [
             entryKey,
-            entryKey === 'messages' ? normalizedMessages : this.normalizeRequestValue(entryValue, entryKey),
+            entryKey === 'messages' ? normalizedMessages : this.normalizeRequestValue(entryValue, entryKey, provider),
           ]),
         )
       }
@@ -437,7 +454,7 @@ class E2EVCR {
       return Object.fromEntries(
         Object.entries(value).map(([entryKey, entryValue]) => [
           entryKey,
-          this.normalizeRequestValue(entryValue, entryKey),
+          this.normalizeRequestValue(entryValue, entryKey, provider),
         ]),
       )
     }
@@ -448,7 +465,7 @@ class E2EVCR {
   private computeRequestHash(provider: LLMProvider, url: string, method: string, requestBody: any): string {
     // Normalize url: for some providers, query params (e.g. cache busters) should not affect matching.
     const normalizedUrl = url.split('?')[0]
-    const normalizedBody = this.normalizeRequestValue(requestBody)
+    const normalizedBody = this.normalizeRequestValue(requestBody, undefined, provider)
 
     const payload = `${provider}|${method}|${normalizedUrl}|${this.stableStringify(normalizedBody)}`
     return crypto.createHash('sha256').update(payload).digest('hex')
@@ -547,7 +564,7 @@ class E2EVCR {
         }
 
         const normalizedMethod = typeof it.method === 'string' && it.method ? it.method : 'POST'
-        const normalizedRequestBody = this.normalizeRequestValue(it.requestBody)
+        const normalizedRequestBody = this.normalizeRequestValue(it.requestBody, undefined, it.provider)
 
         it.method = normalizedMethod
         it.requestBody = normalizedRequestBody
@@ -561,7 +578,7 @@ class E2EVCR {
     if (fixture && (fixture as any).rawSSE) {
       const legacyProvider = (fixture as any).provider as LLMProvider
       const legacyUrl = (fixture as any).url as string
-      const legacyRequestBody = this.normalizeRequestValue((fixture as any).requestBody)
+      const legacyRequestBody = this.normalizeRequestValue((fixture as any).requestBody, undefined, legacyProvider)
       const legacyMethod = 'POST'
       const legacyRequestHash = this.computeRequestHash(legacyProvider, legacyUrl, legacyMethod, legacyRequestBody)
 
