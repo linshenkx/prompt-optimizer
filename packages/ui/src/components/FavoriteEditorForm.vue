@@ -1427,47 +1427,50 @@ onBeforeUnmount(() => {
   flex-direction: column;
 }
 
-.favorite-editor-form__scroll {
+.favorite-editor-form :deep(.favorite-editor-form__scroll) {
   min-height: 0;
   flex: 1;
 }
 
 .favorite-editor-form__content {
-  padding: 18px;
+  padding: var(--ui-space-4);
 }
 
 .favorite-editor-form--embedded .favorite-editor-form__content {
-  padding: 18px 18px 96px;
+  padding: var(--ui-space-4) var(--ui-space-4) 96px;
+}
+
+.favorite-editor-form :deep(.n-card:not(.favorite-surface-section--changed)) {
+  border-color: var(--ui-border);
+  box-shadow: none;
 }
 
 .favorite-editor-form :deep(.n-card) {
   overflow: hidden;
-  border-color: color-mix(in srgb, var(--n-border-color) 76%, transparent);
-  border-radius: 8px;
-  box-shadow: none;
+  border-radius: var(--ui-radius-md);
 }
 
 .favorite-editor-form :deep(.n-card-header) {
   min-height: 44px;
-  padding: 12px 16px 8px;
+  padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-2);
 }
 
 .favorite-editor-form :deep(.n-card__content) {
-  padding: 14px 16px 16px;
+  padding: 14px var(--ui-space-4) var(--ui-space-4);
 }
 
 .favorite-editor-form :deep(.n-form-item-label) {
-  font-size: 12px;
-  color: var(--n-text-color-2);
+  font-size: var(--ui-text-xs);
+  color: var(--ui-text-2);
 }
 
 .favorite-editor-form :deep(.n-input),
 .favorite-editor-form :deep(.n-base-selection) {
-  border-radius: 7px;
+  border-radius: var(--ui-radius-sm);
 }
 
 .favorite-editor-form__pending-summary {
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
 }
 
 .favorite-editor-form__tag-field {
@@ -1475,20 +1478,20 @@ onBeforeUnmount(() => {
 }
 
 .favorite-editor-form__tag-list {
-  margin-bottom: 8px;
+  margin-bottom: var(--ui-space-2);
 }
 
 .favorite-editor-form__upload-compact {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--ui-space-3);
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  border: 1px dashed var(--n-border-color);
-  border-radius: 8px;
-  background: var(--n-color-embedded);
+  padding: 10px var(--ui-space-3);
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
 }
 
 .favorite-editor-form__upload-copy {
@@ -1508,7 +1511,7 @@ onBeforeUnmount(() => {
 .favorite-editor-form__media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .favorite-editor-form__media-card {
@@ -1527,9 +1530,9 @@ onBeforeUnmount(() => {
 
 .favorite-editor-form__actions {
   flex: 0 0 auto;
-  border-top: 1px solid var(--n-divider-color);
-  background: var(--n-card-color);
-  padding: 16px 20px;
+  border-top: 1px solid var(--ui-divider);
+  background: var(--ui-surface);
+  padding: var(--ui-space-4) var(--ui-space-5);
 }
 
 .favorite-editor-form__actions--embedded {
@@ -1540,11 +1543,11 @@ onBeforeUnmount(() => {
 
 @media (max-width: 767px) {
   .favorite-editor-form__content {
-    padding: 16px;
+    padding: var(--ui-space-4);
   }
 
   .favorite-editor-form--embedded .favorite-editor-form__content {
-    padding: 16px 16px 88px;
+    padding: var(--ui-space-4) var(--ui-space-4) 88px;
   }
 
   .favorite-editor-form__media-grid {
@@ -1556,7 +1559,7 @@ onBeforeUnmount(() => {
   }
 
   .favorite-editor-form__actions {
-    padding: 14px 16px;
+    padding: 14px var(--ui-space-4);
   }
 }
 
@@ -1565,12 +1568,12 @@ onBeforeUnmount(() => {
   padding: 10px;
 }
 .favorite-editor-form--compact .favorite-editor-form__actions {
-  padding: 8px 10px;
+  padding: var(--ui-space-2) 10px;
 }
 .favorite-editor-form--compact :deep(.favorite-surface-section > .n-card-header) {
   min-height: 0;
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: var(--ui-space-2) 10px;
+  font-size: var(--ui-text-sm);
 }
 .favorite-editor-form--compact :deep(.n-card-content) {
   padding: 10px;
@@ -1579,6 +1582,6 @@ onBeforeUnmount(() => {
   --n-blank-height: 34px;
 }
 .favorite-editor-form--compact .favorite-editor-form__media-grid {
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 </style>

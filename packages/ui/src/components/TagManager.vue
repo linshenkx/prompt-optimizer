@@ -4,34 +4,33 @@
     preset="card"
     compact-class="tag-manager--compact"
     :title="t('favorites.manager.tagManager.title')"
-    :style="{ width: 'min(90vw, 900px)', height: 'min(80vh, 700px)' }"
+    class="tag-manager-modal"
     :mask-closable="true"
     :auto-focus="isCompact ? false : undefined"
     @update:show="$emit('update:show', $event)"
   >
-    <n-space vertical :size="isCompact ? 10 : 16" style="height: 100%;" :class="{ 'tag-manager__body--compact': isCompact }">
+    <div class="tag-manager__body" :class="{ 'tag-manager__body--compact': isCompact }">
       <!-- 搜索栏和统计 -->
-      <n-space justify="space-between" align="center" item-class="tag-manager__toolbar-item" :class="{ 'tag-manager__toolbar--compact': isCompact }">
+      <div class="tag-manager__toolbar" :class="{ 'tag-manager__toolbar--compact': isCompact }">
         <n-input
           class="tag-manager__search"
           v-model:value="searchQuery"
           :placeholder="t('favorites.manager.tagManager.searchPlaceholder')"
           clearable
-          style="flex: 1; max-width: 300px;"
         >
           <template #prefix>
             <n-icon><Search /></n-icon>
           </template>
         </n-input>
-        <n-space class="tag-manager__summary" align="center" :size="12">
-          <n-text depth="3">
+        <div class="tag-manager__summary">
+          <n-text depth="3" class="tag-manager__count">
             {{ t('favorites.manager.tagManager.totalTags', { count: filteredTags.length }) }}
           </n-text>
           <n-button type="primary" size="small" @click="handleAdd">
             {{ t('favorites.manager.tagManager.add') }}
           </n-button>
-        </n-space>
-      </n-space>
+        </div>
+      </div>
 
       <!-- Both presentations use the same loaded rows and CRUD handlers. -->
       <div v-if="isCompact" class="tag-manager__mobile-list" :aria-busy="loading">
@@ -50,7 +49,7 @@
               </n-text>
             </button>
             <n-dropdown trigger="click" :options="mobileActions" @select="handleMobileAction($event, tag)">
-              <n-button quaternary :aria-label="`${t('favorites.manager.tagManager.actions')}: ${tag.name}`">
+              <n-button quaternary size="small" class="tag-manager__menu" :aria-label="`${t('favorites.manager.tagManager.actions')}: ${tag.name}`">
                 <template #icon><n-icon><DotsVertical /></n-icon></template>
               </n-button>
             </n-dropdown>
@@ -77,7 +76,7 @@
         :max-height="450"
         striped
       />
-    </n-space>
+    </div>
 
     <!-- 新增标签对话框 -->
     <n-modal
@@ -510,23 +509,52 @@ watch(() => props.show, (newShow) => {
 </script>
 
 <style scoped>
-.tag-manager__toolbar--compact {
-  gap: 8px !important;
+:global(.n-card.tag-manager-modal) {
+  width: min(90vw, 900px);
+  height: min(80vh, 700px);
 }
 
-.tag-manager__toolbar--compact :deep(.tag-manager__toolbar-item) {
-  flex: 1 1 100%;
-  width: 100%;
-  min-width: 0;
+.tag-manager__body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: var(--ui-space-4);
+}
+
+.tag-manager__body--compact {
+  gap: var(--ui-space-3);
+}
+
+.tag-manager__toolbar,
+.tag-manager__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+
+.tag-manager__toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.tag-manager__search {
+  flex: 1 1 auto;
+  max-width: 300px;
+}
+
+.tag-manager__toolbar--compact {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ui-space-2);
 }
 
 .tag-manager__toolbar--compact .tag-manager__search {
-  max-width: none !important;
+  max-width: none;
 }
 
 .tag-manager__toolbar--compact .tag-manager__summary {
   width: 100%;
-  justify-content: space-between !important;
+  justify-content: space-between;
 }
 
 .tag-manager__mobile-list {
@@ -536,9 +564,25 @@ watch(() => props.show, (newShow) => {
 .tag-manager__row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--n-border-color);
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+}
+
+.tag-manager__row + .tag-manager__row {
+  margin-top: var(--ui-space-2);
+}
+
+.tag-manager__row:hover,
+.tag-manager__row:focus-within {
+  border-color: var(--ui-border-strong);
+}
+
+.tag-manager__menu {
+  min-width: 40px;
+  min-height: 40px;
 }
 
 .tag-manager__row-main {
@@ -547,7 +591,7 @@ watch(() => props.show, (newShow) => {
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: var(--ui-space-1);
   border: 0;
   background: transparent;
   color: inherit;
@@ -558,15 +602,18 @@ watch(() => props.show, (newShow) => {
 
 .tag-manager__name {
   overflow-wrap: anywhere;
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-base);
   font-weight: 500;
 }
 
 .tag-manager__count {
-  font-size: 12px;
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
 }
 
 .tag-manager__pagination {
   justify-content: center;
-  padding: 16px 0 4px;
+  padding: var(--ui-space-4) 0 var(--ui-space-1);
 }
 </style>

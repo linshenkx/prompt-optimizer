@@ -71,6 +71,31 @@ describe('HistoryDrawer mobile flow', () => {
     wrapper.unmount()
   })
 
+  it('keeps desktop selection in sync with search and deletion', async () => {
+    compact.value = false
+    const first = chain('first')
+    const second = chain('second')
+    const wrapper = mountHistory([first, second])
+    try {
+      const selected = () => wrapper.get('.history-chain[aria-pressed="true"]').text()
+      expect(selected()).toContain('first original')
+      await wrapper.findAll('.history-chain')[1]!.trigger('click')
+      expect(wrapper.get('.history-record .history-prompt').text()).toBe('second latest answer')
+      const search = wrapper.get('input')
+      await search.setValue('first answer')
+      expect(selected()).toContain('second original')
+      await search.setValue('first original')
+      expect(selected()).toContain('first original')
+      await search.setValue('missing')
+      expect(wrapper.find('.history-empty').exists()).toBe(true)
+      await search.setValue('')
+      await wrapper.get('.history-detail-header button').trigger('click')
+      expect(wrapper.emitted('deleteChain')).toEqual([['first']])
+      await wrapper.setProps({ history: [second] })
+      expect(selected()).toContain('second original')
+    } finally { wrapper.unmount() }
+  })
+
   it('keeps desktop version actions and emits the same reuse contract', async () => {
     compact.value = false
     const history = chain('desktop')

@@ -7,12 +7,12 @@
       {{ t('updater.title') }}
     </template>
 
-    <NSpace vertical :size="16">
-      <NCard size="small" embedded>
+    <div class="updater-sections">
+      <NCard size="small" embedded class="updater-card">
         <template #header>
-          <NText depth="3">{{ t('updater.currentVersion') }}</NText>
+          <NText depth="3" class="updater-caption">{{ t('updater.currentVersion') }}</NText>
         </template>
-        <div class="flex items-center justify-between">
+        <div class="updater-row">
           <NText v-if="state.currentVersion" strong>v{{ state.currentVersion }}</NText>
           <NText v-else type="error">{{ t('updater.versionLoadFailed') }}</NText>
         </div>
@@ -40,11 +40,11 @@
         {{ state.releasePageError }}
       </NAlert>
 
-      <NCard v-if="state.stableVersion" size="small" embedded>
+      <NCard v-if="state.stableVersion" size="small" embedded class="updater-card">
         <template #header>
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2 min-w-0">
-              <NText>{{ t('updater.latestStableVersion') }}</NText>
+          <div class="updater-row">
+            <div class="updater-heading">
+              <NText class="ui-panel-title">{{ t('updater.latestStableVersion') }}</NText>
               <NTag type="success" size="small">{{ t('updater.stable') }}</NTag>
             </div>
             <NTag v-if="state.isStableVersionIgnored" size="small">
@@ -56,7 +56,7 @@
           </div>
         </template>
 
-        <div class="flex items-center justify-between gap-3">
+        <div class="updater-row">
           <NText strong>v{{ state.stableVersion }}</NText>
           <NSpace :size="8" align="center" justify="end">
             <NButton
@@ -101,11 +101,11 @@
         </div>
       </NCard>
 
-      <NCard v-if="state.prereleaseVersion" size="small" embedded>
+      <NCard v-if="state.prereleaseVersion" size="small" embedded class="updater-card">
         <template #header>
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2 min-w-0">
-              <NText>{{ t('updater.latestPrereleaseVersion') }}</NText>
+          <div class="updater-row">
+            <div class="updater-heading">
+              <NText class="ui-panel-title">{{ t('updater.latestPrereleaseVersion') }}</NText>
               <NTag type="warning" size="small">{{ t('updater.prerelease') }}</NTag>
             </div>
             <NTag v-if="state.isPrereleaseVersionIgnored" size="small">
@@ -117,7 +117,7 @@
           </div>
         </template>
 
-        <div class="flex items-center justify-between gap-3">
+        <div class="updater-row">
           <NText strong>v{{ state.prereleaseVersion }}</NText>
           <NSpace :size="8" align="center" justify="end">
             <NButton
@@ -162,16 +162,16 @@
         </div>
       </NCard>
 
-      <NCard v-else-if="!state.isCheckingUpdate && state.stableVersion" size="small" embedded>
+      <NCard v-else-if="!state.isCheckingUpdate && state.stableVersion" size="small" embedded class="updater-card">
         <template #header>
-          <div class="flex items-center gap-2">
-            <NText>{{ t('updater.latestPrereleaseVersion') }}</NText>
+          <div class="updater-heading">
+            <NText class="ui-panel-title">{{ t('updater.latestPrereleaseVersion') }}</NText>
             <NTag type="warning" size="small">{{ t('updater.prerelease') }}</NTag>
           </div>
         </template>
         <NSpace vertical :size="4">
-          <NText depth="3">{{ t('updater.noPrereleaseAvailable') }}</NText>
-          <NText depth="3">{{ t('updater.latestIsStable') }}</NText>
+          <NText depth="3" class="updater-caption">{{ t('updater.noPrereleaseAvailable') }}</NText>
+          <NText depth="3" class="updater-caption">{{ t('updater.latestIsStable') }}</NText>
         </NSpace>
       </NCard>
 
@@ -184,7 +184,7 @@
         type="error"
         :show-icon="true"
       >
-        <div class="flex flex-col gap-2">
+        <div class="updater-message">
           <NText strong>{{ t('updater.checkFailed') }}</NText>
           <div class="whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
             {{ state.lastCheckMessage }}
@@ -199,7 +199,7 @@
         closable
         @close="state.downloadMessage = null"
       >
-        <div class="flex flex-col gap-2">
+        <div class="updater-message">
           <NText strong>{{ downloadMessageTitle }}</NText>
           <div class="whitespace-pre-wrap break-words">
             {{ state.downloadMessage.content }}
@@ -213,16 +213,16 @@
         </template>
       </NSpin>
 
-      <div v-if="state.isDownloading && !isManualUpdateMode" class="space-y-2">
-        <NText depth="3">{{ t('updater.downloading') }}</NText>
-        <div v-if="state.downloadProgress" class="space-y-2">
+      <div v-if="state.isDownloading && !isManualUpdateMode" class="updater-message">
+        <NText depth="3" class="updater-caption">{{ t('updater.downloading') }}</NText>
+        <div v-if="state.downloadProgress" class="updater-message">
           <NProgress
             :percentage="Math.round(state.downloadProgress.percent)"
             status="info"
             :show-indicator="false"
             :height="8"
           />
-          <NText depth="3" class="text-sm">
+          <NText depth="3" class="updater-caption">
             {{ Math.round(state.downloadProgress.percent) }}%
             ({{ formatBytes(state.downloadProgress.transferred) }} / {{ formatBytes(state.downloadProgress.total) }})
           </NText>
@@ -230,9 +230,9 @@
       </div>
 
       <NAlert v-if="state.isDownloaded && !isManualUpdateMode" type="success" :show-icon="true">
-        <div class="flex flex-col gap-2">
+        <div class="updater-message">
           <NText strong>{{ t('updater.downloadComplete') }}</NText>
-          <NText depth="3">{{ t('updater.clickInstallToRestart') }}</NText>
+          <NText depth="3" class="updater-caption">{{ t('updater.clickInstallToRestart') }}</NText>
           <div class="pt-2">
             <NButton type="primary" @click="handleInstallUpdate">
               {{ t('updater.installAndRestart') }}
@@ -240,10 +240,10 @@
           </div>
         </div>
       </NAlert>
-    </NSpace>
+    </div>
 
     <template #footer>
-      <div class="flex justify-between w-full">
+      <div class="updater-footer">
         <NButton @click="$emit('update:modelValue', false)" type="default" size="medium">
           {{ t('common.close') }}
         </NButton>
@@ -409,3 +409,56 @@ const formatBytes = (bytes: number) => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
 }
 </script>
+
+<style scoped>
+.updater-sections,
+.updater-message {
+  display: flex;
+  flex-direction: column;
+}
+
+.updater-sections {
+  gap: var(--ui-space-4);
+}
+
+.updater-message {
+  gap: var(--ui-space-2);
+}
+
+.updater-card {
+  background: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.updater-heading,
+.updater-row,
+.updater-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+.updater-heading {
+  min-width: 0;
+}
+
+.updater-row,
+.updater-footer {
+  justify-content: space-between;
+}
+
+.updater-row {
+  gap: var(--ui-space-3);
+}
+
+.updater-footer {
+  width: 100%;
+}
+
+.updater-caption {
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+}
+</style>

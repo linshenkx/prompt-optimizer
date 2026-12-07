@@ -15,15 +15,25 @@ const readPickerSource = () =>
   )
 
 describe('image multiimage input UI guards', () => {
-  it('reuses the image2image split workspace skeleton instead of a custom page layout', () => {
+  it('reuses the shared WorkspaceSplitShell split workspace skeleton instead of a custom page layout', () => {
     const source = readWorkspaceSource()
+    const image2ImageSource = readFileSync(
+      resolve(process.cwd(), 'src/components/image-mode/ImageImage2ImageWorkspace.vue'),
+      'utf8',
+    )
+    const splitShellSource = readFileSync(
+      resolve(process.cwd(), 'src/components/common/WorkspaceSplitShell.vue'),
+      'utf8',
+    )
 
-    expect(source).toMatch(/ref="splitRootRef"/)
+    expect(source).toMatch(/<WorkspaceSplitShell/)
+    expect(image2ImageSource).toMatch(/<WorkspaceSplitShell/)
+    expect(splitShellSource).toMatch(/ref="splitRootRef"/)
     // Keep the desktop split contract without forbidding a compact layout branch.
-    expect(source).toContain('`${mainSplitLeftPct}% 12px 1fr`')
-    expect(source).toMatch(/class="split-divider"/)
-    expect(source).toMatch(/@pointerdown="onSplitPointerDown"/)
-    expect(source).toMatch(/@keydown="onSplitKeydown"/)
+    expect(splitShellSource).toContain('`${mainSplitLeftPct}% 12px 1fr`')
+    expect(splitShellSource).toMatch(/class="split-divider"/)
+    expect(splitShellSource).toMatch(/@pointerdown="onSplitPointerDown"/)
+    expect(splitShellSource).toMatch(/@keydown="onSplitKeydown"/)
   })
 
   it('uses the shared ReferenceImagePicker card-style upload surface across image and video workspaces', () => {

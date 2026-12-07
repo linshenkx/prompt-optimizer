@@ -1,14 +1,9 @@
 <template>
-  <NModal
+  <ManagementModalShell
     :show="show"
+    :title="t('templateManager.title')"
     compact-class="template-manager--compact"
     :auto-focus="!isCompact"
-    preset="card"
-    :style="{ width: '90vw', maxWidth: '1200px' }"
-    :title="t('templateManager.title')"
-    size="large"
-    :bordered="false"
-    :segmented="true"
     @update:show="(value: boolean) => !value && close()"
   >
     <template #header-extra>
@@ -22,7 +17,6 @@
       </NSpace>
     </template>
 
-    <!-- 类型切换：一行网格自动分两行，每行三列，按钮全宽（更易扩展） -->
     <MobileTemplateList
       v-if="isCompact"
       v-model:category="currentCategory"
@@ -37,238 +31,170 @@
       @migrate="showMigrationDialog"
       @delete="template => confirmDelete(template.id)"
     />
-    <NGrid v-else class="compact-template-categories" :cols="3" :x-gap="8" :y-gap="8">
-      <NGridItem>
-        <NButton block :type="currentCategory==='system-optimize' ? 'primary' : 'default'" @click="currentCategory='system-optimize'">
-          <template #icon><CategoryTarget /></template>
-          {{ t('templateManager.optimizeTemplates') }}
-        </NButton>
-      </NGridItem>
-      <NGridItem>
-        <NButton block :type="currentCategory==='user-optimize' ? 'primary' : 'default'" @click="currentCategory='user-optimize'">
-          <template #icon><CategoryUser /></template>
-          {{ t('templateManager.userOptimizeTemplates') }}
-        </NButton>
-      </NGridItem>
-      <NGridItem>
-        <NButton
-          block
-          :type="(currentCategory==='basic-system-iterate' || currentCategory==='basic-user-iterate') ? 'primary' : 'default'"
-          @click="currentCategory = props.basicSubMode === 'system' ? 'basic-system-iterate' : 'basic-user-iterate'"
-        >
-          <template #icon><CategoryRefreshCw /></template>
-          {{ t('templateManager.iterateTemplates') }}
-        </NButton>
-      </NGridItem>
-
-      <NGridItem>
-        <NButton block :type="currentCategory==='context-system-optimize' ? 'primary' : 'default'" @click="currentCategory='context-system-optimize'">
-          <template #icon><CategoryTarget /></template>
-          {{ t('templateManager.optimizeTemplatesContext') }}
-        </NButton>
-      </NGridItem>
-      <NGridItem>
-        <NButton block :type="currentCategory==='context-user-optimize' ? 'primary' : 'default'" @click="currentCategory='context-user-optimize'">
-          <template #icon><CategoryUser /></template>
-          {{ t('templateManager.userOptimizeTemplatesContext') }}
-        </NButton>
-      </NGridItem>
-      <NGridItem>
-        <NButton block :type="currentCategory==='context-iterate' ? 'primary' : 'default'" @click="currentCategory='context-iterate'">
-          <template #icon><CategoryRefreshCw /></template>
-          {{ t('templateManager.iterateTemplatesContext') }}
-        </NButton>
-      </NGridItem>
-
-      <!-- 图像 · 文生图 -->
-      <NGridItem>
-        <NButton block :type="currentCategory==='image-text2image-optimize' ? 'primary' : 'default'" @click="currentCategory='image-text2image-optimize'">
-          <template #icon><CategoryImage /></template>
-          {{ t('templateManager.imageText2ImageTemplates') }}
-        </NButton>
-      </NGridItem>
-      <!-- 图像 · 图生图 -->
-      <NGridItem>
-        <NButton block :type="currentCategory==='image-image2image-optimize' ? 'primary' : 'default'" @click="currentCategory='image-image2image-optimize'">
-          <template #icon><CategoryCamera /></template>
-          {{ t('templateManager.imageImage2ImageTemplates') }}
-        </NButton>
-      </NGridItem>
-      <!-- 图像 · 迭代 -->
-      <NGridItem>
-        <NButton block :type="currentCategory==='image-iterate' ? 'primary' : 'default'" @click="currentCategory='image-iterate'">
-          <template #icon><CategoryRefreshCw /></template>
-          {{ t('templateManager.imageIterateTemplates') }}
-        </NButton>
-      </NGridItem>
-      <NGridItem>
-        <NButton block :type="currentCategory==='video-optimize' ? 'primary' : 'default'" @click="currentCategory='video-optimize'">
-          <template #icon><CategoryVideo /></template>
-          {{ t('templateManager.videoOptimizeTemplates') }}
-        </NButton>
-      </NGridItem>
-      <NGridItem>
-        <NButton block :type="currentCategory==='video-iterate' ? 'primary' : 'default'" @click="currentCategory='video-iterate'">
-          <template #icon><CategoryRefreshCw /></template>
-          {{ t('templateManager.videoIterateTemplates') }}
-        </NButton>
-      </NGridItem>
-    </NGrid>
-
-    <!-- 模板列表 -->
-    <NSpace v-if="!isCompact" vertical :size="16" style="margin-top: 16px;">
-      <NSpace justify="space-between" align="center">
-        <NSpace align="center">
-          <NH3 style="margin: 0;">{{ getCurrentCategoryLabel() }}</NH3>
-          <NTag type="info" size="small">
-            {{ t('templateManager.templateCount', { count: filteredTemplates.length }) }}
-          </NTag>
-        </NSpace>
-        <NButton
-          type="primary"
-          @click="showAddForm = true"
-          ghost
-        >
-          <template #icon>
-            <UiFilePlus2 />
-          </template>
-          {{ t('templateManager.addTemplate') }}
-        </NButton>
-      </NSpace>
-      
-      <NScrollbar style="max-height: 60vh;">
-        <NSpace vertical :size="12">
-          <NCard
-            v-for="template in filteredTemplates"
-            :key="template.id"
-            hoverable
-            :style="{
-              opacity: getSelectedTemplateId() === template.id ? 0.7 : 1,
-              transform: getSelectedTemplateId() === template.id ? 'scale(0.99)' : 'scale(1)',
-              cursor: getSelectedTemplateId() !== template.id ? 'pointer' : 'default'
-            }"
-            @click="getSelectedTemplateId() !== template.id && selectTemplate(template)"
+    <div v-else class="desktop-template-workspace">
+      <nav class="compact-template-categories" :aria-label="t('nav.templates')">
+        <div v-for="group in categoryGroups" :key="group.heading" class="template-category-group">
+          <h3>{{ t(group.heading) }}</h3>
+          <NButton
+            v-for="category in group.options.filter(option => !option.mobileOnly)"
+            :key="category.value"
+            block
+            quaternary
+            size="small"
+            class="template-category-button"
+            :aria-pressed="category.active ?? (currentCategory === category.value)"
+            @click="currentCategory = category.value"
           >
-            <template #header>
-              <NSpace justify="space-between" align="center">
-                <NSpace vertical :size="4">
+            <template #icon><component :is="category.icon" /></template>
+            {{ category.label }}
+          </NButton>
+        </div>
+      </nav>
+      <div class="desktop-template-list">
+        <NSpace justify="space-between" align="center" class="desktop-template-list-header">
+          <NSpace align="center">
+            <NH3 class="desktop-template-list-heading">{{ getCurrentCategoryLabel() }}</NH3>
+            <NTag type="info" size="small">
+              {{ t('templateManager.templateCount', { count: filteredTemplates.length }) }}
+            </NTag>
+          </NSpace>
+          <NButton
+            type="primary"
+            size="small"
+            @click="showAddForm = true"
+          >
+            <template #icon>
+              <UiFilePlus2 />
+            </template>
+            {{ t('templateManager.addTemplate') }}
+          </NButton>
+        </NSpace>
+
+        <NScrollbar class="desktop-template-list-scroll">
+          <NSpace vertical :size="8">
+            <NCard
+              v-for="template in filteredTemplates"
+              :key="template.id"
+              size="small"
+              class="desktop-template-card"
+              :class="{ 'desktop-template-card--selected': getSelectedTemplateId() === template.id }"
+              @click="getSelectedTemplateId() !== template.id && selectTemplate(template)"
+            >
+              <template #header>
+                <div class="desktop-template-summary">
                   <NText strong>{{ template.name }}</NText>
-                  <NText depth="3" style="font-size: 14px;">
+                  <NText depth="3" class="desktop-template-description" :title="template.metadata.description">
                     {{ template.metadata.description || t('common.noDescription') }}
                   </NText>
-                  <NText depth="3" style="font-size: 12px;">
-                    {{ t('common.lastModified') }}: {{ formatDate(template.metadata.lastModified) }}
-                  </NText>
+                </div>
+              </template>
+
+              <template #header-extra>
+                <NSpace @click.stop>
+                  <!-- 查看按钮 -->
+                  <NButton
+                    v-if="template.isBuiltin"
+                    size="small"
+                    quaternary
+                    @click="viewTemplate(template)"
+                  >
+                    <template #icon>
+                      <UiEye />
+                    </template>
+                    {{ t('template.view') }}
+                  </NButton>
+
+                  <!-- 编辑按钮 -->
+                  <NButton
+                    v-if="!template.isBuiltin"
+                    size="small"
+                    quaternary
+                    @click="editTemplate(template)"
+                  >
+                    <template #icon>
+                      <UiSquarePen />
+                    </template>
+                    {{ t('common.edit') }}
+                  </NButton>
+
+                  <!-- 复制按钮 -->
+                  <NButton
+                    v-if="template.isBuiltin"
+                    size="small"
+                    quaternary
+                    @click="copyTemplate(template)"
+                  >
+                    <template #icon>
+                      <UiCopy />
+                    </template>
+                    {{ t('templateManager.copyTemplate') }}
+                  </NButton>
+
+                  <!-- 迁移按钮 -->
+                  <NButton
+                    v-if="!template.isBuiltin && isStringTemplate(template)"
+                    size="small"
+                    quaternary
+                    @click="showMigrationDialog(template)"
+                    :title="t('templateManager.convertToAdvanced')"
+                  >
+                    <template #icon>
+                      <UiArrowLeftRight />
+                    </template>
+                    {{ t('templateManager.migrate') }}
+                  </NButton>
+
+                  <!-- 删除按钮 -->
+                  <NButton
+                    v-if="!template.isBuiltin"
+                    size="small"
+                    type="error"
+                    quaternary
+                    @click="confirmDelete(template.id)"
+                  >
+                    <template #icon>
+                      <UiTrash2 />
+                    </template>
+                    {{ t('common.delete') }}
+                  </NButton>
                 </NSpace>
-              </NSpace>
-            </template>
-            
-            <template #header-extra>
-              <NSpace @click.stop>
-                <!-- 查看按钮 -->
-                <NButton
-                  v-if="template.isBuiltin"
-                  size="small"
-                  quaternary
-                  @click="viewTemplate(template)"
-                >
-                  <template #icon>
-                    <UiEye />
-                  </template>
-                  {{ t('template.view') }}
-                </NButton>
-                
-                <!-- 编辑按钮 -->
-                <NButton
-                  v-if="!template.isBuiltin"
-                  size="small"
-                  quaternary
-                  @click="editTemplate(template)"
-                >
-                  <template #icon>
-                    <UiSquarePen />
-                  </template>
-                  {{ t('common.edit') }}
-                </NButton>
-                
-                <!-- 复制按钮 -->
-                <NButton
-                  v-if="template.isBuiltin"
-                  size="small"
-                  quaternary
-                  @click="copyTemplate(template)"
-                >
-                  <template #icon>
-                    <UiCopy />
-                  </template>
-                  {{ t('templateManager.copyTemplate') }}
-                </NButton>
-                
-                <!-- 迁移按钮 -->
-                <NButton
-                  v-if="!template.isBuiltin && isStringTemplate(template)"
-                  size="small"
-                  quaternary
-                  @click="showMigrationDialog(template)"
-                  :title="t('templateManager.convertToAdvanced')"
-                >
-                  <template #icon>
-                    <UiArrowLeftRight />
-                  </template>
-                  {{ t('templateManager.migrate') }}
-                </NButton>
-                
-                <!-- 删除按钮 -->
-                <NButton
-                  v-if="!template.isBuiltin"
-                  size="small"
-                  type="error"
-                  quaternary
-                  @click="confirmDelete(template.id)"
-                >
-                  <template #icon>
-                    <UiTrash2 />
-                  </template>
-                  {{ t('common.delete') }}
-                </NButton>
-              </NSpace>
-            </template>
-            
-            <!-- 模板标签 -->
-            <NSpace>
-              <NTag
-                :type="template.isBuiltin ? 'primary' : 'default'"
-                size="small"
-              >
-                {{ template.isBuiltin ? t('common.builtin') : t('common.custom') }}
-              </NTag>
-              <NTag
-                :type="TemplateProcessor.isSimpleTemplate(template) ? 'info' : 'warning'"
-                size="small"
-              >
-                {{ TemplateProcessor.isSimpleTemplate(template) 
-                  ? `${t('templateManager.simpleTemplate')}`
-                  : `${t('templateManager.advancedTemplate')}`
-                }}
-              </NTag>
-              <NTag
-                v-if="getSelectedTemplateId() === template.id"
-                type="success"
-                size="small"
-              >
-                {{ t('template.selected') }}
-              </NTag>
-            </NSpace>
-            
-            <!-- 左侧颜色条 -->
-            <div 
-              class="absolute top-0 left-0 w-1 h-full rounded-l-lg"
-              :class="template.metadata.templateType === 'optimize' ? 'bg-blue-500' : 'bg-purple-500'"
-            ></div>
-          </NCard>
-        </NSpace>
-      </NScrollbar>
-    </NSpace>
+              </template>
+
+              <!-- 模板标签 -->
+              <div class="desktop-template-details">
+                <NSpace :size="6">
+                  <NTag
+                    :type="template.isBuiltin ? 'primary' : 'default'"
+                    size="small"
+                  >
+                    {{ template.isBuiltin ? t('common.builtin') : t('common.custom') }}
+                  </NTag>
+                  <NTag
+                    :type="TemplateProcessor.isSimpleTemplate(template) ? 'info' : 'warning'"
+                    size="small"
+                  >
+                    {{ TemplateProcessor.isSimpleTemplate(template)
+                      ? `${t('templateManager.simpleTemplate')}`
+                      : `${t('templateManager.advancedTemplate')}`
+                    }}
+                  </NTag>
+                  <NTag
+                    v-if="getSelectedTemplateId() === template.id"
+                    type="success"
+                    size="small"
+                  >
+                    {{ t('template.selected') }}
+                  </NTag>
+                </NSpace>
+                <NText depth="3" class="desktop-template-meta">
+                  {{ t('common.lastModified') }}: {{ formatDate(template.metadata.lastModified) }}
+                </NText>
+              </div>
+            </NCard>
+          </NSpace>
+        </NScrollbar>
+      </div>
+    </div>
 
     <!-- 查看/编辑模态框 -->
     <NModal
@@ -277,7 +203,8 @@
       compact-class="template-editor-modal--compact"
       :auto-focus="!isCompact"
       preset="card"
-      :style="{ width: '90vw', maxWidth: '1200px' }"
+      :style="isCompact ? { width: '90vw', maxWidth: '1200px' } : { width: '90vw', maxWidth: '1200px', height: 'min(82vh, 820px)' }"
+    :content-style="isCompact ? undefined : 'display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: auto;'"
       :title="isCompact && viewingTemplate ? viewingTemplate.name : getEditModalTitle()"
       size="large"
       :bordered="false"
@@ -553,7 +480,8 @@
     <NModal
       :show="showSyntaxGuide"
       preset="card"
-      :style="{ width: '90vw', maxWidth: '1200px' }"
+      :style="isCompact ? { width: '90vw', maxWidth: '1200px' } : { width: '90vw', maxWidth: '1200px', height: 'min(82vh, 820px)' }"
+    :content-style="isCompact ? undefined : 'display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: auto;'"
       :title="t('templateManager.syntaxGuide')"
       size="large"
       :bordered="false"
@@ -650,12 +578,13 @@
         </NSpace>
       </template>
     </NModal>
-  </NModal>
+  </ManagementModalShell>
 </template>
 
 <script setup lang="ts">
 import { Target as CategoryTarget, User as CategoryUser, RefreshCw as CategoryRefreshCw, Image as CategoryImage, Camera as CategoryCamera, Video as CategoryVideo, CircleHelp as UiCircleHelp, FilePlus2 as UiFilePlus2, Eye as UiEye, SquarePen as UiSquarePen, Copy as UiCopy, ArrowLeftRight as UiArrowLeftRight, Trash2 as UiTrash2, Maximize2 as UiMaximize2, Plus as UiPlus, ChevronUp as UiChevronUp, ChevronDown as UiChevronDown, X as UiX } from '@lucide/vue'
 import NModal from "./common/AdaptiveModal.vue"
+import ManagementModalShell from "./common/ManagementModalShell.vue"
 import DocHelpButton from "./common/DocHelpButton.vue"
 import MobileTemplateList from './templates/MobileTemplateList.vue'
 import MobileTemplateEditor from './templates/MobileTemplateEditor.vue'
@@ -669,7 +598,7 @@ import {
    NCard, NButton, NTag, NInput,
   NSelect, NSpace, NText, NH3, NH4, NScrollbar,
   NCode,
-  NGrid, NGridItem, NEl
+  NEl
 } from 'naive-ui'
 import { TemplateProcessor, type Template, type MessageTemplate, type ITemplateManager, TemplateLanguageService } from '@prompt-optimizer/core'
 import { useConfirmDialog } from '../composables/ui/useConfirmDialog'
@@ -1499,20 +1428,40 @@ const close = () => {
   emit('update:show', false)
   emit('close')
 }
-const mobileCategoryOptions = computed(() => [
-  { value: 'system-optimize', label: t('templateManager.optimizeTemplates') },
-  { value: 'user-optimize', label: t('templateManager.userOptimizeTemplates') },
-  { value: props.basicSubMode === 'system' ? 'basic-system-iterate' : 'basic-user-iterate', label: t('templateManager.iterateTemplates') },
-  { value: 'context-system-optimize', label: t('templateManager.optimizeTemplatesContext') },
-  { value: 'context-user-optimize', label: t('templateManager.userOptimizeTemplatesContext') },
-  { value: 'context-iterate', label: t('templateManager.iterateTemplatesContext') },
-  { value: 'image-text2image-optimize', label: t('templateManager.imageText2ImageTemplates') },
-  { value: 'image-image2image-optimize', label: t('templateManager.imageImage2ImageTemplates') },
-  { value: 'image-multiimage-optimize', label: t('imageMode.multiimage') },
-  { value: 'image-iterate', label: t('templateManager.imageIterateTemplates') },
-  { value: 'video-optimize', label: t('templateManager.videoOptimizeTemplates') },
-  { value: 'video-iterate', label: t('templateManager.videoIterateTemplates') },
+interface TemplateCategory {
+  value: string
+  label: string
+  icon: typeof CategoryTarget
+  mobileOnly?: boolean
+  active?: boolean
+}
+
+const categoryGroups = computed<{ heading: string; options: TemplateCategory[] }[]>(() => [
+  { heading: 'nav.basicMode', options: [
+    { value: 'system-optimize', label: t('templateManager.optimizeTemplates'), icon: CategoryTarget },
+    { value: 'user-optimize', label: t('templateManager.userOptimizeTemplates'), icon: CategoryUser },
+    { value: props.basicSubMode === 'system' ? 'basic-system-iterate' : 'basic-user-iterate', label: t('templateManager.iterateTemplates'), icon: CategoryRefreshCw,
+      active: currentCategory.value === 'basic-system-iterate' || currentCategory.value === 'basic-user-iterate' },
+  ] },
+  { heading: 'nav.contextMode', options: [
+    { value: 'context-system-optimize', label: t('templateManager.optimizeTemplatesContext'), icon: CategoryTarget },
+    { value: 'context-user-optimize', label: t('templateManager.userOptimizeTemplatesContext'), icon: CategoryUser },
+    { value: 'context-iterate', label: t('templateManager.iterateTemplatesContext'), icon: CategoryRefreshCw },
+  ] },
+  { heading: 'nav.imageMode', options: [
+    { value: 'image-text2image-optimize', label: t('templateManager.imageText2ImageTemplates'), icon: CategoryImage },
+    { value: 'image-image2image-optimize', label: t('templateManager.imageImage2ImageTemplates'), icon: CategoryCamera },
+    { value: 'image-multiimage-optimize', label: t('imageMode.multiimage'), icon: CategoryImage, mobileOnly: true },
+    { value: 'image-iterate', label: t('templateManager.imageIterateTemplates'), icon: CategoryRefreshCw },
+  ] },
+  { heading: 'nav.videoMode', options: [
+    { value: 'video-optimize', label: t('templateManager.videoOptimizeTemplates'), icon: CategoryVideo },
+    { value: 'video-iterate', label: t('templateManager.videoIterateTemplates'), icon: CategoryRefreshCw },
+  ] },
 ])
+const mobileCategoryOptions = computed(() => categoryGroups.value.flatMap(group =>
+  group.options.map(({ value, label }) => ({ value, label })),
+))
 const mobileFilteredTemplates = computed(() => {
   const query = mobileSearch.value.trim().toLocaleLowerCase()
   if (!query) return filteredTemplates.value
@@ -1526,6 +1475,147 @@ const mobileFilteredTemplates = computed(() => {
 </script>
 
 <style scoped>
+.desktop-template-workspace {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: var(--ui-space-4);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.compact-template-categories {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  overflow-y: auto;
+  padding: var(--ui-space-2);
+  background: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+}
+
+.template-category-group {
+  display: grid;
+  gap: 2px;
+}
+
+.template-category-group h3 {
+  margin: var(--ui-space-1) var(--ui-space-2);
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.template-category-group :deep(.template-category-button) {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 30px;
+  padding: var(--ui-space-1) var(--ui-space-2);
+  text-align: start;
+  white-space: normal;
+}
+
+.template-category-group :deep(.template-category-button[aria-pressed="true"]) {
+  color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--ui-accent-border);
+}
+
+.desktop-template-list {
+  container-type: inline-size;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+
+.desktop-template-list-header {
+  flex: 0 0 auto;
+}
+
+.desktop-template-list-heading {
+  margin: 0;
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-lg);
+  font-weight: 600;
+}
+
+.desktop-template-list :deep(.desktop-template-list-scroll) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.desktop-template-card.n-card {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  cursor: pointer;
+}
+
+.desktop-template-list :deep(.desktop-template-card .n-card-header) {
+  padding: var(--ui-space-2) var(--ui-space-3) var(--ui-space-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--ui-space-2);
+}
+
+@container (max-width: 540px) {
+  .desktop-template-list :deep(.desktop-template-card .n-card-header) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.desktop-template-list :deep(.desktop-template-card .n-card__content) {
+  padding: 0 var(--ui-space-3) var(--ui-space-2);
+}
+
+.desktop-template-card.n-card:hover {
+  border-color: var(--ui-border-strong);
+}
+
+.desktop-template-card--selected.n-card {
+  background: var(--ui-surface-subtle);
+  border-color: var(--ui-border-strong);
+  cursor: default;
+}
+
+.desktop-template-summary {
+  display: grid;
+  gap: 2px;
+  font-size: var(--ui-text-base);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.desktop-template-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
+}
+
+.desktop-template-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1) var(--ui-space-2);
+}
+
+.desktop-template-meta {
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+  line-height: 1.5;
+}
+
 :global(.workspace-compact .template-manager--compact.adaptive-modal-page > .n-card-header),
 :global(.workspace-compact .template-editor-modal--compact.adaptive-modal-page > .n-card-header) {
   padding: 10px 12px;
@@ -1565,29 +1655,6 @@ const mobileFilteredTemplates = computed(() => {
   transform: scale(0.95);
 }
 
-/* 保持原有的滚动条样式 */
-.scroll-container {
-  max-height: 60vh;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(139, 92, 246, 0.3) transparent;
-}
-
-.scroll-container::-webkit-scrollbar {
-  width: 6px;
-}
-
-.scroll-container::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scroll-container::-webkit-scrollbar-thumb {
-  background-color: rgba(139, 92, 246, 0.3);
-  border-radius: 3px;
-}
-
-.scroll-container::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(139, 92, 246, 0.5);
-}
 /* 添加标签淡入淡出效果 */
 .fade-enter-active,
 .fade-leave-active {

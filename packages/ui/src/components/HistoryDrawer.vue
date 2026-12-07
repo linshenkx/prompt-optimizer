@@ -1,14 +1,10 @@
 <template>
-  <NModal
+  <ManagementModalShell
     :show="show"
-    compact-class="history-manager--compact"
-    :auto-focus="!isCompact"
-    preset="card"
-    :style="{ width: '90vw', maxWidth: '1200px', maxHeight: '85vh' }"
     :title="t('history.title')"
-    size="large"
-    :bordered="false"
-    :segmented="true"
+    compact-class="history-manager--compact"
+    :compact-style="{ width: '90vw', maxWidth: '1200px', maxHeight: '85vh' }"
+    :auto-focus="!isCompact"
     @update:show="(value: boolean) => !value && close()"
   >
     <template v-if="!isCompact" #header-extra>
@@ -57,190 +53,92 @@
           <NButton quaternary size="small" :aria-label="t('common.actions')"><template #icon><Ellipsis /></template></NButton>
         </NDropdown>
       </article>
-      <NEmpty v-if="!mobileHistory.length" :description="t('history.noHistory')" />
+      <StudioEmptyState v-if="!mobileHistory.length" :icon="History" :description="t('history.noHistory')" compact />
     </div>
-    <NScrollbar v-else style="max-height: 65vh;">
-      <NSpace vertical :size="16" v-if="sortedHistory && sortedHistory.length > 0">
-        <NCard
-          v-for="chain in filteredHistory"
-          :key="chain.chainId"
-          hoverable
-        >
-          <template #header>
-            <NSpace justify="space-between" align="center">
-              <NSpace align="center" :size="8">
-                <NText depth="3" style="font-size: 14px;">
-                  {{ t('common.createdAt') }} {{ formatDate(chain.rootRecord.timestamp) }}
-                </NText>
-                <!-- 功能模式标签 -->
-                <NTag
-                  :type="getFunctionModeTagType(chain.rootRecord.type)"
-                  size="small"
+    <div v-else class="desktop-history-body">
+      <template v-if="selectedChain">
+        <nav class="history-pane history-sidebar" :aria-label="t('history.title')">
+          <NScrollbar class="desktop-history-scroll">
+            <div class="history-chain-list">
+              <div v-for="chain in filteredHistory" :key="chain.chainId" class="history-list-row">
+                <button
+                  class="history-chain"
+                  type="button"
+                  :aria-pressed="chain.chainId === selectedChainId"
+                  @click="selectedChainId = chain.chainId"
                 >
-                  {{ getFunctionModeLabel(chain.rootRecord.type) }}
-                </NTag>
-                <!-- 优化模式标签 -->
-                <NTag
-                  v-if="chain.rootRecord.type === 'optimize'"
-                  type="info"
-                  size="small"
-                >
-                  {{ t('common.system') }}
-                </NTag>
-                <NTag
-                  v-if="chain.rootRecord.type === 'userOptimize'"
-                  type="success"
-                  size="small"
-                >
-                  {{ t('common.user') }}
-                </NTag>
-                <!-- 上下文模式优化标签 -->
-                <NTag
-                  v-if="isMessageOptimizationType(chain.rootRecord.type)"
-                  type="warning"
-                  size="small"
-                >
-                  {{ t('contextMode.optimizationMode.message') }}
-                </NTag>
-                <NTag
-                  v-if="chain.rootRecord.type === 'contextUserOptimize'"
-                  type="success"
-                  size="small"
-                >
-                  {{ t('contextMode.optimizationMode.variable') }}
-                </NTag>
-                <!-- 图像模式优化类型标签 -->
-                <NTag
-                  v-if="chain.rootRecord.type === 'text2imageOptimize'"
-                  type="success"
-                  size="small"
-                >
-                  {{ t('image.capability.text2image') }}
-                </NTag>
-                <NTag
-                  v-if="chain.rootRecord.type === 'image2imageOptimize'"
-                  type="warning"
-                  size="small"
-                >
-                  {{ t('image.capability.image2image') }}
-                </NTag>
-                <NTag
-                  v-if="chain.rootRecord.type === 'multiimageOptimize'"
-                  type="error"
-                  size="small"
-                >
-                  {{ t('imageMode.multiimage') }}
-                </NTag>
+                  <span class="history-chain-meta">
+                    <span class="history-mode">
+                      {{ getFunctionModeLabel(chain.rootRecord.type) }}
+                      <template v-if="chain.rootRecord.type !== 'videoOptimize'"> · {{ getMobileModeLabel(chain) }}</template>
+                    </span>
+                    <time>{{ formatDate(chain.currentRecord.timestamp) }}</time>
+                  </span>
+                  <span class="history-excerpt">{{ chain.rootRecord.originalPrompt }}</span>
+                  <span class="history-chain-footer">
+                    <span class="history-version">{{ t('common.version', { version: chain.versions.length }) }}</span>
+                  </span>
+                </button>
                 <SourceAssetBadge
                   v-if="getChainSource(chain)"
+                  class="history-list-source"
                   :source="getChainSource(chain)!"
                 />
-              </NSpace>
-              <NButton
-                @click="deleteChain(chain.chainId)"
-                size="small"
-                type="error"
-                quaternary
-                :title="$t('common.delete')"
-              >
-                {{ $t('common.delete') }}
-              </NButton>
-            </NSpace>
-          </template>
-          
-          <NText style="font-size: 14px; word-break: break-all;">
-            {{ chain.rootRecord.originalPrompt }}
-          </NText>
+              </div>
+            </div>
+          </NScrollbar>
+        </nav>
 
-          
-          <!-- 版本列表 -->
-          <NDivider style="margin: 16px 0;" />
-          <NSpace vertical :size="12">
-            <NCollapse
-              v-for="record in chain.versions.slice().reverse()"
-              :key="record.id"
-              :default-expanded-names="expandedVersions[record.id] ? [record.id] : []"
-              @update:expanded-names="(names: Array<string | number> | null) => expandedVersions[record.id] = Array.isArray(names) && names.includes(record.id)"
-            >
-              <NCollapseItem
-                :name="record.id"
-              >
-                <template #header>
-                  <NSpace align="center" :size="12" style="width: 100%;">
-                    <NText strong style="font-size: 14px;">
-                      {{ t('common.version', { version: record.version }) }}
-                    </NText>
-                    <NText depth="3" style="font-size: 12px;">
-                      {{ formatDate(record.timestamp) }}
-                    </NText>
-                    <NText depth="3" style="font-size: 12px;">
-                      {{ record.modelName || record.modelKey }}
-                    </NText>
-                    <NText 
-                      v-if="record.type === 'iterate' && record.iterationNote" 
-                      depth="3" 
-                      style="font-size: 12px;"
-                    >
-                      - {{ truncateText(record.iterationNote, 30) }}
-                    </NText>
-                  </NSpace>
-                </template>
-                
-                <template #header-extra>
-                  <NSpace @click.stop>
-                    <NTag
-                      v-if="record.type === 'iterate'"
-                      size="small"
-                      type="warning"
-                    >
-                      {{ t('common.iterate') }}
-                    </NTag>
-                    <NButton
-                      @click="reuse(record, chain)"
-                      size="small"
-                      quaternary
-                    >
-                      {{ t('common.use') }}
-                    </NButton>
-                  </NSpace>
-                </template>
-
-                <NSpace vertical :size="12">
-                  <div v-if="record.iterationNote">
-                    <NText strong style="font-size: 12px;">{{ $t('history.iterationNote') }}:</NText>
-                    <NText depth="3" style="font-size: 12px; margin-left: 8px;">{{ record.iterationNote }}</NText>
-                  </div>
-                  
-                  <div>
-                    <NText depth="3" style="font-size: 12px;">{{ $t('history.optimizedPrompt') }}:</NText>
-                    <NText style="font-size: 14px; white-space: pre-wrap; margin-top: 8px; display: block;">
-                      {{ record.optimizedPrompt }}
-                    </NText>
-                  </div>
-                  
-                  <div style="display: flex; justify-content: flex-end;">
-                    <NButton
-                      @click="reuse(record, chain)"
-                      size="small"
-                      type="primary"
-                      quaternary
-                    >
-                      {{ $t('history.useThisVersion') }}
-                    </NButton>
-                  </div>
-                </NSpace>
-              </NCollapseItem>
-            </NCollapse>
-          </NSpace>
-        </NCard>
-      </NSpace>
-      
-      <NEmpty v-else :description="$t('history.noHistory')">
-        <template #icon>
-          <History :size="48" />
-        </template>
-      </NEmpty>
-    </NScrollbar>
+        <section class="history-pane">
+          <NScrollbar :key="selectedChain.chainId" class="desktop-history-scroll">
+            <div class="history-detail">
+              <header class="history-detail-header">
+                <NTag size="small" :type="getFunctionModeTagType(selectedChain.rootRecord.type)">
+                  {{ getFunctionModeLabel(selectedChain.rootRecord.type) }}
+                </NTag>
+                <NTag v-if="selectedChain.rootRecord.type !== 'videoOptimize'" size="small" :bordered="false">
+                  {{ getMobileModeLabel(selectedChain) }}
+                </NTag>
+                <SourceAssetBadge v-if="getChainSource(selectedChain)" :source="getChainSource(selectedChain)!" />
+                <time>{{ t('common.createdAt') }} {{ formatDate(selectedChain.rootRecord.timestamp) }}</time>
+                <NButton size="small" type="error" quaternary @click="deleteChain(selectedChain.chainId)">
+                  {{ t('common.delete') }}
+                </NButton>
+              </header>
+              <section class="history-original">
+                <h3>{{ t('promptOptimizer.originalPrompt') }}</h3>
+                <p class="history-prompt">{{ selectedChain.rootRecord.originalPrompt }}</p>
+              </section>
+              <article v-for="record in selectedChain.versions.slice().reverse()" :key="record.id" class="history-record">
+                <header class="history-record-header">
+                  <span class="history-version">{{ t('common.version', { version: record.version }) }}</span>
+                  <NTag v-if="record.type === 'iterate'" size="small" type="warning" :bordered="false">
+                    {{ t('common.iterate') }}
+                  </NTag>
+                  <span>{{ record.modelName || record.modelKey }}</span>
+                  <time>{{ formatDate(record.timestamp) }}</time>
+                  <NButton
+                    size="small"
+                    :type="record.id === selectedChain.currentRecord.id ? 'primary' : 'default'"
+                    secondary
+                    @click="reuse(record, selectedChain)"
+                  >{{ t('common.use') }}</NButton>
+                </header>
+                <div class="history-record-content">
+                  <template v-if="record.iterationNote">
+                    <h3>{{ t('history.iterationNote') }}</h3>
+                    <p class="history-prompt">{{ record.iterationNote }}</p>
+                  </template>
+                  <h3>{{ t('history.optimizedPrompt') }}</h3>
+                  <p class="history-prompt">{{ record.optimizedPrompt }}</p>
+                </div>
+              </article>
+            </div>
+          </NScrollbar>
+        </section>
+      </template>
+      <StudioEmptyState v-else class="history-empty" :icon="History" :description="t('history.noHistory')" />
+    </div>
 
     <!-- A separate presentation layer keeps the list mounted, including its scroll position. -->
     <NModal
@@ -279,19 +177,20 @@
         </div>
       </template>
     </NModal>
-  </NModal>
+  </ManagementModalShell>
 </template>
 
 <script setup lang="ts">
 import { Search, History, Ellipsis } from '@lucide/vue'
 import OutputPlainText from './OutputPlainText.vue'
 import NModal from "./common/AdaptiveModal.vue"
+import ManagementModalShell from "./common/ManagementModalShell.vue"
+import StudioEmptyState from "./common/StudioEmptyState.vue"
 import { ref, watch, computed, type PropType } from 'vue'
 
 import { useI18n } from 'vue-i18n'
 import {
-   NScrollbar, NSpace, NCard, NText, NTag, NButton,
-  NDivider, NCollapse, NCollapseItem, NEmpty, NInput, NSelect, NDropdown
+  NScrollbar, NSpace, NText, NTag, NButton, NInput, NSelect, NDropdown
 } from 'naive-ui'
 import type { PromptRecord, PromptRecordChain } from '@prompt-optimizer/core'
 import { useConfirmDialog } from '../composables/ui/useConfirmDialog'
@@ -327,7 +226,7 @@ const emit = defineEmits<{
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _toast = useToast()
 const confirmDialog = useConfirmDialog()
-const expandedVersions = ref<Record<string, boolean>>({})
+const selectedChainId = ref<string | null>(null)
 const searchQuery = ref('')
 const mobileModeFilter = ref<string | null>(null)
 const mobileChainId = ref<string | null>(null)
@@ -382,10 +281,9 @@ const close = () => {
   emit('update:show', false)
 }
 
-// 修改排序后的历史记录计算属性，使用props.history而不是直接调用historyManager.getAllChains()
-// 按照最后修改时间排序，与getAllChains()保持一致
+
 const sortedHistory = computed(() => {
-  return props.history.sort((a, b) => b.currentRecord.timestamp - a.currentRecord.timestamp)
+  return props.history.slice().sort((a, b) => b.currentRecord.timestamp - a.currentRecord.timestamp)
 })
 
 const filteredHistory = computed(() => {
@@ -393,10 +291,8 @@ const filteredHistory = computed(() => {
   
   const query = searchQuery.value.toLowerCase()
   return sortedHistory.value.filter(chain => {
-    // 匹配原始提示词
     if (chain.rootRecord.originalPrompt.toLowerCase().includes(query)) return true
-    
-    // 匹配版本中的内容
+
     return chain.versions.some(record => {
       if (record.optimizedPrompt.toLowerCase().includes(query)) return true
       if (record.iterationNote && record.iterationNote.toLowerCase().includes(query)) return true
@@ -405,16 +301,11 @@ const filteredHistory = computed(() => {
   })
 })
 
-// 切换版本展开/收起状态
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const _toggleVersion = (recordId: string) => {
-  expandedVersions.value = {
-    ...expandedVersions.value,
-    [recordId]: !expandedVersions.value[recordId]
-  }
-}
+const selectedChain = computed(() =>
+  filteredHistory.value.find(chain => chain.chainId === selectedChainId.value) ?? filteredHistory.value[0]
+)
+watch(selectedChain, chain => { selectedChainId.value = chain?.chainId ?? null }, { immediate: true })
 
-// 清空历史记录
 const handleClear = async () => {
   const confirmed = await confirmDialog.warning({
     title: t('common.warning'),
@@ -425,14 +316,10 @@ const handleClear = async () => {
   if (!confirmed) return
 
   emit('clear')
-  // 不需要强制刷新，因为现在使用props.history
 }
 
-// 监听显示状态变化
 watch(() => props.show, (newShow) => {
   if (!newShow) {
-    // 关闭时重置所有展开状态和搜索词
-    expandedVersions.value = {}
     searchQuery.value = ''
     mobileModeFilter.value = null
     mobileChainId.value = null
@@ -454,22 +341,11 @@ const reuse = (record: PromptRecord, chain: PromptRecordChain) => {
   emit('update:show', false)
 }
 
-// 添加文本截断函数
-const truncateText = (text: string, maxLength: number) => {
-  if (text.length <= maxLength) return text;
-  return text.slice(0, maxLength) + '...'
-}
-
-const isMessageOptimizationType = (recordType: string) => {
-  return recordType === 'conversationMessageOptimize' || recordType === 'contextSystemOptimize'
-}
-
 const getChainSource = (chain: PromptRecordChain) => {
   const source = extractHistorySourceBinding(chain.rootRecord, chain)
   return resolveSourceAssetRef(source.origin, source.assetBinding)
 }
 
-// 获取功能模式标签类型
 const getFunctionModeTagType = (recordType: string) => {
   if (recordType === 'videoOptimize') {
     return 'info'
@@ -482,12 +358,11 @@ const getFunctionModeTagType = (recordType: string) => {
   }
 }
 
-// 获取功能模式标签文本
 const getFunctionModeLabel = (recordType: string) => {
   if (recordType === 'videoOptimize') return t('nav.videoMode')
-  // 图像模式类型
+
   const imageTypes = ['imageOptimize', 'contextImageOptimize', 'imageIterate', 'text2imageOptimize', 'image2imageOptimize', 'multiimageOptimize']
-  // 上下文模式类型（包含新旧类型名以支持向后兼容）
+
   const contextTypes = ['conversationMessageOptimize', 'contextSystemOptimize', 'contextUserOptimize', 'contextIterate']
 
   if (imageTypes.includes(recordType)) {
@@ -499,7 +374,6 @@ const getFunctionModeLabel = (recordType: string) => {
   }
 }
 
-// 添加删除单条记录的方法
 const deleteChain = async (chainId: string) => {
   const confirmed = await confirmDialog.warning({
     title: t('common.warning'),
@@ -510,11 +384,154 @@ const deleteChain = async (chainId: string) => {
   if (!confirmed) return
 
   emit('deleteChain', chainId)
-  // 不需要强制刷新，因为现在使用props.history
 }
 </script>
 
 <style scoped>
+.desktop-history-body {
+  display: grid;
+  grid-template-columns: clamp(280px, 28%, 300px) minmax(0, 1fr);
+  gap: var(--ui-space-4);
+  flex: 1;
+  min-height: 0;
+}
+.history-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.history-pane :deep(.desktop-history-scroll) {
+  flex: 1;
+  min-height: 0;
+}
+.history-sidebar {
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-subtle);
+}
+.history-chain-list, .history-detail {
+  display: grid;
+  gap: var(--ui-space-3);
+}
+.history-chain-list {
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-2);
+}
+.history-list-row {
+  position: relative;
+}
+.history-chain {
+  display: grid;
+  gap: var(--ui-space-2);
+  width: 100%;
+  padding: var(--ui-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-md);
+  background: transparent;
+  color: var(--ui-text-1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.history-chain:hover {
+  background: var(--ui-surface-hover);
+}
+.history-chain[aria-pressed="true"] {
+  border-color: var(--ui-accent-border);
+  background: var(--ui-surface-active);
+}
+.history-chain:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+.history-chain-meta, .history-chain-footer, .history-detail-header, .history-record-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1) var(--ui-space-2);
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+  overflow-wrap: anywhere;
+}
+.history-chain-meta {
+  justify-content: space-between;
+}
+.history-chain-footer {
+  padding-inline-end: var(--ui-space-6);
+}
+.history-list-source {
+  position: absolute;
+  inset-inline-end: var(--ui-space-3);
+  bottom: var(--ui-space-2);
+}
+.history-mode, .history-version {
+  padding: 1px var(--ui-space-1);
+  border-radius: var(--ui-radius-xs);
+  background: var(--ui-surface-muted);
+  font-weight: 600;
+}
+.history-version {
+  font-family: var(--ui-font-mono);
+}
+.history-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.history-detail-header {
+  padding-bottom: var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-divider);
+}
+.history-detail-header :deep(.n-button), .history-record-header :deep(.n-button) {
+  margin-inline-start: auto;
+}
+.history-original, .history-record {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+}
+.history-original {
+  padding: var(--ui-space-3);
+  background: var(--ui-surface-subtle);
+}
+.history-detail h3 {
+  margin: 0;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+}
+.history-prompt {
+  max-height: 36vh;
+  margin: var(--ui-space-1) 0 0;
+  overflow: auto;
+  color: var(--ui-text-1);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.history-record {
+  overflow: hidden;
+  background: var(--ui-surface);
+}
+.history-record-header {
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-divider);
+  background: var(--ui-surface-subtle);
+}
+.history-record-content {
+  display: block;
+  padding: var(--ui-space-3);
+}
+.history-record-content p + h3 {
+  margin-top: var(--ui-space-3);
+}
+.history-empty {
+  grid-column: 1 / -1;
+}
+
 :global(.workspace-compact .history-manager--compact.adaptive-modal-page > .n-card-header),
 :global(.workspace-compact .mobile-history-detail.adaptive-modal-page > .n-card-header) {
   padding: 10px 12px;

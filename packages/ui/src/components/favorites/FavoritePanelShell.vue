@@ -38,12 +38,7 @@ withDefaults(defineProps<{
   height: 100%;
   min-height: 0;
   flex-direction: column;
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--n-color) 94%, var(--n-primary-color) 6%) 0%,
-      var(--n-color) 34%
-    );
+  background: var(--ui-surface);
 }
 
 .favorite-panel-shell--dialog {
@@ -58,8 +53,8 @@ withDefaults(defineProps<{
 
 .favorite-panel-shell__toolbar {
   flex: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--n-border-color) 78%, transparent);
-  background: color-mix(in srgb, var(--n-color) 92%, var(--n-primary-color) 8%);
+  border-bottom: 1px solid var(--ui-divider);
+  background: var(--ui-surface-subtle);
   padding: 14px 18px;
 }
 

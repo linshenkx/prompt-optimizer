@@ -428,6 +428,12 @@ const formatDate = (timestamp: number) => {
   background: var(--n-action-color);
 }
 
+.favorite-workspace-list-item:hover :deep(.favorite-workspace-list-item__meta),
+.favorite-workspace-list-item.is-selected :deep(.favorite-workspace-list-item__meta) {
+  color: var(--ui-text-2);
+  --n-text-color: var(--ui-text-2);
+}
+
 .favorite-workspace-list-item__media {
   overflow: hidden;
   border-radius: 8px;

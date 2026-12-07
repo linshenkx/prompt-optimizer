@@ -5,7 +5,6 @@
     :show="show"
     preset="card"
     :title="isCompact ? undefined : (isEditing ? t('modelManager.editModel') : t('modelManager.addImageModel'))"
-    :style="{ width: '80vw', maxWidth: '820px' }"
     size="large"
     :bordered="false"
     :segmented="true"
@@ -35,8 +34,8 @@
           </div>
 
           <!-- 提供商配置区域 -->
-          <NDivider :style="{ margin: isCompact ? '8px 0' : '12px 0 8px 0' }" />
-          <NH4 v-if="!isCompact" style="margin: 0 0 12px 0; font-size: 14px;">{{ t('image.provider.section') }}</NH4>
+          <NDivider class="model-section-divider" />
+          <NH4 v-if="!isCompact" class="model-section-title">{{ t('image.provider.section') }}</NH4>
 
           <NFormItem :label="t('image.provider.label')">
             <NSelect
@@ -79,7 +78,7 @@
                   :href="currentProviderApiKeyUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  style="padding: 0 4px;"
+                  class="api-key-link"
                   :title="t('modelManager.getApiKey')"
                 >
                   <template #icon>
@@ -120,11 +119,11 @@
           <!-- 代理配置通过 connectionFields 动态渲染，并基于可用性过滤，不再单独渲染 -->
 
           <!-- 模型配置区域 -->
-          <NDivider :style="{ margin: isCompact ? '8px 0' : '12px 0 8px 0' }" />
-          <NH4 v-if="!isCompact" style="margin: 0 0 12px 0; font-size: 14px;">{{ t('image.model.section') }}</NH4>
+          <NDivider class="model-section-divider" />
+          <NH4 v-if="!isCompact" class="model-section-title">{{ t('image.model.section') }}</NH4>
 
           <NFormItem :label="t('image.model.label')">
-            <NSpace class="image-model-picker-row" item-class="image-model-picker-item" align="center" style="width: 100%;">
+            <NSpace class="image-model-picker-row" item-class="image-model-picker-item" align="center">
               <ModelIdSelector
                 data-testid="image-model-id-select"
                 class="image-model-select"
@@ -133,7 +132,6 @@
                 :group-label="selectedProvider?.name"
                 :placeholder="t('image.model.placeholder')"
                 :loading="isLoadingModels"
-                :style="isCompact ? { minWidth: 0, width: '100%' } : { flex: 1, minWidth: '300px', maxWidth: '500px' }"
                 clearable
                 @update:value="handleModelChange"
               />
@@ -152,10 +150,10 @@
                   secondary
                   type="primary"
                   size="small"
-                  style="flex-shrink: 0;"
+                  class="refresh-model-button"
                 >
                   <template #icon>
-                    <UiRefreshCw style="width: 14px; height: 14px;" />
+                    <UiRefreshCw :size="14" />
                   </template>
                 </NButton>
               </ThemedTooltip>
@@ -191,7 +189,7 @@
           </NFormItem>
 
           <!-- 高级参数配置区域 -->
-          <NDivider :style="{ margin: isCompact ? '8px 0' : '12px 0 8px 0' }" />
+          <NDivider class="model-section-divider" />
           <ModelAdvancedSection
             mode="image"
             :provider-type="selectedProviderId"
@@ -226,8 +224,8 @@
         </div>
       </div>
       <template v-else>
-      <ModelNetworkStatus style="margin-bottom: 8px" />
-      <NSpace justify="space-between" align="center" style="width: 100%;">
+      <ModelNetworkStatus class="model-network-status" />
+      <NSpace justify="space-between" align="center" class="model-footer-actions">
         <!-- 左侧：连接测试 -->
         <NSpace align="center">
           <NButton
@@ -251,7 +249,7 @@
             size="small"
           >
             {{ t(connectionStatus.messageKey) }}
-            <span v-if="testResult?.testType" style="margin-left: 4px;">
+            <span v-if="testResult?.testType" class="image-test-type">
               ({{ t(testResult.testType === 'image2image' ? 'image.connection.functionTestImageToImage' : 'image.connection.functionTestTextToImage') }})
             </span>
           </NTag>
@@ -263,7 +261,7 @@
             width="32"
             height="32"
             object-fit="cover"
-            :style="{ borderRadius: '4px', border: '1px solid var(--n-border-color)' }"
+            class="image-test-thumbnail"
             :preview-disabled="false"
             :alt="t('image.connection.testImagePreview')"
           />
@@ -279,7 +277,7 @@
       </NSpace>
 
       <!-- 连接状态详细信息显示在按钮区域下方 -->
-      <NText v-if="connectionStatus?.detail" depth="3" style="font-size: 12px; margin-top: 8px; display: block;">
+      <NText v-if="connectionStatus?.detail" depth="3" class="image-test-detail">
         {{ connectionStatus.detail }}
       </NText>
       </template>
@@ -443,7 +441,7 @@ const handleTestConnection = async () => {
       const providerName = selectedProvider.value.name || selectedProvider.value.id || 'Unknown'
       dialog.warning({
         title: t('modelManager.corsRestrictedTag'),
-        content: () => h('div', { style: 'white-space: pre-line;' }, t('modelManager.corsRestrictedConfirm', { provider: providerName })),
+        content: () => h('div', { class: 'image-model-cors-message' }, t('modelManager.corsRestrictedConfirm', { provider: providerName })),
         positiveText: t('common.confirm'),
         negativeText: t('common.cancel'),
         // Don't block dialog close while the async test runs.
@@ -737,9 +735,84 @@ watch([() => props.show, () => props.configId, () => props.initialConfig], async
 </script>
 
 <style scoped>
+:global(.n-modal.image-model-edit-modal) {
+  width: 80vw;
+  max-width: 820px;
+}
+
+:global(.image-model-cors-message) {
+  white-space: pre-line;
+}
+
+.model-section-divider.n-divider {
+  margin: var(--ui-space-3) 0 var(--ui-space-2);
+}
+
+.model-section-divider :deep(.n-divider__line) {
+  background-color: var(--ui-divider);
+}
+
+.model-section-title {
+  margin: 0 0 var(--ui-space-3);
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-base);
+  font-weight: 600;
+}
+
+.api-key-link {
+  padding: 0 var(--ui-space-1);
+}
+
+.image-model-picker-row,
+.model-footer-actions {
+  width: 100%;
+}
+
+.image-model-picker-row :deep(.image-model-select) {
+  flex: 1;
+  min-width: 300px;
+  max-width: 500px;
+}
+
+.refresh-model-button {
+  flex-shrink: 0;
+}
+
+.model-network-status {
+  margin-bottom: var(--ui-space-2);
+}
+
+.image-model-editor-form--compact .model-section-divider {
+  margin: var(--ui-space-2) 0;
+}
+
+.image-model-editor-form--compact :deep(.image-model-select) {
+  flex: initial;
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+}
+
+.image-test-type {
+  margin-inline-start: var(--ui-space-1);
+}
+
+.image-test-thumbnail {
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-xs);
+}
+
+.image-test-detail {
+  display: block;
+  margin-top: var(--ui-space-2);
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+}
+
 /* The modal card is teleported; use the explicit compact owner for its public slots. */
 :global(.workspace-compact .image-model-edit-modal--compact.adaptive-modal-page > .n-card-header) {
-  padding: 8px 12px;
+  padding: var(--ui-space-2) var(--ui-space-3);
   min-height: 56px;
 }
 
@@ -749,15 +822,15 @@ watch([() => props.show, () => props.configId, () => props.initialConfig], async
 
 :global(.workspace-compact .image-model-edit-modal--compact.adaptive-modal-page > .n-card__footer),
 :global(.workspace-compact .image-model-edit-modal--compact.adaptive-modal-page > .n-card__action) {
-  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  padding: 10px var(--ui-space-3) max(10px, env(safe-area-inset-bottom));
 }
 
 .image-model-editor-heading {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--ui-space-1);
   min-width: 0;
-  font-size: 16px;
+  font-size: var(--ui-text-lg);
 }
 
 .image-model-editor-form--compact :deep(.n-form-item) {
@@ -776,12 +849,12 @@ watch([() => props.show, () => props.configId, () => props.initialConfig], async
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .image-model-editor-footer {
   display: grid;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .image-model-editor-primary-actions {
@@ -794,7 +867,7 @@ watch([() => props.show, () => props.configId, () => props.initialConfig], async
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
 }
 
 .image-model-editor-status {

@@ -3,16 +3,16 @@
     :show="show"
     preset="card"
     :title="t('networkSettings.title')"
-    :style="{ width: 'min(560px, 92vw)', maxHeight: '90vh' }"
-    content-style="overflow: auto"
+    class="network-settings-modal"
+    content-class="network-settings-content"
     :mask-closable="!saving && !restarting"
     :closable="!saving && !restarting"
     :close-on-esc="!saving && !restarting"
     @update:show="close"
   >
-    <NSpace vertical :size="16" data-testid="network-settings-dialog">
-      <NText depth="3">{{ t('networkSettings.description') }}</NText>
-      <NText v-if="state" depth="3" data-testid="network-active-mode">
+    <div class="network-settings-body" data-testid="network-settings-dialog">
+      <NText depth="3" class="network-settings-help">{{ t('networkSettings.description') }}</NText>
+      <NText v-if="state" depth="3" class="network-settings-help" data-testid="network-active-mode">
         {{ t('networkSettings.activeMode', { mode: t(`networkSettings.${state.active.mode}`) }) }}
       </NText>
       <NAlert v-if="error" type="error" :bordered="false" role="alert">{{ error }}</NAlert>
@@ -32,10 +32,11 @@
           </NFormItem>
           <NFormItem v-if="draft.mode === 'manual'" :label="t('networkSettings.proxyUrl')">
             <NInput v-model:value="draft.proxyUrl" placeholder="http://127.0.0.1:7890" data-testid="network-proxy-url" />
-            <template #feedback>{{ t('networkSettings.proxyHint') }}</template>
+            <template #feedback><span class="network-settings-help">{{ t('networkSettings.proxyHint') }}</span></template>
           </NFormItem>
           <NCollapse v-if="draft.mode !== 'direct'">
             <NCollapseItem :title="t('networkSettings.advanced')" name="bypass">
+              <template #header><span class="ui-panel-title">{{ t('networkSettings.advanced') }}</span></template>
               <NFormItem :label="t('networkSettings.bypassRules')">
                 <NInput
                   v-model:value="bypassText"
@@ -44,16 +45,16 @@
                   :placeholder="t('networkSettings.bypassPlaceholder')"
                   data-testid="network-bypass-rules"
                 />
-                <template #feedback>{{ t('networkSettings.bypassHint') }}</template>
+                <template #feedback><span class="network-settings-help">{{ t('networkSettings.bypassHint') }}</span></template>
               </NFormItem>
             </NCollapseItem>
           </NCollapse>
         </NForm>
       </NSpin>
-      <NText depth="3">{{ t('networkSettings.localOnly') }}</NText>
-    </NSpace>
+      <NText depth="3" class="network-settings-help">{{ t('networkSettings.localOnly') }}</NText>
+    </div>
     <template #action>
-      <NSpace justify="end">
+      <div class="network-settings-actions">
         <NButton :disabled="saving || restarting" @click="close">
           {{ t(state?.restartRequired ? 'networkSettings.restartLater' : 'common.cancel') }}
         </NButton>
@@ -72,7 +73,7 @@
           @click="save"
           data-testid="network-save"
         >{{ t('common.save') }}</NButton>
-      </NSpace>
+      </div>
     </template>
   </NModal>
 </template>
@@ -171,3 +172,32 @@ const restart = async () => {
   }
 }
 </script>
+
+<style scoped>
+:global(.n-card.network-settings-modal) {
+  width: min(560px, 92vw);
+  max-height: 90vh;
+}
+
+:global(.network-settings-content) {
+  overflow: auto;
+}
+
+.network-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+
+.network-settings-help {
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+}
+
+.network-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ui-space-2);
+}
+</style>

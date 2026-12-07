@@ -38,9 +38,12 @@
         <span>{{ option.label }}</span>
       </NButton>
     </div>
-    <ConnectionSummary status-test-id="remote-list-status" />
-    <div v-show="showConnectionSettings" class="connection-editor task-stack">
-      <StorageSettingsPanel />
+    <div class="cloud-provider-card ui-subtle-surface">
+      <NText strong class="cloud-provider-card-name">{{ currentProviderName }}</NText>
+      <ConnectionSummary status-test-id="remote-list-status" />
+      <div v-show="showConnectionSettings" class="connection-editor task-stack">
+        <StorageSettingsPanel />
+      </div>
     </div>
     <div v-if="isCurrentRemoteProviderConfigured" class="remote-action-row">
       <NButton
@@ -158,6 +161,7 @@ const {
   restoreSource,
   cloudBackupId,
   remoteSettings,
+  currentProviderName,
   remoteProviderOptions,
   handleRemoteProviderChange,
   selectRestoreBackup,

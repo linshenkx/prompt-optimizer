@@ -8,6 +8,29 @@ beforeEach(() => installMarkdownWorker(vi, prepareMarkdownOutput))
 afterEach(() => vi.unstubAllGlobals())
 
 describe('MarkdownRenderer responsive reading', () => {
+  it('copies only the chosen code verbatim and resets its feedback after 1.5 seconds', async () => {
+    const writeText = vi.mocked(navigator.clipboard.writeText)
+    const wrapper = mount(MarkdownRenderer, {
+      props: { content: '~~~JS\nlet x = 1\n~~~\n\n~~~\n  plain\n\n  text\n~~~', disableInternalScroll: true },
+    })
+    vi.useFakeTimers()
+    try {
+      expect(wrapper.findAll('.code-language-label').map(label => label.text())).toEqual(['js', 'code'])
+      const [first, second] = wrapper.findAll('.code-copy-button')
+      expect(second!.attributes('aria-label')).toBe('Copy')
+      await second!.trigger('click')
+      expect(writeText).toHaveBeenCalledWith('  plain\n\n  text\n')
+      expect(second!.attributes('data-copied')).toBe('true')
+      expect(first!.attributes('data-copied')).toBeUndefined()
+      vi.advanceTimersByTime(1500)
+      expect(second!.text()).toBe('Copy')
+      expect(second!.attributes('data-copied')).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('returns from a capacity fallback to a complete rich answer', async () => {
     const wrapper = mount(MarkdownRenderer, {
       props: { content: '**Saved answer**', disableInternalScroll: true },

@@ -438,7 +438,7 @@ const handleImportConfirm = async () => {
   flex-direction: column;
 }
 
-.favorite-import-panel__scroll {
+.favorite-import-panel :deep(.favorite-import-panel__scroll) {
   flex: 1;
   min-height: 0;
 }

@@ -5,7 +5,7 @@
     :title="t('variables.importer.title')"
     size="large"
     :segmented="{ content: true }"
-    :style="modalStyle"
+    class="variable-importer-modal"
     @after-leave="onAfterLeave"
     @close="cancel"
     :mask-closable="!isCompact || !isBusy"
@@ -27,15 +27,15 @@
             drag
           >
             <NUploadDragger>
-              <div :style="{ textAlign: 'center', padding: isCompact ? '12px' : '24px' }">
-                <NIcon :size="isCompact ? 32 : 48" style="display:block; margin: 0 auto 12px;">
+              <div class="import-drop-area" :class="{ 'import-drop-area--compact': isCompact }">
+                <NIcon :size="isCompact ? 32 : 48" class="import-drop-icon">
                   <UiUpload />
                 </NIcon>
                 <NText>
                   {{ t('variables.importer.dropFile') }}
                 </NText>
                 <div>
-                  <NText depth="3">
+                  <NText depth="3" class="import-help">
                     {{ t('variables.importer.orClickToSelect') }}
                   </NText>
                 </div>
@@ -76,10 +76,10 @@
               type="textarea"
               :placeholder="getTextInputPlaceholder()"
               :autosize="isCompact ? { minRows: 5, maxRows: 10 } : { minRows: 10, maxRows: 15 }"
-              :input-props="{ style: 'font-family: Monaco, Consolas, monospace; font-size: 13px;' }"
+              class="import-text-input"
             />
             <template #feedback>
-              <NText depth="3" style="font-size: 12px;">
+              <NText depth="3" class="import-help">
                 {{ getTextInputHelp() }}
               </NText>
             </template>
@@ -99,16 +99,16 @@
     </NAlert>
 
     <!-- 预览区域 -->
-    <div v-if="hasPreviewData">
-      <NCard size="small">
+    <div v-if="hasPreviewData" class="import-preview-section">
+      <NCard size="small" class="ui-subtle-surface">
         <template #header>
-          <NText strong>
+          <NText strong class="ui-panel-title">
             {{ t('variables.importer.previewTitle', { count: Object.keys(previewVariables).length }) }}
           </NText>
         </template>
-        <NScrollbar style="max-height: 240px;">
-          <NList hoverable>
-            <NListItem v-for="[name, value] in Object.entries(previewVariables)" :key="name">
+        <NScrollbar class="import-preview-scroll">
+          <NList hoverable :show-divider="false">
+            <NListItem v-for="[name, value] in Object.entries(previewVariables)" :key="name" class="import-preview-row">
               <NSpace size="small">
                 <NText code>{{ formatVariableName(name) }}</NText>
                 <NText depth="2">{{ truncateValue(value) }}</NText>
@@ -132,7 +132,7 @@
     </NAlert>
 
     <template #footer>
-      <NSpace justify="end">
+      <div class="import-actions">
         <NButton @click="cancel" :disabled="isBusy">
           {{ t('common.cancel') }}
         </NButton>
@@ -144,7 +144,7 @@
         >
           {{ t('variables.importer.import') }}
         </NButton>
-      </NSpace>
+      </div>
     </template>
   </NModal>
 </template>
@@ -186,7 +186,6 @@ const localVisible = computed({
   }
 })
 
-const modalStyle = { width: '600px', maxWidth: '90vw' }
 
 // 状态管理
 const loading = ref(false)
@@ -473,6 +472,61 @@ watch([importText, textFormat], () => {
 </script>
 
 <style scoped>
+:global(.n-card.variable-importer-modal) {
+  width: min(600px, 90vw);
+}
+
+.import-drop-area {
+  padding: var(--ui-space-6);
+  text-align: center;
+}
+
+.import-drop-area--compact {
+  padding: var(--ui-space-3);
+}
+
+.import-drop-icon {
+  display: block;
+  margin: 0 auto var(--ui-space-3);
+  color: var(--ui-accent);
+}
+
+.import-help {
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+}
+
+.import-text-input :deep(textarea) {
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+}
+
+.import-preview-section :deep(.import-preview-scroll) {
+  max-height: 240px;
+}
+
+.import-preview-row {
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+}
+
+.import-preview-row + .import-preview-row {
+  margin-top: var(--ui-space-1);
+}
+
+.import-preview-row:hover {
+  border-color: var(--ui-border-strong);
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ui-space-2);
+}
+
 :global(.workspace-compact .mobile-variable-importer .n-form-item-feedback-wrapper) {
   min-height: 0;
 }

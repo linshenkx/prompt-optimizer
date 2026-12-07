@@ -1,12 +1,16 @@
 <template>
-    <NModal
-        v-model:show="localVisible"
-        :mask-closable="!showEditor && !showImporter"
-        preset="card"
+    <ManagementModalShell
+        :show="localVisible"
         :title="props.title || t('variables.management.title')"
+        class="variable-manager-modal"
         size="huge"
         :segmented="{ content: true }"
-        :style="modalStyle"
+        :mask-closable="!showEditor && !showImporter"
+        :width="modalWidth"
+        :max-width="shouldUseCompactMode ? '95vw' : '1200px'"
+        scrollable="body"
+        auto-focus
+        @update:show="localVisible = $event"
         @after-leave="handleClose"
     >
         <template #header-extra>
@@ -44,7 +48,7 @@
                 {{ t("variables.management.addVariable") }}
             </NButton>
 
-            <NSpace v-if="props.showImportExport !== false">
+            <NSpace v-if="props.showImportExport !== false" :size="8">
                 <NButton
                     @click="showImportModal"
                     :disabled="props.disabled || props.readonly || loading"
@@ -137,20 +141,13 @@
                 </template>
 
                 <!-- 自定义变量表格或空状态 -->
-                <div v-if="customVariables.length === 0">
-                    <NEmpty :description="t('variables.addFirstVariable')">
-                        <template #icon>
-                            <NIcon size="48">
-                                <UiTag />
-                            </NIcon>
-                        </template>
-                        <template #default>
-                            <NText>{{
-                                t("variables.noCustomVariables")
-                            }}</NText>
-                        </template>
-                    </NEmpty>
-                </div>
+                <StudioEmptyState
+                    v-if="customVariables.length === 0"
+                    :compact="isCompact"
+                    :icon="UiTag"
+                    :title="t('variables.noCustomVariables')"
+                    :description="t('variables.addFirstVariable')"
+                />
 
                 <MobileVariableList
                     v-else-if="isCompact"
@@ -174,13 +171,8 @@
 
                 <!-- 快速添加表单 -->
                 <template v-if="!isCompact" #footer>
-                    <NDivider />
-                    <div>
-                        <NText
-                            strong
-                            depth="1"
-                            style="display: block; margin-bottom: 12px"
-                        >
+                    <div class="variable-quick-add ui-subtle-surface">
+                        <NText strong depth="2" class="variable-quick-add-label">
                             {{ t("variables.addNew") }}
                         </NText>
                         <NGrid cols="12" :x-gap="12" :y-gap="8">
@@ -209,7 +201,7 @@
                             <NGridItem span="2">
                                 <NButton
                                     @click="quickAddVariable"
-                                    type="primary"
+                                    secondary
                                     size="small"
                                     :disabled="
                                         !canQuickAdd ||
@@ -238,17 +230,18 @@
                 <NButton v-if="isCompact" @click="handleCancel" :disabled="loading">
                     {{ t('common.close') }}
                 </NButton>
-                <NSpace v-else>
+                <NSpace v-else :size="8">
                     <NButton
                         v-if="!props.readonly"
                         type="primary"
+                        size="medium"
                         @click="handleConfirm"
                         :disabled="props.disabled"
                         :loading="loading"
                     >
                         {{ t("common.confirm") }}
                     </NButton>
-                    <NButton @click="handleCancel">
+                    <NButton size="medium" @click="handleCancel">
                         {{
                             props.readonly
                                 ? t("common.close")
@@ -285,6 +278,7 @@
             :title="t('variables.management.exportTitle')"
             size="large"
             :segmented="{ content: true }"
+            class="variable-manager-modal"
             :style="{ width: '600px', maxWidth: '90vw' }"
             :mask-closable="!loading"
         >
@@ -333,8 +327,9 @@
             </NSpace>
 
             <template #footer>
-                <NSpace justify="end">
+                <NSpace justify="end" :size="isCompact ? undefined : 8">
                     <NButton
+                        size="medium"
                         @click="showExportModal = false"
                         :disabled="loading"
                     >
@@ -342,6 +337,7 @@
                     </NButton>
                     <NButton
                         type="primary"
+                        size="medium"
                         @click="executeExport"
                         :disabled="customVariables.length === 0 || loading"
                         :loading="loading"
@@ -351,12 +347,14 @@
                 </NSpace>
             </template>
         </NModal>
-    </NModal>
+    </ManagementModalShell>
 </template>
 
 <script setup lang="ts">
+import StudioEmptyState from "../common/StudioEmptyState.vue";
 import { Copy as RenderCopy, SquarePen as RenderSquarePen, Trash2 as RenderTrash2, Plus as UiPlus, ChevronUp as UiChevronUp, ChevronDown as UiChevronDown, Tag as UiTag } from '@lucide/vue'
 import NModal from "../common/AdaptiveModal.vue"
+import ManagementModalShell from "../common/ManagementModalShell.vue"
 import DocHelpButton from "../common/DocHelpButton.vue"
 import { useWorkspaceLayout } from '../../composables/ui/useWorkspaceLayout'
 const { isCompact } = useWorkspaceLayout()
@@ -376,7 +374,6 @@ import {
     NRadioGroup,
     NRadioButton,
     NText,
-    NEmpty,
     NDivider,
     NDropdown,
     NIcon,
@@ -484,11 +481,6 @@ const quickAddForm = ref({
 });
 
 // 计算属性
-const modalStyle = computed(() => ({
-    width: modalWidth.value,
-    maxWidth: shouldUseCompactMode.value ? "95vw" : "1200px",
-}));
-
 const buttonSize = computed(() => {
     return props.size === "small" || responsiveButtonSize.value === "small"
         ? "small"
@@ -1112,6 +1104,31 @@ const executeExport = () => {
 </script>
 
 <style scoped>
+:global(.variable-manager-modal.n-card:not(.adaptive-modal-page) > .n-card-header),
+:global(.variable-manager-modal.n-card:not(.adaptive-modal-page) > .n-card-content),
+:global(.variable-manager-modal.n-card:not(.adaptive-modal-page) > .n-card__footer) {
+    padding: var(--ui-space-4) var(--ui-space-6);
+}
+
+:global(.variable-manager-modal.n-card:not(.adaptive-modal-page) > .n-card-content),
+:global(.variable-manager-modal.n-card:not(.adaptive-modal-page) > .n-card__footer) {
+    border-top: 1px solid var(--ui-divider);
+}
+
+:global(.variable-manager-modal.n-card:not(.adaptive-modal-page) .n-divider:not(.n-divider--dashed) .n-divider__line) {
+    background-color: var(--ui-divider);
+}
+
+.variable-quick-add {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-3);
+}
+
+.variable-quick-add-label {
+    font-size: var(--ui-text-sm);
+}
+
 .variable-list-toolbar {
     display: flex;
     justify-content: space-between;

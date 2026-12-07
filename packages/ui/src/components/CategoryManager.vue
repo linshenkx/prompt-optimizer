@@ -2,7 +2,7 @@
   <div class="category-manager" :class="{ 'category-manager--compact': isCompact }">
     <!-- 工具栏 -->
     <div class="toolbar">
-      <n-space>
+      <div class="toolbar-actions">
         <n-button type="primary" @click="handleAddRootCategory">
           <template #icon>
             <n-icon><FolderPlus /></n-icon>
@@ -21,7 +21,7 @@
           </template>
           {{ t('favorites.categoryManager.collapseAll') }}
         </n-button>
-      </n-space>
+      </div>
     </div>
 
     <!-- 分类树 -->
@@ -45,7 +45,7 @@
       preset="card"
       :title="editingCategory ? t('favorites.categoryManager.editCategory') : t('favorites.categoryManager.addCategory')"
       :mask-closable="false"
-      :style="{ width: 'min(520px, 90vw)' }"
+      class="category-editor"
     >
       <n-form
         ref="formRef"
@@ -94,12 +94,12 @@
       </n-form>
 
       <template #action>
-        <n-space justify="end">
+        <div class="category-editor-actions">
           <n-button @click="editDialogVisible = false">{{ t('common.cancel') }}</n-button>
           <n-button type="primary" :loading="saving" @click="handleSaveCategory">
             {{ t('common.save') }}
           </n-button>
-        </n-space>
+        </div>
       </template>
     </n-modal>
 
@@ -114,10 +114,10 @@
       @positive-click="handleConfirmDelete"
     >
       <p v-html="t('favorites.categoryManager.deleteWarning', { name: deletingCategory?.name })"></p>
-      <p v-if="deletingCategoryHasChildren" style="color: var(--n-color-error)">
+      <p v-if="deletingCategoryHasChildren" class="category-delete-error">
         {{ t('favorites.categoryManager.deleteChildrenWarning', { count: deletingCategoryChildCount }) }}
       </p>
-      <p v-if="deletingCategoryUsageCount > 0" style="color: var(--n-color-warning)">
+      <p v-if="deletingCategoryUsageCount > 0" class="category-delete-warning">
         {{ t('favorites.categoryManager.deleteUsageWarning', { count: deletingCategoryUsageCount }) }}
       </p>
     </n-modal>
@@ -130,7 +130,6 @@ import { h, ref, computed, inject, onMounted, watch, type Ref, type VNodeChild }
 import {
   NButton,
   NIcon,
-  NSpace,
   NTree,
   NForm,
   NFormItem,
@@ -281,7 +280,7 @@ const renderSuffix = ({ option }: { option: TreeOption }): VNodeChild => {
       key: 'delete',
       icon: () => h(NIcon, null, { default: () => h(Trash) }),
       props: {
-        style: { color: 'var(--n-color-error)' }
+        class: 'category-delete-error'
       }
     }
   ];
@@ -301,8 +300,7 @@ const renderSuffix = ({ option }: { option: TreeOption }): VNodeChild => {
           default: () => h(
             NButton,
             {
-              text: !isCompact.value,
-              quaternary: isCompact.value,
+              quaternary: true,
               size: 'small',
               'aria-label': `${t('favorites.manager.tagManager.actions')}: ${cat.name}`,
             },
@@ -518,35 +516,73 @@ watch(() => services?.value?.favoriteManager, (favoriteManager) => {
 </script>
 
 <style scoped>
-@reference "../styles/index.css";
+:global(.n-card.category-editor) {
+  width: min(520px, 90vw);
+}
+
+.category-delete-error,
+:global(.n-dropdown-option-body.category-delete-error) {
+  color: color-mix(in srgb, var(--ui-error) 40%, var(--ui-text-1));
+}
+
+.category-delete-warning {
+  color: color-mix(in srgb, var(--ui-warning) 50%, var(--ui-text-1));
+}
+
+.toolbar-actions,
+.category-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.category-editor-actions {
+  justify-content: flex-end;
+}
 
 .category-manager {
-  @apply flex flex-col h-full;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .toolbar {
-  @apply p-4;
-  border-bottom: 1px solid var(--n-border-color);
+  padding: var(--ui-space-4);
+  border-bottom: 1px solid var(--ui-divider);
 }
 
 .tree-container {
-  @apply flex-1 p-4 overflow-y-auto;
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--ui-space-4);
 }
 
-.tree-label {
-  @apply font-medium;
+.tree-container :deep(.tree-label) {
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-base);
+  font-weight: 500;
 }
 
-.tree-suffix {
-  @apply flex items-center gap-2;
+.tree-container :deep(.tree-suffix) {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
 }
 
-:deep(.n-tree-node-content) {
-  @apply py-1;
+.tree-container :deep(.n-tree-node) {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
 }
 
-:deep(.n-tree-node-content:hover) {
-  background: var(--n-hover-color);
+.tree-container :deep(.n-tree-node:hover),
+.tree-container :deep(.n-tree-node:focus-within) {
+  border-color: var(--ui-border-strong);
+}
+
+.tree-container :deep(.n-tree-node-content) {
+  padding-block: var(--ui-space-1);
 }
 
 .category-manager--compact {
@@ -555,12 +591,7 @@ watch(() => services?.value?.favoriteManager, (favoriteManager) => {
 
 .category-manager--compact .toolbar {
   flex-shrink: 0;
-  padding: 8px 0 12px;
-}
-
-.category-manager--compact .toolbar :deep(.n-space) {
-  align-items: center;
-  gap: 8px !important;
+  padding: var(--ui-space-2) 0 var(--ui-space-3);
 }
 
 .category-manager--compact .toolbar :deep(.n-button) {
@@ -569,7 +600,7 @@ watch(() => services?.value?.favoriteManager, (favoriteManager) => {
 
 .category-manager--compact .tree-container {
   min-height: 0;
-  padding: 8px 0;
+  padding: var(--ui-space-2) 0;
 }
 
 .category-manager--compact :deep(.n-tree-node-content) {

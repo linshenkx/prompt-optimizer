@@ -23,7 +23,8 @@ describe('MarkdownRenderer safe content rendering', () => {
     const wrapper = mount(MarkdownRenderer, { props: { disableInternalScroll: true, content } })
     try {
       expect(wrapper.findAll('pre code').map(block => block.text())).toEqual(Array(count).fill(code))
-      expect(wrapper.element.querySelectorAll('*').length).toBeLessThan(count * 5 + 4)
+      // Six elements per plain block: wrapper, header, label, button, pre and code.
+      expect(wrapper.element.querySelectorAll('*').length).toBeLessThan(count * 6 + 4)
     } finally { wrapper.unmount() }
   })
 

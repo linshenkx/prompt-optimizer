@@ -1,5 +1,5 @@
 <template>
-  <section class="favorites-page" data-testid="favorites-page">
+  <section class="favorites-page" :class="{ 'favorites-page--compact': isCompact }" data-testid="favorites-page">
     <h1 v-if="!isCompact" class="favorites-page-heading">{{ t('favorites.page.title') }}</h1>
 
     <FavoriteLibraryWorkspace
@@ -179,25 +179,22 @@ onBeforeUnmount(() => {
 }
 
 .favorites-page-heading {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+  flex: 0 0 auto;
+  margin: 0 0 var(--ui-space-3);
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-xl);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
 }
 
 .favorites-page-return {
   flex-shrink: 0;
 }
 
-@media (max-width: 767px) {
-  .favorites-page {
-    overflow: visible;
-  }
-
-  .favorites-page-return {
-    width: 100%;
-  }
+.favorites-page--compact {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 </style>

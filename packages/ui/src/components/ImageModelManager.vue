@@ -57,16 +57,13 @@
         size="small"
         hoverable
         class="image-model-card"
-        :style="{
-          opacity: config.enabled ? 1 : 0.6
-        }"
       >
         <template #header>
           <NSpace justify="space-between" align="center">
             <NSpace vertical :size="4" class="image-model-heading">
               <!-- 配置名称行 -->
               <NSpace align="center" :size="8">
-                <NText strong>{{ config.name || config.id }}</NText>
+                <NText strong><ModelConnectionStatus :enabled="config.enabled" :configured="isConfigured(config)" />{{ config.name || config.id }}</NText>
                 <NTag
                   v-if="!config.enabled"
                   type="warning"
@@ -107,12 +104,12 @@
         </template>
         
         <template #header-extra>
-          <NSpace @click.stop :size="4" class="image-model-actions">
+          <NSpace @click.stop :size="6" class="image-model-actions">
             <NButton
               @click="testConnection(config.id)"
               :aria-label="t('modelManager.testConnection')"
               size="small"
-              quaternary
+              secondary
               :disabled="isTestingConnectionFor(config.id)"
               :loading="isTestingConnectionFor(config.id)"
             >
@@ -138,7 +135,7 @@
               @click="editConfig(config.id)"
               :aria-label="t('common.edit')"
               size="small"
-              quaternary
+              secondary
             >
               <template #icon>
                 <UiSquarePen />
@@ -201,9 +198,10 @@ import { useImageModelManager } from '../composables/model/useImageModelManager'
 import { useConfirmDialog } from '../composables/ui/useConfirmDialog'
 import { useToast } from '../composables/ui/useToast'
 import { getI18nErrorMessage } from '../utils/error'
-import { isRunningInElectron, type IImageService, type ImageModel } from '@prompt-optimizer/core'
+import { isRunningInElectron, type ImageModelConfig, type IImageService, type ImageModel } from '@prompt-optimizer/core'
 import { getProviderDisplayName } from '../utils/provider-display'
 import AppPreviewImage from './media/AppPreviewImage.vue'
+import ModelConnectionStatus from './common/ModelConnectionStatus.vue'
 import MobileModelRow from './common/MobileModelRow.vue'
 import { useWorkspaceLayout } from '../composables/ui/useWorkspaceLayout'
 
@@ -245,6 +243,11 @@ const testResults = ref<Record<string, {
 }>>({})
 
 const isTestingConnectionFor = (configId: string) => !!testingConnections.value[configId]
+const isConfigured = (config: ImageModelConfig) =>
+  (config.provider?.connectionSchema?.required ?? []).every(field =>
+    Boolean(String(config.connectionConfig?.[field] ?? '').trim()),
+  )
+
 const providerDisplayName = (config: { provider?: { id?: string; name?: string }; providerId?: string }) =>
   getProviderDisplayName(config.provider || { id: config.providerId }, t)
 

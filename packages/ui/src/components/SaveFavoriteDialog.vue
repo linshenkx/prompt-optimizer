@@ -3,9 +3,9 @@
     :show="show"
     preset="card"
     :title="dialogTitle"
-    :style="{ width: 'min(92vw, 1040px)' }"
+    class="save-favorite-dialog"
     :mask-closable="true"
-    content-style="padding: 0;"
+    content-class="save-favorite-dialog__content"
     @update:show="handleClose"
   >
     <FavoritePanelShell surface="dialog" mode="save-target">
@@ -189,3 +189,13 @@ const handleSaved = (favoriteId: string) => {
   emit('update:show', false)
 }
 </script>
+
+<style scoped>
+:global(.n-modal.save-favorite-dialog) {
+  width: min(92vw, 1040px);
+}
+
+:global(.save-favorite-dialog > .save-favorite-dialog__content) {
+  padding: 0;
+}
+</style>

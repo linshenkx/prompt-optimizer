@@ -1,5 +1,10 @@
 <template>
-    <div v-if="compact && displayVariables.length === 0" class="compact-empty-variables">
+    <div v-if="displayVariables.length === 0" :class="compact ? 'compact-empty-variables' : 'empty-variables-bar'">
+        <div v-if="!compact" class="empty-variables-summary">
+            <span class="ui-panel-title">{{ t('test.variables.title') }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ t('test.variables.noVariables') }}</span>
+        </div>
         <NButton quaternary size="small" :disabled="props.disabled" @click="showAddVariableDialog = true">
             {{ t('test.variables.addVariable') }}
         </NButton>
@@ -74,10 +79,9 @@
                         gap: '8px',
                     }"
                 >
-                    <NText v-if="displayVariables.length > 0" :depth="3">
+                    <NText :depth="3">
                         {{ t('test.variables.tempCount', { count: displayVariables.length }) }}
                     </NText>
-                    <span v-else />
 
                     <NButton
                         size="small"
@@ -199,10 +203,6 @@
                     </div>
                 </div>
 
-                <!-- 无变量提示 -->
-                <div v-if="displayVariables.length === 0" :style="{ padding: '2px 0' }">
-                    <NText :depth="3">{{ t('test.variables.noVariables') }}</NText>
-                </div>
             </NSpace>
         </template>
     </NCard>
@@ -564,3 +564,26 @@ watch(displayVariables, (variableNames) => {
     }
 })
 </script>
+
+<style scoped>
+.empty-variables-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    min-height: 46px;
+    box-sizing: border-box;
+    padding: var(--ui-space-1) var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-surface);
+}
+.empty-variables-summary {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ui-space-2);
+    color: var(--ui-text-2);
+    font-size: var(--ui-text-sm);
+}
+</style>

@@ -4,7 +4,7 @@
     compact-class="text-model-editor--compact"
     :closable="!isCompact"
     preset="card"
-    :style="{ width: '90vw', maxWidth: '1000px' }"
+    class="text-model-edit-modal"
     :title="isCompact ? undefined : modalTitle"
     size="large"
     :bordered="false"
@@ -38,8 +38,8 @@
           </NFormItem>
 
           </div>
-          <NDivider v-if="!isCompact" style="margin: 12px 0 8px 0;" />
-          <NH4 v-if="!isCompact" style="margin: 0 0 12px 0; font-size: 14px;">{{ t('modelManager.provider.section') }}</NH4>
+          <NDivider v-if="!isCompact" class="model-section-divider" />
+          <NH4 v-if="!isCompact" class="model-section-title">{{ t('modelManager.provider.section') }}</NH4>
 
           <NFormItem :label="t('modelManager.provider.label')">
             <slot v-if="isSubscription" name="subscription-provider">{{ t('chatgptSubscription.title') }}</slot>
@@ -68,7 +68,7 @@
             />
           </NFormItem>
 
-          <NText v-if="currentProviderHint" depth="3" style="display: block; margin: -8px 0 12px 0; line-height: 1.5;">
+          <NText v-if="currentProviderHint" depth="3" class="provider-hint">
             {{ currentProviderHint }}
           </NText>
 
@@ -150,7 +150,7 @@
                   :href="currentProviderApiKeyUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  style="padding: 0 4px;"
+                  class="api-key-link"
                   :title="t('modelManager.getApiKey')"
                 >
                   <template #icon>
@@ -246,11 +246,11 @@
             </div>
           </NFormItem>
 
-          <NDivider v-if="!isCompact" style="margin: 12px 0 8px 0;" />
-          <NH4 v-if="!isCompact" style="margin: 0 0 12px 0; font-size: 14px;">{{ t('modelManager.model.section') }}</NH4>
+          <NDivider v-if="!isCompact" class="model-section-divider" />
+          <NH4 v-if="!isCompact" class="model-section-title">{{ t('modelManager.model.section') }}</NH4>
 
           <NFormItem :label="t('modelManager.defaultModel')">
-            <component :is="isCompact ? 'div' : NSpace" align="center" style="width: 100%;" :class="{ 'mobile-text-model-picker': isCompact }">
+            <component :is="isCompact ? 'div' : NSpace" align="center" class="text-model-picker-row" :class="{ 'mobile-text-model-picker': isCompact }">
               <ModelIdSelector
                 data-testid="text-model-id-select"
                 v-model:value="form.modelId"
@@ -258,7 +258,7 @@
                 :group-label="manager.selectedProvider.value?.name"
                 :loading="isLoadingModelOptions"
                 :placeholder="t('modelManager.defaultModelPlaceholder')"
-                :style="isCompact ? { minWidth: 0, flex: 1 } : { flex: 1, minWidth: '300px', maxWidth: '500px' }"
+                class="text-model-select"
                 :allow-custom="!isSubscription"
                 :clearable="!isSubscription"
                 @update:value="handleModelChange"
@@ -279,10 +279,10 @@
                   secondary
                   type="primary"
                   size="small"
-                  style="flex-shrink: 0;"
+                  class="refresh-model-button"
                 >
                   <template #icon>
-                    <UiRefreshCw style="width: 14px; height: 14px;" />
+                    <UiRefreshCw :size="14" />
                   </template>
                 </NButton>
               </ThemedTooltip>
@@ -290,7 +290,7 @@
           </NFormItem>
         </NForm>
 
-        <NDivider v-if="!isCompact && (!isSubscription || currentParameterDefinitions.length)" style="margin: 12px 0 8px 0;" />
+        <NDivider v-if="!isCompact && (!isSubscription || currentParameterDefinitions.length)" class="model-section-divider" />
         <ModelAdvancedSection
           v-if="!isSubscription || currentParameterDefinitions.length"
           :allow-custom="!isSubscription"
@@ -302,12 +302,12 @@
         />
     </form>
 
-    <NFlex v-else justify="center" align="center" style="height: 200px;">
+    <NFlex v-else justify="center" align="center" class="model-loading">
       <NSpin />
     </NFlex>
 
     <template #action>
-      <ModelNetworkStatus style="margin-bottom: 8px" />
+      <ModelNetworkStatus class="model-network-status" />
       <div v-if="isCompact" class="mobile-text-model-footer">
         <NText
           v-if="formConnectionStatus"
@@ -333,7 +333,7 @@
           >{{ isEditing ? t('common.save') : t('common.create') }}</NButton>
         </div>
       </div>
-      <NSpace v-else justify="space-between" align="center" style="width: 100%;">
+      <NSpace v-else justify="space-between" align="center" class="model-footer-actions">
         <NSpace align="center">
           <NButton
             @click="handleTestFormConnection"
@@ -646,7 +646,7 @@ const handleTestFormConnection = async () => {
       const providerName = getProviderDisplayName(provider, t, 'Unknown Provider')
       dialog.warning({
         title: t('modelManager.corsRestrictedTag'),
-        content: () => h('div', { style: 'white-space: pre-line;' }, t('modelManager.corsRestrictedConfirm', { provider: providerName })),
+        content: () => h('div', { class: 'text-model-cors-message' }, t('modelManager.corsRestrictedConfirm', { provider: providerName })),
         positiveText: t('common.confirm'),
         negativeText: t('common.cancel'),
         // Don't block dialog close while the async test runs.
@@ -755,6 +755,74 @@ const onMobileProviderChange = (providerId: string) => {
 </script>
 
 <style scoped>
+:global(.n-modal.text-model-edit-modal) {
+  width: 90vw;
+  max-width: 1000px;
+}
+
+:global(.text-model-cors-message) {
+  white-space: pre-line;
+}
+
+.model-section-divider.n-divider {
+  margin: var(--ui-space-3) 0 var(--ui-space-2);
+}
+
+.model-section-divider :deep(.n-divider__line) {
+  background-color: var(--ui-divider);
+}
+
+.model-section-title {
+  margin: 0 0 var(--ui-space-3);
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-base);
+  font-weight: 600;
+}
+
+.api-key-link {
+  padding: 0 var(--ui-space-1);
+}
+
+.text-model-picker-row,
+.model-footer-actions {
+  width: 100%;
+}
+
+.text-model-picker-row :deep(.text-model-select) {
+  flex: 1;
+  min-width: 300px;
+  max-width: 500px;
+}
+
+.refresh-model-button {
+  flex-shrink: 0;
+}
+
+.model-network-status {
+  margin-bottom: var(--ui-space-2);
+}
+
+.mobile-text-model-picker :deep(.text-model-select) {
+  min-width: 0;
+  max-width: none;
+}
+
+.provider-hint {
+  display: block;
+  margin: calc(-1 * var(--ui-space-2)) 0 var(--ui-space-3);
+  line-height: 1.5;
+}
+
+.provider-hint,
+.chrome-built-in-status__description {
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+}
+
+.model-loading {
+  height: 200px;
+}
+
 .connection-string-field { width: 100%; min-width: 0; }
 .text-model-identity {
   display: contents;
@@ -768,9 +836,9 @@ const onMobileProviderChange = (providerId: string) => {
 .mobile-text-model-heading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ui-space-2);
   min-width: 0;
-  font-size: 16px;
+  font-size: var(--ui-text-lg);
 }
 
 .mobile-text-model-heading span {
@@ -784,19 +852,19 @@ const onMobileProviderChange = (providerId: string) => {
 }
 
 .mobile-text-model-form :deep(.n-form-item) {
-  margin-bottom: 12px;
+  margin-bottom: var(--ui-space-3);
 }
 
 .mobile-text-model-form :deep(.n-form-item-label) {
   padding: 0 0 5px;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 
 .mobile-text-model-identity {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .mobile-text-model-identity :deep(.n-checkbox) {
@@ -808,14 +876,14 @@ const onMobileProviderChange = (providerId: string) => {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .mobile-text-model-disclosure {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ui-space-2);
   width: 100%;
   min-height: 36px;
   border: 0;
@@ -854,12 +922,12 @@ const onMobileProviderChange = (providerId: string) => {
 .mobile-text-model-footer {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .mobile-text-model-status {
   line-height: 1.4;
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
   overflow-wrap: anywhere;
   max-height: 72px;
   overflow: auto;
@@ -875,7 +943,7 @@ const onMobileProviderChange = (providerId: string) => {
   width: 18px;
   height: 18px;
   min-width: 18px;
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
   line-height: 1;
 }
 
@@ -889,7 +957,7 @@ const onMobileProviderChange = (providerId: string) => {
 .custom-headers-editor {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ui-space-2);
   width: 100%;
 }
 
@@ -900,19 +968,19 @@ const onMobileProviderChange = (providerId: string) => {
 .custom-header-row {
   display: grid;
   grid-template-columns: minmax(160px, 1fr) minmax(200px, 1.4fr) auto;
-  gap: 8px;
+  gap: var(--ui-space-2);
   align-items: center;
   width: 100%;
 }
 
 .chrome-built-in-status {
-  margin: -4px 0 12px;
+  margin: -4px 0 var(--ui-space-3);
 }
 
 .chrome-built-in-status__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .chrome-built-in-status__description {

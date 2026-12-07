@@ -4,126 +4,122 @@
     :class="{ 'favorites-manager-shell--page': isPageLayout, 'favorites-manager-shell--compact': isMobile }"
   >
     <div class="favorites-manager-toolbar">
-      <NSpace vertical :size="isMobile ? 8 : 16">
-        <div class="favorites-manager-toolbar-row favorites-manager-toolbar-row--search">
-          <div v-if="$slots['toolbar-leading']" class="favorites-manager-toolbar-leading">
-            <slot name="toolbar-leading" />
-          </div>
+      <div class="favorites-manager-toolbar-row favorites-manager-toolbar-row--primary">
+        <div v-if="$slots['toolbar-leading']" class="favorites-manager-toolbar-leading">
+          <slot name="toolbar-leading" />
+        </div>
 
-          <NInput
-            v-model:value="searchKeyword"
-            :placeholder="t('favorites.manager.searchPlaceholder')"
+        <NInput
+          v-model:value="searchKeyword"
+          :placeholder="t('favorites.manager.searchPlaceholder')"
+          clearable
+          class="favorites-manager-search"
+          @update:value="handleSearch"
+        >
+          <template #prefix>
+            <NIcon :size="16"><Search /></NIcon>
+          </template>
+        </NInput>
+
+        <div v-show="!isMobile || filtersExpanded" class="favorites-manager-filters">
+          <CategoryTreeSelect
+            v-model="selectedCategory"
+            :style="'width: 100%; min-width: 0;'"
+            :placeholder="t('favorites.manager.allCategories')"
+            show-all-option
+            @change="handleFilterChange"
+            @category-updated="handleCategoryUpdated"
+          />
+
+          <NSelect
+            v-model:value="selectedTags"
+            :options="tagOptions"
+            :placeholder="t('favorites.manager.allTags')"
+            multiple
             clearable
-            class="favorites-manager-search"
-            @update:value="handleSearch"
+            filterable
+            max-tag-count="responsive"
+            class="favorites-manager-tag-select"
+            @update:value="handleFilterChange"
+          />
+        </div>
+
+        <div class="favorites-manager-actions">
+          <NButton v-if="isMobile" secondary :type="filtersExpanded || selectedCategory || selectedTags.length ? 'primary' : 'default'"
+            :aria-expanded="filtersExpanded" data-testid="favorites-manager-filters-toggle" @click="filtersExpanded = !filtersExpanded">
+            {{ `${t('favorites.dialog.categoryLabel')} / ${t('favorites.dialog.tagsLabel')}` }}<span v-if="selectedCategory || selectedTags.length"> · {{ (selectedCategory ? 1 : 0) + selectedTags.length }}</span>
+          </NButton>
+          <NDropdown
+            :trigger="isMobile ? 'click' : 'hover'"
+            :options="actionMenuOptions"
+            @select="handleActionMenuSelect"
           >
-            <template #prefix>
-              <NIcon :size="16"><Search /></NIcon>
+            <NButton secondary :size="isMobile ? 'medium' : 'small'" :aria-label="t('common.actions')" data-testid="favorites-manager-actions">
+              <template #icon>
+                <NIcon :size="16"><DotsVertical /></NIcon>
+              </template>
+            </NButton>
+          </NDropdown>
+
+          <NButton v-if="!isMobile" secondary size="small" data-testid="favorites-manager-import" @click="openImportPanel">
+            <template #icon>
+              <NIcon :size="16"><Upload /></NIcon>
             </template>
-          </NInput>
+            <span class="button-text">{{ t('favorites.manager.import') }}</span>
+          </NButton>
 
-          <NText depth="3" class="favorites-manager-count">
-            {{ t('favorites.manager.totalCount', { count: filteredFavorites.length }) }}
-          </NText>
+          <NButton type="primary" :size="isMobile ? 'medium' : 'small'" data-testid="favorites-manager-add" @click="handleCreateFavorite">
+            <template #icon>
+              <NIcon :size="16"><Plus /></NIcon>
+            </template>
+            <span class="button-text">{{ t('favorites.manager.add') }}</span>
+          </NButton>
         </div>
+      </div>
 
-        <div class="favorites-manager-toolbar-row favorites-manager-toolbar-row--controls">
-          <NSpace v-show="!isMobile || filtersExpanded" :size="12" align="center" wrap class="favorites-manager-filters">
-            <CategoryTreeSelect
-              v-model="selectedCategory"
-              :placeholder="t('favorites.manager.allCategories')"
-              show-all-option
-              @change="handleFilterChange"
-              @category-updated="handleCategoryUpdated"
-            />
-
-            <NSelect
-              v-model:value="selectedTags"
-              :options="tagOptions"
-              :placeholder="t('favorites.manager.allTags')"
-              multiple
-              clearable
-              filterable
-              max-tag-count="responsive"
-              class="favorites-manager-tag-select"
-              @update:value="handleFilterChange"
-            />
-          </NSpace>
-
-          <NSpace :size="8" align="center" wrap class="favorites-manager-actions">
-            <NButton v-if="isMobile" secondary :type="filtersExpanded || selectedCategory || selectedTags.length ? 'primary' : 'default'"
-              :aria-expanded="filtersExpanded" data-testid="favorites-manager-filters-toggle" @click="filtersExpanded = !filtersExpanded">
-              {{ `${t('favorites.dialog.categoryLabel')} / ${t('favorites.dialog.tagsLabel')}` }}<span v-if="selectedCategory || selectedTags.length"> · {{ (selectedCategory ? 1 : 0) + selectedTags.length }}</span>
-            </NButton>
-            <NDropdown
-              :trigger="isMobile ? 'click' : 'hover'"
-              :options="actionMenuOptions"
-              @select="handleActionMenuSelect"
-            >
-              <NButton secondary data-testid="favorites-manager-actions">
-                <template #icon>
-                  <NIcon :size="16"><DotsVertical /></NIcon>
-                </template>
-              </NButton>
-            </NDropdown>
-
-            <NButton v-if="!isMobile" secondary data-testid="favorites-manager-import" @click="openImportPanel">
-              <template #icon>
-                <NIcon :size="16"><Upload /></NIcon>
-              </template>
-              <span class="button-text">{{ t('favorites.manager.import') }}</span>
-            </NButton>
-
-            <NButton type="primary" data-testid="favorites-manager-add" @click="handleCreateFavorite">
-              <template #icon>
-                <NIcon :size="16"><Plus /></NIcon>
-              </template>
-              <span class="button-text">{{ t('favorites.manager.add') }}</span>
-            </NButton>
-          </NSpace>
-        </div>
-
-        <div class="favorites-manager-toolbar-row favorites-manager-toolbar-row--discovery">
-          <div class="favorites-manager-mode-filter" data-testid="favorites-manager-mode-filter">
-            <NButton
-              v-for="option in visibleModeFilterOptions"
-              :key="option.value"
-              size="small"
-              :type="selectedModeFilter === option.value ? 'primary' : 'default'"
-              :secondary="selectedModeFilter !== option.value"
-              :disabled="option.count === 0 && option.value !== selectedModeFilter"
-              :data-testid="`favorites-manager-mode-filter-${option.value}`"
-              @click="handleModeFilterChange(option.value)"
-            >
-              <span class="favorites-manager-filter-label">{{ option.label }}</span>
-              <span class="favorites-manager-filter-count">{{ option.count }}</span>
-            </NButton>
-          </div>
-
-          <div
-            v-if="popularTagFilters.length > 0"
-            v-show="!isMobile || filtersExpanded"
-            class="favorites-manager-tag-cloud"
-            data-testid="favorites-manager-tag-cloud"
+      <div
+        v-show="favorites.length && (visibleModeFilterOptions.length > 1 || popularTagFilters.length)"
+        class="favorites-manager-toolbar-row favorites-manager-toolbar-row--discovery"
+      >
+        <div class="favorites-manager-mode-filter" data-testid="favorites-manager-mode-filter">
+          <button
+            type="button"
+            class="favorites-manager-filter-pill"
+            v-for="option in visibleModeFilterOptions"
+            :key="option.value"
+            :aria-pressed="selectedModeFilter === option.value"
+            :disabled="option.count === 0 && option.value !== selectedModeFilter"
+            :data-testid="`favorites-manager-mode-filter-${option.value}`"
+            @click="handleModeFilterChange(option.value)"
           >
-            <NText depth="3" class="favorites-manager-tag-cloud-label">
-              {{ t('favorites.manager.popularTags') }}
-            </NText>
-            <NButton
-              v-for="tag in popularTagFilters"
-              :key="tag.value"
-              size="tiny"
-              :type="selectedTags.includes(tag.value) ? 'primary' : 'default'"
-              :secondary="!selectedTags.includes(tag.value)"
-              :data-testid="`favorites-manager-popular-tag-${tag.value}`"
-              @click="handlePopularTagToggle(tag.value)"
-            >
-              <span class="favorites-manager-filter-label">{{ tag.label }}</span>
-              <span class="favorites-manager-filter-count">{{ tag.count }}</span>
-            </NButton>
-          </div>
+            <span class="favorites-manager-filter-label">{{ option.label }}</span>
+            <span class="favorites-manager-filter-count">{{ option.count }}</span>
+          </button>
         </div>
-      </NSpace>
+
+        <div
+          v-if="popularTagFilters.length > 0"
+          v-show="!isMobile || filtersExpanded"
+          class="favorites-manager-tag-cloud"
+          data-testid="favorites-manager-tag-cloud"
+        >
+          <NText depth="3" class="favorites-manager-tag-cloud-label">
+            {{ t('favorites.manager.popularTags') }}
+          </NText>
+          <button
+            type="button"
+            class="favorites-manager-filter-pill"
+            v-for="tag in popularTagFilters"
+            :key="tag.value"
+            :aria-pressed="selectedTags.includes(tag.value)"
+            :data-testid="`favorites-manager-popular-tag-${tag.value}`"
+            @click="handlePopularTagToggle(tag.value)"
+          >
+            <span class="favorites-manager-filter-label">{{ tag.label }}</span>
+            <span class="favorites-manager-filter-count">{{ tag.count }}</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div
@@ -147,23 +143,25 @@
           </div>
         </template>
 
-        <NScrollbar class="favorites-manager-scroll">
+        <component :is="isMobile && isPageLayout ? 'div' : NScrollbar" class="favorites-manager-scroll">
           <div v-if="paginatedFavorites.length === 0" class="favorites-manager-empty">
-            <NEmpty
+            <StudioEmptyState
+              :icon="Bookmark"
+              :title="t('favorites.title')"
+              :compact="isMobile"
               :description="searchKeyword ? t('favorites.manager.emptySearchResult') : t('favorites.manager.emptyDescription')"
-              size="large"
             >
               <template #extra>
                 <NSpace justify="center" :size="8">
                   <NButton secondary @click="openImportPanel">
                     {{ t('favorites.manager.import') }}
                   </NButton>
-                  <NButton type="primary" @click="handleCreateFavorite">
+                  <NButton secondary @click="handleCreateFavorite">
                     {{ t('favorites.manager.add') }}
                   </NButton>
                 </NSpace>
               </template>
-            </NEmpty>
+            </StudioEmptyState>
           </div>
 
           <div v-else-if="isPageLayout" class="favorites-manager-grid">
@@ -195,7 +193,7 @@
               @delete="handleDeleteFavorite"
             />
           </NSpace>
-        </NScrollbar>
+        </component>
 
         <template v-if="showPagination" #footer>
           <div class="favorites-manager-pagination">
@@ -259,7 +257,6 @@ import {
   NButton,
   NCard,
   NDropdown,
-  NEmpty,
   NIcon,
   NInput,
   NPagination,
@@ -268,7 +265,7 @@ import {
   NSpace,
   NText,
 } from 'naive-ui'
-import { EllipsisVertical as DotsVertical, Download, Folder, Plus, Search, Tags, Trash2 as Trash, Upload } from '@lucide/vue'
+import { Bookmark, EllipsisVertical as DotsVertical, Download, Folder, Plus, Search, Tags, Trash2 as Trash, Upload } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import type { FavoriteCategory, FavoritePrompt } from '@prompt-optimizer/core'
 
@@ -283,6 +280,7 @@ import {
 } from '../utils/favorite-events'
 import { normalizeFavoriteFunctionMode, type NormalizedFavoriteFunctionMode } from '../utils/favorite-mode'
 import { createFavoriteResourcePackage } from '../utils/favorite-resource-package'
+import StudioEmptyState from './common/StudioEmptyState.vue'
 import CategoryManager from './CategoryManager.vue'
 import NModal from './common/AdaptiveModal.vue'
 import CategoryTreeSelect from './CategoryTreeSelect.vue'
@@ -1106,86 +1104,96 @@ onBeforeUnmount(() => {
 }
 
 .favorites-manager-toolbar {
+  display: grid;
   flex: 0 0 auto;
+  gap: var(--ui-space-2);
+  min-width: 0;
 }
 
-.favorites-manager-toolbar-row {
+.favorites-manager-shell:not(.favorites-manager-shell--compact) .favorites-manager-toolbar {
+  padding: var(--ui-space-2);
+  background: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+}
+
+.favorites-manager-toolbar-row,
+.favorites-manager-actions,
+.favorites-manager-mode-filter,
+.favorites-manager-tag-cloud {
   display: flex;
-  gap: 12px;
   align-items: center;
-  justify-content: space-between;
-}
-
-.favorites-manager-toolbar-row--search {
-  align-items: stretch;
-}
-
-.favorites-manager-toolbar-leading {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: stretch;
-}
-
-.favorites-manager-toolbar-row--controls {
-  flex-wrap: wrap;
-}
-
-.favorites-manager-toolbar-row--discovery {
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: flex-start;
+  gap: var(--ui-space-2);
+  min-width: 0;
 }
 
 .favorites-manager-search {
-  flex: 1;
-  min-width: 240px;
-}
-
-.favorites-manager-count {
-  min-width: max-content;
-  padding-top: 10px;
+  flex: 1 1 15rem;
+  min-width: 0;
 }
 
 .favorites-manager-filters {
-  flex: 1;
+  display: grid;
+  flex: 1 1 18rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+  min-width: 0;
 }
 
-.favorites-manager-tag-select {
-  width: 220px;
-  min-width: 220px;
+.favorites-manager-actions,
+.favorites-manager-toolbar-leading {
+  flex: none;
 }
 
-.favorites-manager-actions {
-  flex-shrink: 0;
+.favorites-manager-toolbar-row--discovery {
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .favorites-manager-mode-filter,
 .favorites-manager-tag-cloud {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.favorites-manager-tag-cloud {
-  justify-content: flex-end;
+  flex: none;
+  gap: var(--ui-space-1);
 }
 
 .favorites-manager-tag-cloud-label {
-  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
-.favorites-manager-filter-label,
-.favorites-manager-filter-count {
+.favorites-manager-filter-pill {
   display: inline-flex;
   align-items: center;
+  gap: var(--ui-space-1);
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-md);
+  background: transparent;
+  color: var(--ui-text-2);
+  font: inherit;
+  font-size: var(--ui-text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.favorites-manager-filter-pill:hover,
+.favorites-manager-filter-pill[aria-pressed="true"] {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-accent);
+}
+
+.favorites-manager-filter-pill:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+
+.favorites-manager-filter-pill:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .favorites-manager-filter-count {
-  margin-left: 6px;
-  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
 }
 
 .favorites-manager-workspace {
@@ -1204,6 +1212,32 @@ onBeforeUnmount(() => {
   overflow: hidden;
   min-height: 0;
   flex-direction: column;
+}
+
+.favorites-manager-shell:not(.favorites-manager-shell--compact) .favorites-manager-pane.n-card {
+  background: var(--ui-surface);
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+}
+
+.favorites-manager-shell:not(.favorites-manager-shell--compact) .favorites-manager-pane :deep(.n-card-content) {
+  border-top-color: var(--ui-divider);
+}
+
+.favorites-manager-shell:not(.favorites-manager-shell--compact) .favorites-manager-pane :deep(.favorite-workspace-list-item) {
+  background: var(--ui-surface);
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+}
+
+.favorites-manager-shell:not(.favorites-manager-shell--compact) .favorites-manager-pane :deep(.favorite-workspace-list-item:hover) {
+  background: var(--ui-surface-subtle);
+  border-color: var(--ui-border-strong);
+}
+
+.favorites-manager-shell:not(.favorites-manager-shell--compact) .favorites-manager-pane :deep(.favorite-workspace-list-item.is-selected) {
+  background: var(--ui-surface-active);
+  border-color: var(--ui-border-strong);
 }
 
 .favorites-manager-pane--list,
@@ -1236,7 +1270,7 @@ onBeforeUnmount(() => {
   gap: 12px;
 }
 
-.favorites-manager-scroll {
+.favorites-manager-pane :deep(.favorites-manager-scroll) {
   flex: 1 1 auto;
   height: auto;
   min-height: 0;
@@ -1270,125 +1304,57 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1023px) {
-  .favorites-manager-shell {
-    height: min(88vh, 960px);
-    min-height: 540px;
-    padding: 16px;
-  }
-
-  .favorites-manager-toolbar-row,
-  .favorites-manager-pane-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .favorites-manager-mode-filter,
-  .favorites-manager-tag-cloud {
-    justify-content: flex-start;
-  }
-
-  .favorites-manager-toolbar-leading {
-    width: 100%;
-  }
-
-  .favorites-manager-count {
-    padding-top: 0;
-  }
-
-  .favorites-manager-tag-select {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .favorites-manager-shell--page {
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-    padding: 0;
-  }
-
-  .favorites-manager-shell--page .favorites-manager-workspace,
-  .favorites-manager-shell--page .favorites-manager-pane {
-    overflow: visible;
-  }
-
-  .favorites-manager-shell--page .favorites-manager-pane--list,
-  .favorites-manager-shell--page .favorites-manager-pane--detail {
-    height: auto;
-  }
-
-  .favorites-manager-shell--page .favorites-manager-pane :deep(.n-card-content),
-  .favorites-manager-shell--page .favorites-manager-pane :deep(.n-card__content) {
-    overflow: visible;
-  }
-
-  .favorites-manager-shell--page .favorites-manager-scroll {
-    flex: 0 1 auto;
-    height: auto;
-  }
-}
-
-@media (max-width: 767px) {
-  .favorites-manager-filters {
-    width: 100%;
-  }
-
-  .favorites-manager-filters :deep(> div) {
-    flex: 1 1 calc(50% - 6px);
-    min-width: 0;
-  }
-
-  .favorites-manager-filters :deep(.n-tree-select),
-  .favorites-manager-tag-select {
-    width: 100%;
-    min-width: 0;
-  }
-}
-
-@media (max-width: 1023px) {
   .favorites-manager-shell--compact {
-    min-height: 0;
     height: 100%;
-    padding: 10px;
+    min-height: 0;
     gap: 10px;
+    padding: 10px;
   }
-  .favorites-manager-shell--compact .favorites-manager-toolbar-row--search {
-    flex-direction: row;
-    align-items: center;
+
+  .favorites-manager-toolbar-row--primary {
+    flex-wrap: wrap;
   }
-  .favorites-manager-shell--compact .favorites-manager-count {
-    display: none;
+
+  .favorites-manager-search {
+    flex: 1 1 100%;
   }
-  .favorites-manager-shell--compact .favorites-manager-toolbar-row--controls {
-    gap: 8px;
+
+  .favorites-manager-filters {
+    order: 1;
+    flex-basis: 100%;
   }
-  .favorites-manager-shell--compact .favorites-manager-actions {
-    order: -1;
+
+  .favorites-manager-actions {
+    flex-wrap: wrap;
   }
-  .favorites-manager-shell--compact .favorites-manager-mode-filter {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 2px;
+
+  .favorites-manager-pane-header {
+    font-size: var(--ui-text-xs);
   }
-  .favorites-manager-shell--compact .favorites-manager-mode-filter :deep(.n-button) {
-    flex: none;
-  }
-  .favorites-manager-shell--compact .favorites-manager-pane-header {
-    flex-direction: row;
-    align-items: center;
-    font-size: 12px;
-  }
-  .favorites-manager-shell--compact .favorites-manager-grid {
+
+  .favorites-manager-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;
     gap: 8px;
   }
-  .favorites-manager-shell--compact .favorites-manager-empty {
+
+  .favorites-manager-empty {
     min-height: 160px;
   }
+
   .favorites-manager-shell--compact.favorites-manager-shell--page {
     height: auto;
+    overflow: visible;
     padding: 0;
+  }
+
+  .favorites-manager-shell--page .favorites-manager-workspace {
+    flex: none;
+    overflow: visible;
+  }
+
+  .favorites-manager-shell--page .favorites-manager-pane--list {
+    height: auto;
   }
 }
 </style>

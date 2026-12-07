@@ -5,14 +5,20 @@
   max-height: min(90vh, 900px);
   overflow: hidden;
 }
+:where(.data-manager-modal.n-card:not(.adaptive-modal-page)) {
+  height: min(82vh, 820px);
+}
 :where(.data-manager-modal.n-card > .n-card__content) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   box-sizing: border-box;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .data-manager-scroll-shell {
   width: 100%;
-  max-height: calc(90vh - 112px);
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
@@ -28,11 +34,11 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .task-intro {
   gap: 4px;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 :where(.data-manager-modal, .data-manager-code-modal) h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--ui-text-lg);
   font-weight: 600;
   line-height: 1.5;
 }
@@ -41,7 +47,7 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .data-manager-section {
   padding: 6px 0 24px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--ui-divider);
   min-width: 0;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .data-manager-section:last-child {
@@ -90,15 +96,15 @@
   outline: none;
 }
 :where(.data-manager-modal) :is([data-testid='data-storage-panel'], [data-testid='restore-confirmation']):focus-visible {
-  outline: 2px solid var(--n-border-color);
+  outline: 2px solid var(--ui-accent);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: var(--ui-radius-xs);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .task-card {
   padding: 16px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 8px;
-  background: var(--n-color-embedded);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
   overflow-wrap: anywhere;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .task-stack > .n-button {
@@ -110,8 +116,8 @@
 /* Usage is a compact summary, subordinate to backup and restore actions. */
 :where(.data-manager-modal, .data-manager-code-modal) .device-overview {
   padding: 16px;
-  background: var(--n-color-embedded);
-  border-radius: 10px;
+  background: var(--ui-surface-subtle);
+  border-radius: var(--ui-radius-lg);
   gap: 10px;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .device-summary-row {
@@ -134,7 +140,7 @@
   gap: 4px 14px;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .device-summary-value h3 {
-  font-size: 14px;
+  font-size: var(--ui-text-base);
   font-weight: 500;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .device-storage-total {
@@ -148,11 +154,11 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .device-overview .n-collapse-item__header {
   padding-top: 8px;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .storage-note {
   display: block;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
   line-height: 1.5;
   margin-top: 4px;
 }
@@ -167,12 +173,12 @@
   gap: 4px;
   min-width: 0;
   padding: 12px;
-  border-radius: 6px;
-  background: var(--n-color);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
   box-sizing: border-box;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .storage-stat-value {
-  font-size: 18px;
+  font-size: var(--ui-text-xl);
   font-weight: 600;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
@@ -187,8 +193,8 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .storage-path-value {
   overflow-wrap: anywhere;
-  font-family: monospace;
-  font-size: 12px;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
 }
 /* Matching actions; the file picker keeps native click and drop handling. */
 :where(.data-manager-modal, .data-manager-code-modal) .local-file-actions {
@@ -201,7 +207,7 @@
   height: auto;
   min-height: 88px;
   padding: 16px 20px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   text-align: left;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .local-action-trigger .n-button__content {
@@ -221,11 +227,11 @@
   line-height: 1.5;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .local-action-copy strong {
-  font-size: 14px;
+  font-size: var(--ui-text-base);
   font-weight: 600;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .local-action-caption {
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .local-file-picker {
   min-width: 0;
@@ -235,7 +241,7 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .local-file-picker .n-upload-dragger {
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   background: transparent;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .local-file-picker .local-action-trigger {
@@ -264,7 +270,7 @@
   height: auto;
   min-height: 40px;
   padding: 10px;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-sm);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .cloud-provider-option .n-button__content {
   gap: 6px;
@@ -273,6 +279,26 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .cloud-provider-option svg {
   flex-shrink: 0;
+}
+.data-manager-modal .cloud-provider-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4);
+}
+.data-manager-modal:not(.adaptive-modal-page) .cloud-provider-card .connection-editor {
+  grid-column: 1 / -1;
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+  border-radius: 0;
+  padding: var(--ui-space-3) 0 0;
+}
+.data-manager-modal.adaptive-modal-page .cloud-provider-card {
+  display: contents;
+}
+.data-manager-modal.adaptive-modal-page .cloud-provider-card-name {
+  display: none;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .connection-summary {
   display: flex;
@@ -284,18 +310,18 @@
 :where(.data-manager-modal, .data-manager-code-modal) .connection-summary > [role='status'] {
   flex: 1 1 240px;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .connection-settings-toggle {
   margin-inline-start: auto;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .connection-editor {
   padding: 16px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .connection-editor h3 {
-  font-size: 14px;
+  font-size: var(--ui-text-base);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .remote-config-panel,
 :where(.data-manager-modal, .data-manager-code-modal) .remote-provider-form {
@@ -310,7 +336,7 @@
   gap: 12px;
   min-width: 0;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--ui-divider);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .remote-connection-main {
   display: grid;
@@ -339,7 +365,7 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .remote-field-label,
 :where(.data-manager-modal, .data-manager-code-modal) .remote-field-help {
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
   line-height: 1.5;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .remote-field-help {
@@ -353,9 +379,9 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .cloud-maintenance {
   padding-top: 16px;
-  border-top: 1px solid var(--n-border-color);
+  border-top: 1px solid var(--ui-divider);
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .remote-action-row,
 :where(.data-manager-modal, .data-manager-code-modal) .local-scope-row,
@@ -375,13 +401,13 @@
 }
 :where(.data-manager-modal, .data-manager-code-modal) .backup-list-heading {
   padding-top: 16px;
-  border-top: 1px solid var(--n-border-color);
+  border-top: 1px solid var(--ui-divider);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .restore-confirmation {
-  border-inline-start: 3px solid var(--n-text-color);
+  border-color: var(--ui-border-strong);
 }
 :where(.data-manager-modal, .data-manager-code-modal) .restore-warning {
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
   line-height: 1.6;
 }
 :where(.data-manager-modal, .data-manager-code-modal) .remote-import-code-panel {
@@ -443,7 +469,7 @@
   }
   :where(.data-manager-modal, .data-manager-code-modal) .cloud-provider-option.n-button {
     padding: 10px 6px;
-    font-size: 13px;
+    font-size: var(--ui-text-sm);
   }
   :where(.data-manager-modal, .data-manager-code-modal) .cloud-provider-option .n-button__content {
     gap: 4px;
