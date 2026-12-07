@@ -9,7 +9,7 @@
 
 .compact-two-region .compact-test-region .test-area-top .n-button {
   min-height: 44px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
 }
 
 .compact-two-region .variant-cell__actions {
@@ -27,11 +27,11 @@
   overflow: visible;
 }
 
-.compact-two-region .variant-results {
+.workspace-compact .compact-two-region .variant-results {
   min-height: 0;
-  height: auto !important;
-  max-height: none !important;
-  overflow: visible !important;
+  height: auto;
+  max-height: none;
+  overflow: visible;
 }
 
 .compact-two-region .variant-result-card > .n-card-content {
@@ -48,17 +48,17 @@
   min-height: 0;
 }
 
-.compact-two-region .variant-result-card {
-  height: auto !important;
-  max-height: none !important;
-  overflow: visible !important;
+.workspace-compact .compact-two-region .variant-result-card {
+  height: auto;
+  max-height: none;
+  overflow: visible;
   border: 0;
   background: transparent;
   box-shadow: none;
 }
 
 .compact-test-error {
-  color: #d45c5c;
+  color: var(--ui-error);
   padding: 8px 12px;
   margin: 0;
 }
@@ -99,7 +99,7 @@
   overflow: hidden;
   min-height: 36px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
 }
 
 .compact-two-region .test-results-scroll .variant-result-card > .n-card-content {
@@ -151,7 +151,7 @@
 .compact-two-region .test-config-scroll .n-radio-button {
   min-width: 44px;
   text-align: center;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   --n-button-color-active: var(--compact-soft);
   --n-button-border-color-active: var(--compact-border);
   --n-button-text-color-active: var(--compact-ink);
@@ -202,7 +202,7 @@
 
 .compact-two-region .test-config-scroll .test-variant-source-tag {
   min-height: 32px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
 }
 
 .compact-two-region .test-config-scroll .test-input-section__label {
@@ -254,7 +254,7 @@
   text-align: center;
   border: 0;
   background: transparent;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-sm);
   cursor: pointer;
   min-height: 36px;
   padding: 0;
@@ -277,7 +277,7 @@
 }
 
 .compact-two-region .test-config-group-label:focus-visible {
-  outline: 2px solid #7295c3;
+  outline: 2px solid var(--ui-accent);
 }
 
 .compact-two-region .test-plan-actions .test-run-controls {
@@ -337,7 +337,7 @@
 .compact-two-region .test-answer-content .output-display-core .markdown-content,
 .compact-two-region .test-answer-content .output-source-text {
   padding: 8px 8px 16px;
-  font-size: 14px !important;
+  font-size: 14px;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }

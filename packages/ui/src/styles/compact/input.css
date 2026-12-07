@@ -1,13 +1,13 @@
 /* InputPanel and shared text editors own compact controls, labels and editor typography. NSpace item-class hooks keep wrappers explicit. */
 
 .input-panel--compact .input-panel-controls {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-  gap: 12px 10px !important;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 10px;
 }
 
 .input-panel--compact .input-panel-control {
-  grid-column: auto !important;
+  grid-column: auto;
   min-width: 0;
 }
 
@@ -16,7 +16,7 @@
 }
 
 .input-panel--compact .input-panel-submit {
-  grid-column: 1 / -1 !important;
+  grid-column: 1 / -1;
 }
 
 .input-panel--compact .input-panel-submit-actions,
@@ -27,12 +27,12 @@
 .input-panel--compact .input-panel-submit .n-button {
   width: 100%;
   min-height: 42px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   font-size: 14px;
 }
 
 .input-panel--compact .input-panel-controls .input-panel-label {
-  font-size: 12px !important;
+  font-size: 12px;
   color: var(--compact-muted);
 }
 
@@ -58,7 +58,7 @@
 }
 
 .input-panel--compact .input-panel-controls .n-select {
-  min-width: 0 !important;
+  min-width: 0;
   width: 100%;
 }
 
@@ -84,7 +84,7 @@
 .compact-two-region .input-panel--compact .input-panel-submit .n-button {
   font-weight: 600;
   min-height: 36px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   font-size: 13px;
   height: 36px;
   padding: 0 6px;
@@ -98,11 +98,11 @@
 }
 
 .compact-two-region .cm-scroller {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-family: var(--ui-font-sans);
 }
 
 .compact-two-region .codemirror-container {
-  border-radius: 10px;
+  border-radius: var(--ui-radius-lg);
   overflow: hidden;
   background: var(--compact-soft);
 }
@@ -114,12 +114,12 @@
 
 .compact-two-region .input-panel--compact .input-panel-controls {
   align-items: end;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) minmax(var(--compact-submit-width), max-content) !important;
-  gap: var(--compact-gap) !important;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) minmax(var(--compact-submit-width), max-content);
+  gap: var(--compact-gap);
 }
 
 .compact-two-region .input-panel--compact .input-panel-submit {
-  grid-column: auto !important;
+  grid-column: auto;
 }
 
 .compact-two-region .input-panel--compact .input-panel-controls .input-panel-label,
@@ -153,7 +153,7 @@
 }
 
 .compact-two-region .input-panel--compact .input-panel-field {
-  gap: 0 !important;
+  gap: 0;
 }
 
 .compact-two-region .input-panel--compact .input-panel-submit .n-button .n-base-loading {
@@ -173,7 +173,7 @@
 }
 
 .compact-two-region .compact-original-card .input-panel-title {
-  font-size: 14px !important;
+  font-size: 14px;
   font-weight: 600;
   color: var(--compact-ink);
   white-space: nowrap;
@@ -181,7 +181,7 @@
 
 @container mobile-pane (min-width: 560px) {
   .compact-two-region .input-panel--compact .input-panel-controls {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(80px, max-content) !important;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(80px, max-content);
   }
 
 }

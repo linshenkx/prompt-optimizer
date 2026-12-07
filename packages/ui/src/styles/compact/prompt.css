@@ -2,7 +2,7 @@
 
 .compact-two-region .compact-original-card .source-summary-title {
   white-space: nowrap;
-  font-size: 14px !important;
+  font-size: 14px;
   font-weight: 600;
   color: var(--compact-ink);
 }
@@ -24,13 +24,13 @@
   line-height: 1.6;
 }
 
-.compact-shared-prompt .prompt-panel-header-card {
-  max-height: none !important;
+.workspace-compact .compact-shared-prompt .prompt-panel-header-card {
+  max-height: none;
   background: transparent;
 }
 
 .compact-shared-prompt .prompt-panel-heading {
-  flex-wrap: wrap !important;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -40,7 +40,7 @@
 
 .compact-shared-prompt .prompt-panel-continue {
   min-height: 44px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
 }
 
 .compact-compare-selector {
@@ -62,7 +62,7 @@
   margin-bottom: 20px;
   background: var(--compact-soft);
   border: 1px solid var(--compact-border);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   padding: 12px;
 }
 
@@ -108,15 +108,15 @@
 }
 
 .compact-two-region .compact-shared-prompt .prompt-panel-title {
-  font-size: 14px !important;
+  font-size: 14px;
   font-weight: 600;
   color: var(--compact-ink);
 }
 
 .compact-two-region .compact-shared-prompt .prompt-panel-heading {
-  align-items: center !important;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap !important;
+  flex-wrap: wrap;
   row-gap: 4px;
 }
 

@@ -9,14 +9,167 @@ svg.app-icon {
   display: block;
 }
 
-/* 自定义选择器样式 */
+/* Native select reset */
 .custom-select {
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
-  appearance: none !important;
-  background-image: none !important;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
 }
 
 .custom-select::-ms-expand {
   display: none;
+}
+
+/* Shared Precision Studio workspace surface primitives */
+.ui-panel-title {
+  font-size: var(--ui-text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--ui-text-1);
+}
+
+.ui-section-label {
+  font-size: var(--ui-text-xs);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ui-text-2);
+}
+
+.ui-subtle-surface {
+  background-color: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.ui-column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) 10px;
+  background-color: var(--ui-surface-subtle);
+  border-bottom: 1px solid var(--ui-border);
+  flex-shrink: 0;
+}
+
+.ui-index-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--ui-radius-pill);
+  background-color: var(--ui-accent-soft);
+  border: 1px solid var(--ui-accent-border);
+  color: var(--ui-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* Subtle crisp elevation for floating Naive UI overlays only */
+.n-modal-container .n-card.n-modal,
+.n-modal-container .n-dialog {
+  box-shadow: var(--ui-shadow-modal);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-xl);
+}
+
+.n-popover,
+.n-dropdown-menu,
+.n-base-select-menu {
+  box-shadow: var(--ui-shadow-popover);
+  border: 1px solid var(--ui-border);
+}
+
+/* Refine segmented RadioGroup track so mode & column selectors look crisp and modern */
+.n-radio-group.n-radio-group--button-group {
+  display: inline-flex;
+  align-items: center;
+  height: auto !important;
+  background-color: var(--ui-surface-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  padding: 2px;
+  gap: 2px;
+  box-sizing: border-box;
+}
+
+.n-radio-group.n-radio-group--button-group .n-radio-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  line-height: 24px;
+  border-radius: var(--ui-radius-sm) !important;
+  border: 1px solid transparent !important;
+  background-color: transparent;
+  color: var(--ui-text-2);
+  box-shadow: none !important;
+  transition:
+    background-color var(--ui-duration-fast) var(--ui-ease),
+    color var(--ui-duration-fast) var(--ui-ease),
+    border-color var(--ui-duration-fast) var(--ui-ease),
+    box-shadow var(--ui-duration-fast) var(--ui-ease);
+}
+
+.n-radio-group.n-radio-group--button-group .n-radio-button .n-radio-button__state-border {
+  display: none !important;
+}
+
+.n-radio-group.n-radio-group--button-group .n-radio-group__splitor {
+  display: none !important;
+}
+
+.n-radio-group.n-radio-group--button-group .n-radio-button:hover:not(.n-radio-button--checked):not(.n-radio-button--disabled) {
+  background-color: var(--ui-surface-hover);
+  color: var(--ui-text-1);
+}
+
+.n-radio-group.n-radio-group--button-group .n-radio-button.n-radio-button--checked {
+  background-color: var(--ui-surface);
+  color: var(--ui-text-1);
+  font-weight: 600;
+  border-color: var(--ui-border) !important;
+  box-shadow: var(--ui-shadow-control) !important;
+}
+
+.n-radio-group.n-radio-group--button-group .n-radio-button.n-radio-button--disabled {
+  color: var(--ui-text-disabled);
+  opacity: 0.55;
+}
+
+.n-radio-group.n-radio-group--button-group .n-radio-button:has(:focus-visible) {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+
+/* Clean focus visibility across interactive Naive buttons */
+.n-button {
+  transition:
+    background-color var(--ui-duration-fast) var(--ui-ease),
+    border-color var(--ui-duration-fast) var(--ui-ease),
+    color var(--ui-duration-fast) var(--ui-ease),
+    box-shadow var(--ui-duration-fast) var(--ui-ease);
+}
+
+/* Naive UI derives secondary/tertiary/quaternary primary button text color from Button.colorPrimary;
+   override non-bordered primary variants to use the high-contrast foreground token across all 6 themes. */
+.n-button.n-button--primary-type:not(:has(> .n-button__border)) {
+  --n-text-color: var(--ui-primary-fg) !important;
+  --n-text-color-hover: var(--ui-primary-fg) !important;
+  --n-text-color-pressed: var(--ui-primary-fg) !important;
+  --n-text-color-focus: var(--ui-primary-fg) !important;
+  --n-text-color-disabled: var(--ui-text-disabled) !important;
+}
+
+.n-button.n-button--primary-type.n-button--secondary {
+  --n-color: var(--ui-primary) !important;
+  --n-color-hover: var(--ui-primary-hover) !important;
+  --n-color-pressed: var(--ui-primary-pressed) !important;
+  --n-color-focus: var(--ui-primary-hover) !important;
 }

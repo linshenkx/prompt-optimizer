@@ -19,11 +19,9 @@
   padding-bottom: 6px;
 }
 
-.workspace-compact .favorites-manager-search,
-.workspace-compact .favorites-manager-filters,
-.workspace-compact .favorites-manager-tag-select {
-  min-width: 0 !important;
-  width: 100% !important;
+.workspace-compact .favorites-manager-toolbar :is(.favorites-manager-search, .favorites-manager-filters, .favorites-manager-tag-select) {
+  min-width: 0;
+  width: 100%;
 }
 
 .workspace-compact .favorites-manager-shell--page {
@@ -45,9 +43,9 @@
 }
 
 .workspace-compact .image-model-picker-row .n-select {
-  min-width: 0 !important;
-  max-width: 100% !important;
-  width: 100% !important;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
 }
 
 .workspace-compact .template-editor-modal.adaptive-modal-page > .n-card-header {

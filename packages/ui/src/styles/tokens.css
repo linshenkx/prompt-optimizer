@@ -1,0 +1,298 @@
+/* Precision Studio Design System Tokens
+ * Single source of truth for stylized 6-theme surfaces, borders, typography, radii, and elevation.
+ * Synced with naive-theme.ts via html[data-ui-theme="<id>"] and html.dark.
+ */
+
+:root {
+  /* Geometry: strict 5-step radius scale */
+  --ui-radius-xs: 4px;
+  --ui-radius-sm: 6px;
+  --ui-radius-md: 8px;
+  --ui-radius-lg: 10px;
+  --ui-radius-xl: 12px;
+  --ui-radius-pill: 9999px;
+
+  /* Typography */
+  --ui-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --ui-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --ui-text-xs: 12px;
+  --ui-text-sm: 13px;
+  --ui-text-base: 14px;
+  --ui-text-md: 15px;
+  --ui-text-lg: 16px;
+  --ui-text-xl: 18px;
+
+  /* Spacing & Layout */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-header-height: 56px;
+
+  /* Motion */
+  --ui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ui-duration-fast: 140ms;
+  --ui-duration-base: 180ms;
+
+  /* Theme 1 — Light: Precision Paper (cool alabaster + crisp paper + airy indigo tint) */
+  --ui-bg: #f4f5f8;
+  --ui-surface: #ffffff;
+  --ui-surface-subtle: #f8f9fc;
+  --ui-surface-well: #f2f4f8;
+  --ui-surface-muted: #eef0f6;
+  --ui-surface-hover: #e7eaf2;
+  --ui-surface-active: #dfe3ee;
+
+  /* Borders & Dividers */
+  --ui-border: #e3e6ef;
+  --ui-border-strong: #cdd3e1;
+  --ui-divider: #eceff5;
+
+  /* Text Hierarchy */
+  --ui-text-1: #111420;
+  --ui-text-2: #475065;
+  --ui-text-3: #5d667b;
+  --ui-text-disabled: #8f98a8;
+
+  /* Brand & Airy Soft-Tinted Primary */
+  --ui-primary: #eef0fe;
+  --ui-primary-hover: #e2e6fd;
+  --ui-primary-pressed: #d5dbfb;
+  --ui-primary-border: #cbd1f8;
+  --ui-primary-fg: #3f35b8;
+  --ui-accent: #4c40d4;
+  --ui-accent-soft: #eef0fe;
+  --ui-accent-border: #cbd1f8;
+  --ui-focus-ring: 0 0 0 2px rgba(76, 64, 212, 0.16);
+
+  /* Status (WCAG AA compliant on light surfaces) */
+  --ui-success: #047857;
+  --ui-success-soft: #ecfdf3;
+  --ui-warning: #a15407;
+  --ui-warning-soft: #fffbeb;
+  --ui-error: #c81e1e;
+  --ui-error-soft: #fef2f2;
+  --ui-info: #1d4ed8;
+  --ui-info-soft: #eff6ff;
+
+  /* Elevation & Depth */
+  --ui-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --ui-shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.025);
+  --ui-shadow-control: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --ui-shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --ui-shadow-modal: 0 20px 48px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+
+  /* Scrollbars */
+  --ui-scrollbar-thumb: rgba(17, 20, 32, 0.16);
+  --ui-scrollbar-thumb-hover: rgba(17, 20, 32, 0.30);
+
+  /* Compatibility aliases for tailwind.config.js */
+  --color-primary: var(--ui-accent);
+  --color-secondary: var(--ui-text-2);
+  --color-background: var(--ui-bg);
+  --color-card: var(--ui-surface);
+  --color-text: var(--ui-text-1);
+  --color-border: var(--ui-border);
+}
+
+/* Theme 2 — Dark: Obsidian Studio (3-tier obsidian depth + luminous soft-tinted violet) */
+:root[data-ui-theme="dark"],
+:root.dark {
+  --ui-bg: #0a0c11;
+  --ui-surface: #12151e;
+  --ui-surface-subtle: #171b27;
+  --ui-surface-well: #0e1118;
+  --ui-surface-muted: #1d2230;
+  --ui-surface-hover: #242a3a;
+  --ui-surface-active: #2c3346;
+
+  --ui-border: #232836;
+  --ui-border-strong: #333b4f;
+  --ui-divider: #1d222e;
+
+  --ui-text-1: #eef1f7;
+  --ui-text-2: #b2bac9;
+  --ui-text-3: #8e98ad;
+  --ui-text-disabled: #5e677a;
+
+  --ui-primary: rgba(129, 140, 248, 0.17);
+  --ui-primary-hover: rgba(129, 140, 248, 0.25);
+  --ui-primary-pressed: rgba(129, 140, 248, 0.32);
+  --ui-primary-border: rgba(129, 140, 248, 0.36);
+  --ui-primary-fg: #ced7ff;
+  --ui-accent: #9aa7ff;
+  --ui-accent-soft: rgba(129, 140, 248, 0.16);
+  --ui-accent-border: rgba(129, 140, 248, 0.34);
+  --ui-focus-ring: 0 0 0 2px rgba(129, 140, 248, 0.24);
+
+  --ui-success: #34d399;
+  --ui-success-soft: rgba(16, 185, 129, 0.14);
+  --ui-warning: #fbbf24;
+  --ui-warning-soft: rgba(245, 158, 11, 0.14);
+  --ui-error: #f87171;
+  --ui-error-soft: rgba(239, 68, 68, 0.14);
+  --ui-info: #60a5fa;
+  --ui-info-soft: rgba(59, 130, 246, 0.14);
+
+  --ui-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --ui-shadow-panel: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --ui-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.26);
+  --ui-shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.46), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --ui-shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+  --ui-scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --ui-scrollbar-thumb-hover: rgba(255, 255, 255, 0.30);
+}
+
+/* Theme 3 — Classic: Warm Parchment (archival linen + warm paper + terracotta tint) */
+:root[data-ui-theme="classic"] {
+  --ui-bg: #f1ebe0;
+  --ui-surface: #fbf8f2;
+  --ui-surface-subtle: #f5efe4;
+  --ui-surface-well: #efe8da;
+  --ui-surface-muted: #ebe2d2;
+  --ui-surface-hover: #e3d7c3;
+  --ui-surface-active: #dacbb4;
+
+  --ui-border: #dfd3bf;
+  --ui-border-strong: #c8b89d;
+  --ui-divider: #ebe2d3;
+
+  --ui-text-1: #2a2118;
+  --ui-text-2: #584b3d;
+  --ui-text-3: #6d5f4e;
+  --ui-text-disabled: #9b8c79;
+
+  --ui-primary: #f4e4d8;
+  --ui-primary-hover: #ecd5c4;
+  --ui-primary-pressed: #e3c5af;
+  --ui-primary-border: #debba2;
+  --ui-primary-fg: #8f3d1b;
+  --ui-accent: #9c441f;
+  --ui-accent-soft: #f4e4d8;
+  --ui-accent-border: #debba2;
+  --ui-focus-ring: 0 0 0 2px rgba(156, 68, 31, 0.16);
+
+  --ui-card-inset: inset 0 1px 0 rgba(255, 252, 245, 0.9);
+  --ui-shadow-panel: 0 1px 2px rgba(60, 42, 20, 0.045), 0 4px 12px rgba(60, 42, 20, 0.03);
+  --ui-scrollbar-thumb: rgba(93, 76, 58, 0.22);
+  --ui-scrollbar-thumb-hover: rgba(93, 76, 58, 0.38);
+}
+
+/* Theme 4 — Blue: Nordic Cobalt (arctic mist + porcelain + crisp Swiss cobalt tint) */
+:root[data-ui-theme="blue"] {
+  --ui-bg: #ebf1f9;
+  --ui-surface: #fafcff;
+  --ui-surface-subtle: #f0f5fc;
+  --ui-surface-well: #e8f0fa;
+  --ui-surface-muted: #e2ecf8;
+  --ui-surface-hover: #d8e5f5;
+  --ui-surface-active: #ccddf2;
+
+  --ui-border: #cfe0f2;
+  --ui-border-strong: #b0c9e6;
+  --ui-divider: #e3edf8;
+
+  --ui-text-1: #0d1d36;
+  --ui-text-2: #364f71;
+  --ui-text-3: #4c6585;
+  --ui-text-disabled: #8098b5;
+
+  --ui-primary: #e3ecfe;
+  --ui-primary-hover: #d4e2fd;
+  --ui-primary-pressed: #c2d6fc;
+  --ui-primary-border: #b8cff8;
+  --ui-primary-fg: #1a49c4;
+  --ui-accent: #1e52d8;
+  --ui-accent-soft: #e3ecfe;
+  --ui-accent-border: #b8cff8;
+  --ui-focus-ring: 0 0 0 2px rgba(30, 82, 216, 0.16);
+
+  --ui-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --ui-shadow-panel: 0 1px 2px rgba(15, 35, 70, 0.045), 0 4px 12px rgba(15, 35, 70, 0.03);
+  --ui-scrollbar-thumb: rgba(29, 95, 209, 0.20);
+  --ui-scrollbar-thumb-hover: rgba(29, 95, 209, 0.36);
+}
+
+/* Theme 5 — Green: Botanical Night (deep pine midnight + moss panels + mint emerald tint) */
+:root[data-ui-theme="green"] {
+  --ui-bg: #07120e;
+  --ui-surface: #0e1d18;
+  --ui-surface-subtle: #132620;
+  --ui-surface-well: #0a1612;
+  --ui-surface-muted: #183028;
+  --ui-surface-hover: #1e3b31;
+  --ui-surface-active: #25483c;
+
+  --ui-border: #1d3b31;
+  --ui-border-strong: #2c5749;
+  --ui-divider: #162e26;
+
+  --ui-text-1: #e6f5ee;
+  --ui-text-2: #a5ccbd;
+  --ui-text-3: #83b5a3;
+  --ui-text-disabled: #4c7567;
+
+  --ui-primary: rgba(52, 211, 153, 0.16);
+  --ui-primary-hover: rgba(52, 211, 153, 0.24);
+  --ui-primary-pressed: rgba(52, 211, 153, 0.31);
+  --ui-primary-border: rgba(52, 211, 153, 0.34);
+  --ui-primary-fg: #7cf0c2;
+  --ui-accent: #52e0ad;
+  --ui-accent-soft: rgba(52, 211, 153, 0.16);
+  --ui-accent-border: rgba(52, 211, 153, 0.34);
+  --ui-focus-ring: 0 0 0 2px rgba(52, 211, 153, 0.22);
+
+  --ui-card-inset: inset 0 1px 0 rgba(168, 240, 214, 0.05);
+  --ui-shadow-panel: 0 2px 10px rgba(0, 0, 0, 0.34);
+  --ui-scrollbar-thumb: rgba(168, 212, 197, 0.22);
+  --ui-scrollbar-thumb-hover: rgba(168, 212, 197, 0.38);
+}
+
+/* Theme 6 — Purple: Cosmic Amethyst (midnight plum + velvet panels + amethyst tint) */
+:root[data-ui-theme="purple"] {
+  --ui-bg: #0c0916;
+  --ui-surface: #141024;
+  --ui-surface-subtle: #1c1632;
+  --ui-surface-well: #0f0b1c;
+  --ui-surface-muted: #241d3f;
+  --ui-surface-hover: #2d244d;
+  --ui-surface-active: #372c5e;
+
+  --ui-border: #2c224a;
+  --ui-border-strong: #41326d;
+  --ui-divider: #221a3b;
+
+  --ui-text-1: #f2ecff;
+  --ui-text-2: #c4b7e3;
+  --ui-text-3: #a495c9;
+  --ui-text-disabled: #65578a;
+
+  --ui-primary: rgba(167, 139, 250, 0.18);
+  --ui-primary-hover: rgba(167, 139, 250, 0.26);
+  --ui-primary-pressed: rgba(167, 139, 250, 0.33);
+  --ui-primary-border: rgba(167, 139, 250, 0.36);
+  --ui-primary-fg: #dfd7ff;
+  --ui-accent: #b89eff;
+  --ui-accent-soft: rgba(167, 139, 250, 0.18);
+  --ui-accent-border: rgba(167, 139, 250, 0.36);
+  --ui-focus-ring: 0 0 0 2px rgba(167, 139, 250, 0.24);
+
+  --ui-card-inset: inset 0 1px 0 rgba(210, 190, 255, 0.055);
+  --ui-shadow-panel: 0 2px 10px rgba(0, 0, 0, 0.38);
+  --ui-scrollbar-thumb: rgba(196, 160, 255, 0.22);
+  --ui-scrollbar-thumb-hover: rgba(196, 160, 255, 0.38);
+}
+
+/* Base typography & rendering polish */
+html,
+body {
+  font-family: var(--ui-font-sans);
+  background-color: var(--ui-bg);
+  color: var(--ui-text-1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}

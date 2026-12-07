@@ -15,11 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-// 纯Naive UI样式导入 - 移除theme.css依赖
+// Precision Studio design tokens & base stylesheets
+import "./styles/tokens.css";
 import "./styles/index.css";
 import "./styles/scrollbar.css";
 import "./styles/common.css";
-// 已移除: import './styles/theme.css' - 完全使用Naive UI主题系统
 
 // 导出插件
 export {

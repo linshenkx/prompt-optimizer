@@ -111,6 +111,32 @@ function withAlpha(color: string | undefined, alpha: number, fallback: string): 
   return `rgba(${parsed.r}, ${parsed.g}, ${parsed.b}, ${resolvedAlpha})`
 }
 
+function toLinearChannel(channel: number): number {
+  const s = channel / 255
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+}
+
+function getRelativeLuminance({ r, g, b }: RgbTuple): number {
+  return 0.2126 * toLinearChannel(r) + 0.7152 * toLinearChannel(g) + 0.0722 * toLinearChannel(b)
+}
+
+function getContrastRatio(fg: RgbTuple, bg: RgbTuple): number {
+  const l1 = getRelativeLuminance(fg)
+  const l2 = getRelativeLuminance(bg)
+  const lighter = Math.max(l1, l2)
+  const darker = Math.min(l1, l2)
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
+function compositeOver(fg: RgbTuple, alpha: number, bg: RgbTuple): RgbTuple {
+  const a = Math.max(0, Math.min(1, alpha))
+  return {
+    r: fg.r * a + bg.r * (1 - a),
+    g: fg.g * a + bg.g * (1 - a),
+    b: fg.b * a + bg.b * (1 - a),
+  }
+}
+
 function getLuminance({ r, g, b }: RgbTuple): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
@@ -118,20 +144,31 @@ function getLuminance({ r, g, b }: RgbTuple): number {
 function getReadableTextColor(
   baseColor: string | undefined,
   fallbackColor: string,
-  isDark: boolean
+  isDark: boolean,
+  surfaceColor?: string,
+  pillAlpha = 0.16
 ): string {
   const parsedBase = parseColor(baseColor)
   if (!parsedBase) return fallbackColor
 
-  const baseLuminance = getLuminance(parsedBase)
-  if (isDark && baseLuminance < 200) {
-    return toHex(mixColors(parsedBase, { r: 255, g: 255, b: 255 }, 0.4))
-  }
-  if (!isDark && baseLuminance > 160) {
-    return toHex(mixColors(parsedBase, { r: 0, g: 0, b: 0 }, 0.3))
+  const parsedSurface = parseColor(surfaceColor) ?? (isDark ? { r: 24, g: 24, b: 28 } : { r: 255, g: 255, b: 255 })
+  const pillBg = compositeOver(parsedBase, pillAlpha, parsedSurface)
+  const target = isDark ? { r: 255, g: 255, b: 255 } : { r: 15, g: 23, b: 42 }
+  const minContrast = 4.8
+
+  let candidate = parsedBase
+  if (getContrastRatio(candidate, pillBg) >= minContrast) {
+    return toHex(candidate)
   }
 
-  return toHex(parsedBase)
+  for (let step = 1; step <= 20; step++) {
+    candidate = mixColors(parsedBase, target, step * 0.045)
+    if (getContrastRatio(candidate, pillBg) >= minContrast) {
+      return toHex(candidate)
+    }
+  }
+
+  return toHex(target)
 }
 
 function detectIsDarkTheme(themeVars: ThemeCommonVars): boolean {
@@ -635,7 +672,9 @@ export function createThemeExtension(
       color: `${getReadableTextColor(
         themeVars.infoColorSuppl ?? themeVars.infoColor ?? themeVars.primaryColor,
         fallbackText,
-        isDark
+        isDark,
+        resolvedBackgroundColor,
+        isDark ? 0.3 : 0.16
       )} !important`
     },
     temporary: {
@@ -647,7 +686,9 @@ export function createThemeExtension(
       color: `${getReadableTextColor(
         themeVars.successColorSuppl ?? themeVars.successColor ?? themeVars.primaryColor,
         fallbackText,
-        isDark
+        isDark,
+        resolvedBackgroundColor,
+        isDark ? 0.3 : 0.16
       )} !important`
     },
     predefined: {
@@ -659,7 +700,9 @@ export function createThemeExtension(
       color: `${getReadableTextColor(
         themeVars.primaryColorSuppl ?? themeVars.primaryColor,
         fallbackText,
-        isDark
+        isDark,
+        resolvedBackgroundColor,
+        isDark ? 0.3 : 0.16
       )} !important`
     },
     missing: {
@@ -671,7 +714,9 @@ export function createThemeExtension(
       color: `${getReadableTextColor(
         themeVars.errorColorSuppl ?? themeVars.errorColor,
         fallbackText,
-        isDark
+        isDark,
+        resolvedBackgroundColor,
+        isDark ? 0.32 : 0.18
       )} !important`
     },
     activeLine: withAlpha(

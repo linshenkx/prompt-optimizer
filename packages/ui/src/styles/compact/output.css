@@ -10,8 +10,8 @@
 }
 
 .compact-two-region .output-display-core .markdown-content {
-  font-size: 15px !important;
-  line-height: 1.8 !important;
+  font-size: 15px;
+  line-height: 1.8;
   color: var(--compact-ink);
   padding: 12px 2px 24px;
 }
@@ -57,8 +57,8 @@
   flex-wrap: nowrap;
 }
 
-.compact-two-region .output-view-modes > .n-button {
-  border-radius: 8px !important;
+.compact-two-region .output-display-core .output-view-modes > .n-button {
+  border-radius: var(--ui-radius-md);
   font-size: 13px;
   color: var(--compact-muted);
   min-width: 0;
@@ -83,7 +83,7 @@
 .compact-two-region .output-copy-split-button {
   height: 40px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   overflow: visible;
 }
 
@@ -145,7 +145,7 @@
   --md-spacing-lg: 8px 0;
   --md-spacing-md: 6px 0;
   padding-top: 6px;
-  line-height: 1.65 !important;
+  line-height: 1.65;
 }
 
 .compact-two-region .output-display--flow .markdown-content h1 {

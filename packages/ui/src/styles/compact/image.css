@@ -1,14 +1,14 @@
 /* Image workspace controls, references and generated results own this module. NSpace item-class hooks identify intentional item wrappers. */
 
 .compact-two-region .image-input-controls {
-  display: grid !important;
+  display: grid;
   align-items: end;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) var(--compact-submit-width) !important;
-  gap: var(--compact-gap) !important;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) var(--compact-submit-width);
+  gap: var(--compact-gap);
 }
 
 .compact-two-region .image-input-controls .image-input-control {
-  grid-column: auto !important;
+  grid-column: auto;
   min-width: 0;
 }
 
@@ -150,12 +150,12 @@
 }
 
 .compact-two-region .image-input-controls .image-input-submit {
-  grid-column: auto !important;
+  grid-column: auto;
 }
 
 .compact-two-region .image-input-controls .image-input-submit .n-button {
   min-height: 36px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   font-size: 13px;
   height: 36px;
   padding: 0 6px;
@@ -175,7 +175,7 @@
 .compact-two-region .image-result-utility {
   background: var(--compact-paper);
   border: 1px solid var(--compact-border);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
 }
 
 .compact-two-region .image-result-utility .n-button {
@@ -188,7 +188,7 @@
   width: 100%;
   justify-content: center;
   background: var(--compact-soft);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-lg);
   overflow: hidden;
 }
 
@@ -264,7 +264,7 @@
 
 @container mobile-pane (min-width: 560px) {
   .compact-two-region .image-input-controls {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 80px !important;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 80px;
   }
 
 }

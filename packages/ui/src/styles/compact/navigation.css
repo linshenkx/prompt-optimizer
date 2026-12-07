@@ -73,7 +73,7 @@
 
 .compact-navigation button:focus-visible,
 .compact-menu-row:focus-visible {
-  outline: 2px solid #7295c3;
+  outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
 
@@ -83,7 +83,7 @@
 }
 
 .compact-menu-row[aria-current="page"] {
-  color: #526f9b;
+  color: var(--ui-accent);
 }
 
 .compact-menu-row > .n-icon {
@@ -91,16 +91,16 @@
   font-size: 19px;
 }
 
-.compact-navigation .workspace-utility-button-column {
-  position: static !important;
+.workspace-compact .compact-navigation .workspace-utility-button-column {
+  position: static;
   display: flex;
   flex-direction: row;
   gap: 2px;
 }
 
 .compact-navigation .workspace-utility-button {
-  width: 44px !important;
-  height: 44px !important;
+  width: 44px;
+  height: 44px;
 }
 
 .compact-region-switch {
@@ -116,7 +116,7 @@
 .compact-region-switch button {
   min-height: 48px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--ui-radius-xl);
   background: transparent;
   color: var(--compact-muted);
   display: flex;
@@ -131,19 +131,19 @@
 }
 
 .compact-region-switch button[aria-pressed="true"] {
-  color: var(--compact-accent, var(--compact-ink));
+  color: var(--ui-accent);
   font-weight: 650;
 }
 
 .compact-region-switch button:focus-visible {
-  outline: 2px solid #7295c3;
+  outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
 
 .compact-region-switch button > .n-icon {
   width: 52px;
   height: 25px;
-  border-radius: 12px;
+  border-radius: var(--ui-radius-xl);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -165,13 +165,13 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #7295c3;
+  background: var(--ui-accent);
 }
 
 .workspace-compact .compact-main-menu {
   flex-shrink: 0;
-  padding: 0 10px !important;
-  border-radius: 10px;
+  padding: 0 10px;
+  border-radius: var(--ui-radius-lg);
   background: var(--compact-soft);
   color: var(--compact-ink);
   font-weight: 600;
@@ -201,8 +201,8 @@
 }
 
 .workspace-compact .compact-navigation .workspace-utility-button {
-  width: 36px !important;
-  height: 40px !important;
+  width: 36px;
+  height: 40px;
   min-width: 36px;
   color: var(--compact-muted);
   background: transparent;
@@ -225,7 +225,7 @@
   min-height: 52px;
   padding: 10px 12px;
   border: 1px solid var(--compact-border);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-lg);
   background: var(--compact-soft);
   color: inherit;
   font: inherit;
@@ -321,7 +321,7 @@
   gap: 5px;
   padding: 10px 6px;
   border: 1px solid var(--compact-border);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-lg);
   font: inherit;
   font-size: 14px;
   color: inherit;
@@ -330,7 +330,7 @@
 }
 
 .workspace-compact .compact-mode-choice[aria-current="page"] {
-  border-color: var(--compact-accent, #4b5563);
+  border-color: var(--ui-accent);
   background: var(--compact-soft);
   font-weight: 600;
 }
@@ -342,7 +342,7 @@
 .workspace-compact .compact-function-tile:focus-visible,
 .workspace-compact .compact-mode-choice:focus-visible,
 .workspace-compact .compact-menu-help > summary:focus-visible {
-  outline: 2px solid #7295c3;
+  outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
 

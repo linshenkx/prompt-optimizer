@@ -1,18 +1,7 @@
-/* 自定义滚动条样式 */
-.custom-select {
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
-  appearance: none !important;
-  background-image: none !important;
-}
-
-.custom-select::-ms-expand {
-  display: none;
-}
-
-/* 优化滚动条样式 */
+/* Theme-aware thin scrollbars for light and dark surfaces */
 ::-webkit-scrollbar {
-  width: 4px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -20,15 +9,14 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 2px;
+  background: var(--ui-scrollbar-thumb, rgba(17, 19, 24, 0.16));
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--ui-scrollbar-thumb-hover, rgba(17, 19, 24, 0.30));
 }
 
-/* 隐藏水平滚动条 */
-::-webkit-scrollbar-horizontal {
-  display: none;
-} 
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
