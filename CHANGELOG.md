@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.18.1] - 2026-12-07
+
+- EN: Fix Windows NSIS false "cannot be closed" upgrade loops and `/S` silent failures with native Win32 process checks, preserve existing installations with actionable locked-file diagnostics, refresh built-in text and image model presets (including `MiniMax-M3.1-Flash`) with legacy migrations, harden SQLite cold-start concurrency, and add native MCP server instructions. [Release notes](releases/v2.18.1.en.md)
+- 中文：修复 Windows NSIS 安装包无进程时误报「无法关闭」与 `/S` 静默升级失败问题，改用原生 Win32 进程检测并在失败时保留旧安装、明确提示占用进程或被锁文件；更新内置文本/生图模型预设（含 `MiniMax-M3.1-Flash`）与旧默认迁移；增强 SQLite 并发冷启动锁重试；为 MCP 服务端补充原生 instructions 说明。[版本说明](releases/v2.18.1.zh-CN.md)
+
 ## [2.18.1-beta.1] - 2026-12-04
 
 - EN: Replace fragile shell-based Windows NSIS process checks with native Win32 handle-verified checks, preserve existing installations and surface exact blocking processes or locked files on upgrade failure, refresh built-in text and image model defaults with legacy migrations, and add native MCP server instructions. [Release notes](releases/v2.18.1-beta.1.en.md)
