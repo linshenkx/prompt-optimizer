@@ -12,66 +12,27 @@
         - 包含工具管理按钮 (系统模式不包含)
     -->
     <div :class="{ 'compact-two-region': isCompact }" class="context-user-workspace" data-testid="workspace" data-mode="pro-variable">
-        <div class="workspace-page-tools">
-            <Teleport defer to="#compact-workspace-tools" :disabled="!isCompact"><WorkspaceUtilityMenu :compact="isCompact"
-                :disabled="contextUserOptimization.isOptimizing || contextUserOptimization.isIterating || isAnyVariantRunning || variableExtraction.isExtracting.value"
-                :source="resolveSourceAssetRef(proVariableSession.origin, proVariableSession.assetBinding)"
-                test-id="pro-variable-workspace-utility-menu"
-                @clear="handleClearContent"
-            /></Teleport>
-        </div>
-        <div
-            ref="splitRootRef"
-            class="context-user-split compact-workspace-pane"
-            :style="{ gridTemplateColumns: isCompact ? 'minmax(0, 1fr)' : `${mainSplitLeftPct}% 12px 1fr` }"
+        <WorkspaceSplitShell
+            ref="splitShellRef"
+            :compact="isCompact"
+            :mobile-region="mobileRegion"
+            :left-pct="proVariableSession.layout.mainSplitLeftPct"
+            split-class="context-user-split"
+            @update:left-pct="proVariableSession.setMainSplitLeftPct($event)"
         >
-            <!-- 左侧：优化区域 -->
-            <div v-show="!isCompact || mobileRegion === 'optimize'" :class="{ 'compact-optimize-region': isCompact }" class="split-pane" style="min-width: 0; height: 100%; overflow: hidden;">
+            <template #left>
                 <OptimizeWorkspaceLayout ref="optimizeLayoutRef" :compact="isCompact" @scroll="rememberOptimizeScroll">
     <template #original>
             <!-- 提示词输入面板 (可折叠) -->
-            <TestSourceLinkedCard class="compact-original-card"
-                style="flex-shrink: 0;"
+            <CollapsibleSourceCard
+                v-model:collapsed="isInputPanelCollapsed"
+                :title="t('promptOptimizer.originalPrompt')"
+                :summary="promptSummary"
                 :feedback-key="sourceAreaFeedback.original.key"
                 :feedback-tone="sourceAreaFeedback.original.tone"
                 :source-tone="sourceAreaFeedback.original.sourceTone"
             >
-                <!-- 折叠态：只显示标题栏 -->
-                <NFlex class="source-summary-heading"
-                    v-if="isInputPanelCollapsed"
-                    justify="space-between"
-                    align="center"
-                >
-                    <NFlex class="source-summary-group" align="center" :size="8">
-                        <NText class="source-summary-title" :depth="1" style="font-size: 18px; font-weight: 500">
-                            {{ t('promptOptimizer.originalPrompt') }}
-                        </NText>
-                        <NText class="source-summary-text"
-                            v-if="contextUserOptimization.prompt"
-                            depth="3"
-                            style="font-size: 12px;"
-                        >
-                            {{ promptSummary }}
-                        </NText>
-                    </NFlex>
-                    <NButton
-                        type="tertiary"
-                        size="small"
-                        ghost
-                        round
-                        @click="isInputPanelCollapsed = false"
-                        :title="t('common.expand')"
-                    >
-                        <template #icon>
-                            <NIcon :size="16">
-                                <UiChevronDown />
-                            </NIcon>
-                        </template>
-                    </NButton>
-                </NFlex>
-
-                <!-- 展开态：完整输入面板 -->
-                <div v-show="!isInputPanelCollapsed" class="workspace-input-panel"><InputPanelUI :compact="isCompact"
+                <InputPanelUI :compact="isCompact"
 
                     test-id-prefix="pro-variable"
                     v-model="contextUserOptimization.prompt"
@@ -137,10 +98,8 @@
                     <!-- 标题栏折叠按钮 -->
                     <template #header-extra>
                         <NButton
-                            type="tertiary"
+                            quaternary
                             size="small"
-                            ghost
-                            round
                             @click="isInputPanelCollapsed = true"
                             :title="t('common.collapse')"
                         >
@@ -151,8 +110,8 @@
                             </template>
                         </NButton>
                     </template>
-                </InputPanelUI></div>
-            </TestSourceLinkedCard>
+                </InputPanelUI>
+            </CollapsibleSourceCard>
 
             <!--
                 用户模式特性说明:
@@ -209,21 +168,8 @@
                  />
             </TestSourceLinkedCard></template>
   </OptimizeWorkspaceLayout>
-            </div>
-
-            <div v-if="!isCompact"
-                class="split-divider"
-                role="separator"
-                tabindex="0"
-                :aria-valuemin="25"
-                :aria-valuemax="50"
-                :aria-valuenow="mainSplitLeftPct"
-                @pointerdown="onSplitPointerDown"
-                @keydown="onSplitKeydown"
-            />
-
-            <!-- 右侧：测试区域（变量共享 + 多列 variants） -->
-            <div v-show="!isCompact || mobileRegion === 'test'" :class="{ 'compact-test-region': isCompact }" ref="testPaneRef" class="split-pane" style="min-width: 0; height: 100%; overflow: hidden;">
+            </template>
+            <template #right>
                 <VariantTestWorkspaceLayout ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
     :variants="mobileVariants" @run-all="runAllVariants"
     @scroll="rememberTestScroll">
@@ -300,24 +246,20 @@
           </FocusAnalyzeButton>
         </template>
       </template>
+      <template #utility>
+        <WorkspaceUtilityMenu docked :compact="isCompact"
+          :disabled="contextUserOptimization.isOptimizing || contextUserOptimization.isIterating || isAnyVariantRunning || variableExtraction.isExtracting.value"
+          :source="resolveSourceAssetRef(proVariableSession.origin, proVariableSession.assetBinding)"
+          test-id="pro-variable-workspace-utility-menu"
+          @clear="handleClearContent"
+        />
+      </template>
     </TestWorkspaceToolbar>
     </template>
-    <template #variant-controls><NCard class="test-variant-controls" size="small" :style="{ flexShrink: 0 }" :content-style="isCompact ? undefined : { padding: '12px' }">
+    <template #variant-controls><NCard v-if="isCompact" class="test-variant-controls" size="small" :style="{ flexShrink: 0 }">
                         <div class="variant-deck" :style="{ gridTemplateColumns: isCompact ? 'minmax(0, 1fr)' : testGridTemplateColumns }">
                             <div  v-for="id in activeVariantIds" :key="id" class="variant-cell">
-                                <TestVariantConfig :preview-source="() => readVariantSource(id)" v-if="!isCompact"
-                                  :label="getVariantLabel(id)" :version="variantVersionModels[id].value" :version-options="versionOptions"
-                                  :model-key="variantModelKeyModels[id].value" :options="modelSelection.textModelOptions.value" :refresh-models="modelSelection.refreshTextModels"
-                                  :running="variantRunning[id]" :disabled="isAnyVariantRunning"
-                                  :run-disabled="isAnyVariantRunning && !variantRunning[id]"
-                                  :feedback-tone="variantSourceFeedback[id].tone" :feedback-key="variantSourceFeedback[id].key"
-                                  :version-test-id="getVariantVersionTestId(id)" :model-test-id="getVariantModelTestId(id)" :run-test-id="getVariantRunTestId(id)"
-                                  @update:version="handleVariantVersionChange(id, $event)"
-                                  @update:model-key="variantModelKeyModels[id].value = $event"
-                                  @preview="previewMobileSource(id)" @run="runVariant(id)" @config="emit('config-model')">
-
-                                </TestVariantConfig>
-                                <div v-else
+                                <div
                                     class="variant-cell__controls"
                                     :class="{ 'variant-cell__controls--stacked': useStackedVariantControls }"
                                 >
@@ -362,9 +304,22 @@
                                 class="variant-result-card"
                                 content-style="padding: 0; height: 100%; max-height: 100%; overflow: hidden;"
                             >
+                                <div v-if="!isCompact" class="ui-column-header">
+                                  <TestVariantConfig :preview-source="() => readVariantSource(id)"
+                                    :label="getVariantLabel(id)" :version="variantVersionModels[id].value" :version-options="versionOptions"
+                                    :model-key="variantModelKeyModels[id].value" :options="modelSelection.textModelOptions.value" :refresh-models="modelSelection.refreshTextModels"
+                                    :running="variantRunning[id]" :disabled="isAnyVariantRunning"
+                                    :run-disabled="isAnyVariantRunning && !variantRunning[id]"
+                                    :feedback-tone="variantSourceFeedback[id].tone" :feedback-key="variantSourceFeedback[id].key"
+                                    :version-test-id="getVariantVersionTestId(id)" :model-test-id="getVariantModelTestId(id)" :run-test-id="getVariantRunTestId(id)"
+                                    @update:version="handleVariantVersionChange(id, $event)"
+                                    @update:model-key="variantModelKeyModels[id].value = $event"
+                                    @preview="previewMobileSource(id)" @run="runVariant(id)" @config="emit('config-model')" />
+                                </div>
                                 <MobileTestResultHeader v-if="isCompact" :variant="mobileVariants.find(item => item.id === id)!"
                                   :busy="isAnyVariantRunning" @run="runVariant(id)" />
                                 <OutputDisplay :fit-content="isCompact"
+                                    :show-toolbar="Boolean(getVariantResult(id).result || getVariantResult(id).reasoning || variantRunning[id])"
                                     :test-id="getVariantOutputTestId(id)"
                                     :content="getVariantResult(id).result"
                                     :output-record="getVariantResult(id)"
@@ -432,8 +387,8 @@
                         </div>
                     </div></template>
   </VariantTestWorkspaceLayout>
-            </div>
-        </div>
+            </template>
+        </WorkspaceSplitShell>
     <WorkspaceRegionSwitch v-if="isCompact" v-model="mobileRegion" :optimizing="contextUserOptimization.isOptimizing" :testing="isAnyVariantRunning" />
     <TestSourcePreview v-model:show="showMobileSource" :title="t('workspace.viewPrompt')" :content="mobileSourceContent"
       :editable="mobileSourceEditable" @edit="editMobileSource" />
@@ -497,7 +452,7 @@ import CompareRoleSummary from '../evaluation/CompareRoleSummary.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
 import { getTextModelSelectionConfigId, findTextModelSelection } from '../../utils/text-model-selection'
-import { ChevronDown as UiChevronDown, ChevronUp as UiChevronUp, } from '@lucide/vue'
+import { ChevronUp as UiChevronUp } from '@lucide/vue'
 import { useVariableExtraction } from '../../composables/prompt/useVariableExtraction'
 import VariableExtractionResultDialog from '../variable-extraction/VariableExtractionResultDialog.vue'
 import OptimizeWorkspaceLayout from '../common/OptimizeWorkspaceLayout.vue'
@@ -506,7 +461,6 @@ import MobileTestResultHeader from '../common/MobileTestResultHeader.vue'
 import WorkspaceRegionSwitch from '../common/WorkspaceRegionSwitch.vue'
 import TestSourcePreview from '../common/TestSourcePreview.vue'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
-import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
 import { useWorkspaceEvaluationActions } from '../../composables/workspaces/useWorkspaceEvaluationActions'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
@@ -543,7 +497,7 @@ import { ref, reactive, computed, inject, nextTick, watch, onMounted, onUnmounte
 import { storeToRefs } from 'pinia'
 
 import { useI18n } from "vue-i18n";
-import { NCard, NFlex, NText, NIcon, NButton } from "naive-ui";
+import { NCard, NText, NIcon, NButton } from "naive-ui";
 import { useToast } from "../../composables/ui/useToast";
 import InputPanelUI from "../InputPanel.vue";
 import PromptPanelUI from "../PromptPanel.vue";
@@ -557,6 +511,8 @@ import SaveTestResultExamplesBatchButton from '../SaveTestResultExamplesBatchBut
 import SelectWithConfig from "../SelectWithConfig.vue";
 import TextModelSelector from "../TextModelSelector.vue";
 import TestPanelVersionSelect from '../TestPanelVersionSelect.vue'
+import WorkspaceSplitShell from '../common/WorkspaceSplitShell.vue'
+import CollapsibleSourceCard from '../common/CollapsibleSourceCard.vue'
 import TestSourceLinkedCard from '../TestSourceLinkedCard.vue'
 import {
     AnalyzeActionIcon,
@@ -845,14 +801,8 @@ const {
     rememberOptimizeScroll, rememberTestScroll,
     showOptimization, showOptimizationSection, showTestResult, resetMobileView,
   } = useWorkspacePresentation('pro-variable')
-const splitRootRef = ref<HTMLElement | null>(null)
-const testPaneRef = ref<HTMLElement | null>(null)
-
-const { mainSplitLeftPct, onSplitPointerDown, onSplitKeydown } = useWorkspaceSplit({
-  root: splitRootRef,
-  getPercent: () => proVariableSession.layout.mainSplitLeftPct,
-  setPercent: percent => proVariableSession.setMainSplitLeftPct(percent),
-})
+const splitShellRef = ref<InstanceType<typeof WorkspaceSplitShell> | null>(null)
+const testPaneRef = computed(() => splitShellRef.value?.rightPaneRef ?? null)
 
 onUnmounted(() => {
 
@@ -2176,34 +2126,9 @@ watch(() => contextUserOptimization.isOptimizing, (running, previous) => {
     overflow: visible;
 }
 
-.workspace-page-tools {
-    display: contents;
-}
-
-.context-user-split {
-    display: grid;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-}
-
-.split-pane {
-    min-height: 0;
-}
-
-.split-divider {
-    cursor: col-resize;
-    background: var(--n-divider-color, rgba(0, 0, 0, 0.08));
-    border-radius: 999px;
-    margin: 6px 0;
-    transition: background 120ms ease;
-}
-
-.split-divider:hover,
-.split-divider:focus-visible {
-    background: var(--n-primary-color, rgba(59, 130, 246, 0.5));
-    outline: none;
+.context-user-workspace:not(.compact-two-region) .variant-result-card {
+    border-color: var(--ui-border);
+    border-radius: var(--ui-radius-lg);
 }
 
 .test-area-top {

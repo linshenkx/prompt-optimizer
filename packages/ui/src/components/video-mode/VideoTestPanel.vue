@@ -7,7 +7,12 @@
         data-testid="video-run-all" @click="confirmRuns(visibleIds)">{{ t('video.generateAll') }}</NButton>
     </template>
     <template #input>
-      <NAlert v-if="extension" type="info" :show-icon="false">{{ t('video.extension') }}</NAlert>
+      <NAlert v-if="extension" type="info" :show-icon="false">
+        <div class="extension-notice">
+          {{ t('video.extension') }}
+          <Teleport defer to="#compact-workspace-tools" :disabled="!compact"><slot name="utility" /></Teleport>
+        </div>
+      </NAlert>
       <NCard v-else-if="partition.shared.length || notice" size="small">
         <NText v-if="partition.shared.length" strong>{{ t('video.test') }}</NText>
         <div v-if="partition.shared.length" class="parameters">
@@ -21,13 +26,16 @@
     <template v-if="!extension" #global-controls>
       <TestWorkspaceToolbar :count="visibleIds.length" :compact="compact" :embedded="compact" :can-use-four-columns="canUseFour"
         help-topic="video-workspace" run-test-id="video-run-all" column-test-id-prefix="video-columns" :run-text="t('video.generateAll')" :running="session.submitting" :run-disabled="allDisabled"
-        @update:count="setCount" @run="confirmRuns(visibleIds)" />
+        @update:count="setCount" @run="confirmRuns(visibleIds)">
+        <template #utility><slot name="utility" /></template>
+      </TestWorkspaceToolbar>
     </template>
     <template v-if="!extension" #config-summary>{{ describe(sharedParams) }}</template>
     <template #results>
       <div ref="deck" class="result-grid" :class="{ 'result-grid--compact': compact }" :style="{ gridTemplateColumns: compact ? 'minmax(0, 1fr)' : grid }">
         <VideoResultCard v-for="{ id, run, headerModelName } in results"
           :key="id" :group="id" :run="run"
+          v-bind="compact ? {} : { headerStyle: { padding: 0 } }"
           :header-model-name="!extension ? headerModelName : undefined"
           :extension="extension"
           :status="run ? session.displayStatus(run) : ''" :now="now" :querying="!!run && session.isQuerying(run)"
@@ -35,8 +43,8 @@
           :specs="describe(run?.params ?? {})"
           @refresh="check" @cancel="cancel" @acknowledge="acknowledge">
           <template #header>
-            <div v-if="extension">{{ id.toUpperCase() }} · {{ sourceLabel(state.columns[id].source) }}</div>
-            <div v-else class="column-controls">
+            <div v-if="extension" :class="{ 'ui-column-header': !compact }">{{ id.toUpperCase() }} · {{ sourceLabel(state.columns[id].source) }}</div>
+            <div v-else class="column-controls" :class="{ 'ui-column-header': !compact }">
               <TestVariantConfig v-if="!compact || configExpanded" :label="id.toUpperCase()" :version="versionValue(state.columns[id].source)"
                 :version-options="optionsFor(id)" model-key="" :disabled="confirming" hide-run hide-model
                 :preview-source="() => readSource(id)" :version-test-id="'video-source-' + id"
@@ -406,12 +414,13 @@ const acknowledge = async (run: VideoRun) => {
 
 <style scoped>
 .parameters { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-top: 8px; }
-.column-note, .column-picker { grid-column: 1 / -1; }
-.column-picker { min-width: 0; margin-inline-start: 16px; }
+.extension-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-2); }
+.column-note, .column-picker { grid-column: 1 / -1; min-width: 0; }
+.column-note { font-size: var(--ui-text-xs); font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
 .model-parameters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .parameters .n-text, .notice { font-size: 12px; }
 .notice { display: block; margin-top: 6px; }
-.column-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; }
+.column-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ui-space-1) var(--ui-space-2); align-items: center; }
 .folded-source { min-height: 32px; justify-content: start; font-size: 13px; }
 .result-grid { display: grid; flex: 1; min-width: 0; min-height: 0; gap: 12px; }
 .result-grid--compact { gap: 8px; }

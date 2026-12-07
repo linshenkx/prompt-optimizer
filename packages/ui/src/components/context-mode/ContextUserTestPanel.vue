@@ -10,7 +10,7 @@
 
         <template v-if="mode === 'full'">
             <!-- 控制工具栏 -->
-            <NCard :style="{ flexShrink: 0 }" size="small">
+            <NCard class="test-controls-card" :class="{ 'test-controls-card--desktop': !compact }" size="small">
                 <TestControlBar
                     :model-label="t('test.model')"
                     :model-name="modelName"
@@ -367,5 +367,12 @@ defineExpose({
 </script>
 
 <style scoped>
-/* ContextUser 不需要工具调用相关样式 */
+.test-controls-card {
+    flex-shrink: 0;
+}
+
+.test-controls-card--desktop.n-card {
+    border-color: var(--ui-border);
+    border-radius: var(--ui-radius-lg);
+}
 </style>

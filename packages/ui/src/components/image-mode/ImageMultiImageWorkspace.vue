@@ -1,71 +1,35 @@
 <template>
   <div :class="{ 'compact-two-region': isCompact }" class="image-multiimage-workspace" data-testid="workspace" data-mode="image-multiimage">
-    <div class="workspace-page-tools">
-      <Teleport defer to="#compact-workspace-tools" :disabled="!isCompact"><WorkspaceUtilityMenu :compact="isCompact"
-          :disabled="optimizing || isIterating || isAnyVariantRunning"
-          :source="resolveSourceAssetRef(session.origin, session.assetBinding)"
-          test-id="image-multiimage-workspace-utility-menu"
-          @clear="handleClearContent"
-        /></Teleport>
-    </div>
-    <div
-      ref="splitRootRef"
-      class="image-multiimage-split compact-workspace-pane"
-      :style="{ gridTemplateColumns: isCompact ? 'minmax(0, 1fr)' : `${mainSplitLeftPct}% 12px 1fr` }"
+    <WorkspaceSplitShell
+      ref="splitShellRef"
+      :compact="isCompact"
+      :mobile-region="mobileRegion"
+      :left-pct="session.layout.mainSplitLeftPct"
+      split-class="image-multiimage-split"
+      style="gap: 12px"
+      :divider-aria-label="t('workspace.regions')"
+      @update:left-pct="session.setMainSplitLeftPct"
     >
-      <div v-show="!isCompact || mobileRegion === 'optimize'" :class="{ 'compact-optimize-region': isCompact }" class="split-pane" style="min-width: 0; height: 100%; overflow: hidden;">
+      <template #left>
         <OptimizeWorkspaceLayout ref="optimizeLayoutRef" :compact="isCompact" @scroll="rememberOptimizeScroll">
     <template #original>
-          <TestSourceLinkedCard class="compact-original-card"
-            :style="{ flexShrink: 0 }"
+          <CollapsibleSourceCard
+            v-model:collapsed="sourceCollapsed"
+            :title="t('imageWorkspace.input.originalPrompt')"
+            :summary="promptSummary"
             :feedback-key="sourceAreaFeedback.original.key"
             :feedback-tone="sourceAreaFeedback.original.tone"
             :source-tone="sourceAreaFeedback.original.sourceTone"
           >
-            <NFlex class="source-summary-heading"
-              v-if="sourceCollapsed"
-              justify="space-between"
-              align="center"
-            >
-              <NFlex class="source-summary-group" align="center" :size="8">
-                <NText class="source-summary-title" :depth="1" style="font-size: 18px; font-weight: 500;">
-                  {{ t('imageWorkspace.input.originalPrompt') }}
-                </NText>
-                <NText class="source-summary-text"
-                  v-if="originalPrompt"
-                  depth="3"
-                  style="font-size: 12px;"
-                >
-                  {{ promptSummary }}
-                </NText>
-              </NFlex>
-              <NButton
-                type="tertiary"
-                size="small"
-                ghost
-                round
-                :title="t('common.expand')"
-                @click="isInputPanelCollapsed = false; compactAutoFolded = false"
-              >
-                <template #icon>
-                  <NIcon :size="16">
-                    <UiChevronDown />
-                  </NIcon>
-                </template>
-              </NButton>
-            </NFlex>
-
-            <div v-show="!sourceCollapsed" class="workspace-input-panel"><NSpace class="input-panel-stack" vertical :size="16">
+            <NSpace class="input-panel-stack" vertical :size="16">
               <NFlex class="input-panel-heading" justify="space-between" align="center" :wrap="false">
-                <NText class="input-panel-title" :depth="1" style="font-size: 18px; font-weight: 500;">
+                <NText class="input-panel-title ui-panel-title" :depth="1">
                   {{ t('imageWorkspace.input.originalPrompt') }}
                 </NText>
                 <NFlex class="input-panel-heading-group" align="center" :size="8">
                   <NButton
-                    type="tertiary"
+                    quaternary
                     size="small"
-                    ghost
-                    round
                     :title="t('common.expand')"
                     @click="openFullscreen"
                   >
@@ -76,10 +40,8 @@
                     </template>
                   </NButton>
                   <NButton
-                    type="tertiary"
+                    quaternary
                     size="small"
-                    ghost
-                    round
                     :title="t('common.collapse')"
                     @click="isInputPanelCollapsed = true"
                   >
@@ -196,8 +158,8 @@
                       {{ t('common.optimize') }}
                     </NButton></template>
               </OptimizationControls>
-            </NSpace></div>
-          </TestSourceLinkedCard>
+            </NSpace>
+          </CollapsibleSourceCard>
 
           </template>
     <template #workspace><TestSourceLinkedCard class="compact-result-card"
@@ -238,20 +200,8 @@
             />
           </TestSourceLinkedCard></template>
   </OptimizeWorkspaceLayout>
-      </div>
-
-      <div v-if="!isCompact"
-        class="split-divider"
-        role="separator"
-        tabindex="0"
-        :aria-valuemin="25"
-        :aria-valuemax="50"
-        :aria-valuenow="mainSplitLeftPct"
-        @pointerdown="onSplitPointerDown"
-        @keydown="onSplitKeydown"
-      />
-
-      <div v-show="!isCompact || mobileRegion === 'test'" :class="{ 'compact-test-region': isCompact }" ref="testPaneRef" class="split-pane" style="min-width: 0; height: 100%; overflow: hidden;">
+      </template>
+      <template #right>
         <VariantTestWorkspaceLayout ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
     :variants="mobileVariants" @run-all="runAllVariants"
     @scroll="rememberTestScroll">
@@ -278,45 +228,19 @@
           test-id="save-test-examples-batch-image-multiimage"
         />
       </template>
+      <template #utility>
+        <WorkspaceUtilityMenu docked :compact="isCompact"
+          :disabled="optimizing || isIterating || isAnyVariantRunning"
+          :source="resolveSourceAssetRef(session.origin, session.assetBinding)"
+          test-id="image-multiimage-workspace-utility-menu"
+          @clear="handleClearContent"
+        />
+      </template>
     </TestWorkspaceToolbar></template>
-    <template #variant-controls><NCard class="test-variant-controls" size="small" :style="{ flexShrink: 0 }" :content-style="isCompact ? undefined : { padding: '12px' }">
+    <template #variant-controls><NCard v-if="isCompact" class="test-variant-controls" size="small" :style="{ flexShrink: 0 }">
             <div class="variant-deck" :style="{ gridTemplateColumns: isCompact ? 'minmax(0, 1fr)' : testGridTemplateColumns }">
               <div  v-for="id in activeVariantIds" :key="id" class="variant-cell">
-                <TestVariantConfig :preview-source="() => readVariantSource(id)" v-if="!isCompact"
-                  :label="getVariantLabel(id)" :version="variantVersionModels[id].value" :version-options="versionOptions"
-                  :model-key="variantModelKeyModels[id].value"
-                  :running="variantRunning[id]" :disabled="variantRunning[id]"
-                  :run-disabled="variantRunning[id] || isVariantModelUnsupported(id)" :run-tooltip="getVariantRunTooltip(id)"
-                  :feedback-tone="variantSourceFeedback[id].tone" :feedback-key="variantSourceFeedback[id].key"
-                  :version-test-id="getVariantVersionTestId(id)" :model-test-id="getVariantModelTestId(id)" :run-test-id="getVariantRunTestId(id)"
-                  @update:version="handleVariantVersionChange(id, $event)"
-                  @update:model-key="variantModelKeyModels[id].value = $event"
-                  @preview="previewMobileSource(id)" @run="runVariant(id)" @config="() => appOpenModelManager && appOpenModelManager('image')">
-                  <template #model>
-                    <ImageModelSelector parameters :aria-label="getVariantLabel(id) + ' ' + t('test.model')"
-                      :data-testid="getVariantModelTestId(id)"
-                      :model-value="variantModelKeyModels[id].value"
-                      @update:model-value="(value) => { variantModelKeyModels[id].value = String(value ?? '') }"
-                      :options="imageModelOptions"
-                      :placeholder="t('imageWorkspace.generation.imageModelPlaceholder')"
-                      size="small"
-                      :disabled="variantRunning[id]"
-                      :show-config-action="!!appOpenModelManager"
-                      @focus="refreshImageModelsHandler"
-                      @config="() => appOpenModelManager && appOpenModelManager('image')"
-                      style="min-width: 0; width: 100%;"
-                    />
-                    <NText
-                      v-if="shouldShowVariantModelWarning(id)"
-                      class="variant-cell__support"
-                      type="error"
-                      :depth="2"
-                    >
-                      {{ getVariantModelSupportState(id).message }}
-                    </NText>
-                  </template>
-                </TestVariantConfig>
-                <div v-else
+                <div
                   class="variant-cell__controls"
                   :class="{ 'variant-cell__controls--stacked': useStackedVariantControls }"
                 >
@@ -371,6 +295,42 @@
                 class="variant-result-card"
                 content-style="padding: 0; height: 100%; max-height: 100%; overflow: hidden;"
               >
+                <div v-if="!isCompact" class="ui-column-header">
+                  <TestVariantConfig :preview-source="() => readVariantSource(id)"
+                    :label="getVariantLabel(id)" :version="variantVersionModels[id].value" :version-options="versionOptions"
+                    :model-key="variantModelKeyModels[id].value"
+                    :running="variantRunning[id]" :disabled="variantRunning[id]"
+                    :run-disabled="variantRunning[id] || isVariantModelUnsupported(id)" :run-tooltip="getVariantRunTooltip(id)"
+                    :feedback-tone="variantSourceFeedback[id].tone" :feedback-key="variantSourceFeedback[id].key"
+                    :version-test-id="getVariantVersionTestId(id)" :model-test-id="getVariantModelTestId(id)" :run-test-id="getVariantRunTestId(id)"
+                    @update:version="handleVariantVersionChange(id, $event)"
+                    @update:model-key="variantModelKeyModels[id].value = $event"
+                    @preview="previewMobileSource(id)" @run="runVariant(id)" @config="() => appOpenModelManager && appOpenModelManager('image')">
+                    <template #model>
+                      <ImageModelSelector parameters :aria-label="getVariantLabel(id) + ' ' + t('test.model')"
+                        :data-testid="getVariantModelTestId(id)"
+                        :model-value="variantModelKeyModels[id].value"
+                        @update:model-value="(value) => { variantModelKeyModels[id].value = String(value ?? '') }"
+                        :options="imageModelOptions"
+                        :placeholder="t('imageWorkspace.generation.imageModelPlaceholder')"
+                        size="small"
+                        :disabled="variantRunning[id]"
+                        :show-config-action="!!appOpenModelManager"
+                        @focus="refreshImageModelsHandler"
+                        @config="() => appOpenModelManager && appOpenModelManager('image')"
+                        style="min-width: 0; width: 100%;"
+                      />
+                      <NText
+                        v-if="shouldShowVariantModelWarning(id)"
+                        class="variant-cell__support"
+                        type="error"
+                        :depth="2"
+                      >
+                        {{ getVariantModelSupportState(id).message }}
+                      </NText>
+                    </template>
+                  </TestVariantConfig>
+                </div>
                 <MobileTestResultHeader v-if="isCompact" :variant="mobileVariants.find(item => item.id === id)!"
                   :busy="isAnyVariantRunning" @run="runVariant(id)" />
                 <div class="result-container">
@@ -432,15 +392,21 @@
                       </NSpace>
                     </NSpace>
                   </template>
-                  <NEmpty v-else :description="t('imageWorkspace.results.noGenerationResult')" style="padding: 24px 12px;" />
+                  <StudioEmptyState
+                      v-else
+                      :icon="ImageIcon"
+                      :title="t('imageWorkspace.results.noGenerationResult')"
+                      :compact="isCompact"
+                      surface="canvas"
+                  />
                   </div>
                 </div>
               </NCard>
             </div>
           </div></template>
   </VariantTestWorkspaceLayout>
-      </div>
-    </div>
+      </template>
+    </WorkspaceSplitShell>
     <WorkspaceRegionSwitch v-if="isCompact" v-model="mobileRegion" :optimizing="optimizing" :testing="isAnyVariantRunning" />
     <TestSourcePreview v-model:show="showMobileSource" :title="t('workspace.viewPrompt')" :content="mobileSourceContent"
       :editable="mobileSourceEditable" @edit="editMobileSource" />
@@ -509,20 +475,22 @@ import OptimizationControls from '../OptimizationControls.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
 import ImageModelSelector from '../ImageModelSelector.vue'
-import { ChevronDown as UiChevronDown, Maximize2 as UiMaximize2, ChevronUp as UiChevronUp, Download as UiDownload, Copy as UiCopy } from '@lucide/vue'
+import { Image as ImageIcon, Maximize2 as UiMaximize2, ChevronUp as UiChevronUp, Download as UiDownload, Copy as UiCopy } from '@lucide/vue'
+import StudioEmptyState from '../common/StudioEmptyState.vue'
 import OptimizeWorkspaceLayout from '../common/OptimizeWorkspaceLayout.vue'
 import VariantTestWorkspaceLayout from '../common/VariantTestWorkspaceLayout.vue'
 import MobileTestResultHeader from '../common/MobileTestResultHeader.vue'
 import WorkspaceRegionSwitch from '../common/WorkspaceRegionSwitch.vue'
 import TestSourcePreview from '../common/TestSourcePreview.vue'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
-import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
+import WorkspaceSplitShell from '../common/WorkspaceSplitShell.vue'
+import CollapsibleSourceCard from '../common/CollapsibleSourceCard.vue'
 import { useImageWorkspaceHistory } from '../../composables/workspaces/useImageWorkspaceHistory'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watch, toRef, type Ref } from 'vue'
-import { NButton, NCard, NEmpty, NFlex, NIcon, NInput, NSpace, NText } from 'naive-ui'
+import { NButton, NCard, NFlex, NIcon, NInput, NSpace, NText } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import {
   applyPatchOperationsToText,
@@ -640,8 +608,8 @@ const {
     rememberOptimizeScroll, rememberTestScroll,
     showOptimization, showOptimizationSection, showTestResult, resetMobileView,
   } = useWorkspacePresentation('image-multiimage')
-const splitRootRef = ref<HTMLElement | null>(null)
-const testPaneRef = ref<HTMLElement | null>(null)
+const splitShellRef = ref<InstanceType<typeof WorkspaceSplitShell> | null>(null)
+const testPaneRef = computed(() => splitShellRef.value?.rightPaneRef ?? null)
 const promptPanelRef = ref<InstanceType<typeof PromptPanelUI> | null>(null)
 const currentChainId = ref('')
 const currentVersions = ref<PromptRecordChain['versions']>([])
@@ -851,7 +819,13 @@ const promptSummary = computed(() => {
 
 const isInputPanelCollapsed = ref(false)
 const compactAutoFolded = ref(!!optimizedPrompt.value)
-const sourceCollapsed = computed(() => isInputPanelCollapsed.value || (isCompact.value && compactAutoFolded.value))
+const sourceCollapsed = computed({
+  get: () => isInputPanelCollapsed.value || (isCompact.value && compactAutoFolded.value),
+  set: (collapsed: boolean) => {
+    isInputPanelCollapsed.value = collapsed
+    if (!collapsed) compactAutoFolded.value = false
+  },
+})
 watch(optimizedPrompt, value => { if (!value && !optimizing.value) compactAutoFolded.value = false })
 
 const { isFullscreen, fullscreenValue, openFullscreen } = useFullscreen(
@@ -1176,12 +1150,6 @@ watch(
   },
   { deep: true },
 )
-
-const { mainSplitLeftPct, onSplitPointerDown, onSplitKeydown } = useWorkspaceSplit({
-  root: splitRootRef,
-  getPercent: () => session.layout.mainSplitLeftPct,
-  setPercent: percent => session.setMainSplitLeftPct(percent),
-})
 
 const toDataUrl = (item: Pick<ImageInputRef, 'b64' | 'mimeType'>) => `data:${item.mimeType || 'image/png'};base64,${item.b64}`
 
@@ -1911,7 +1879,7 @@ const {
     }
   },
   onEdit: async (view) => {
-    if (view === 'original') { isInputPanelCollapsed.value = false; compactAutoFolded.value = false }
+    if (view === 'original') sourceCollapsed.value = false
     await showOptimizationSection(view)
   },
 })
@@ -1927,22 +1895,28 @@ defineExpose({
 
 <style scoped>
 .image-multiimage-workspace { position: relative; height: 100%; min-height: 0; overflow: visible; }
-.workspace-page-tools { display: contents; }
-.image-multiimage-split { display: grid; gap: 12px; height: 100%; min-height: 0; overflow: hidden; }
-.split-pane { min-height: 0; min-width: 0; overflow: hidden; }
-.split-divider {
-  cursor: col-resize;
-  background: var(--n-divider-color, rgba(0, 0, 0, 0.08));
-  border-radius: 999px;
-  width: 12px;
-  align-self: stretch;
-  transition: background 120ms ease;
+.image-multiimage-workspace.compact-two-region :deep(.image-upload-card--empty) {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
 }
-.split-divider:hover,
-.split-divider:focus-visible {
-  background: var(--n-primary-color, rgba(59, 130, 246, 0.5));
-  outline: none;
+
+.image-multiimage-workspace:not(.compact-two-region) .variant-result-card {
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius-lg);
 }
+
+.image-multiimage-workspace:not(.compact-two-region) .image-result-prompt {
+  border: 0;
+  background-color: var(--ui-surface-subtle);
+  border-radius: var(--ui-radius-lg);
+}
+
+.ui-panel-title {
+  color: var(--ui-text-1);
+}
+
 .test-area-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .test-area-label { white-space: nowrap; }
 .variant-deck { display: grid; gap: 12px; width: 100%; }
@@ -2006,8 +1980,4 @@ defineExpose({
   overflow: auto;
 }
 
-@media (max-width: 900px) {
-  .image-multiimage-split { grid-template-columns: minmax(0, 1fr) !important; }
-  .split-divider { display: none; }
-}
 </style>

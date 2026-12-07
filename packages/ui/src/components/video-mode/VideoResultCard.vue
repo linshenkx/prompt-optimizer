@@ -2,7 +2,7 @@
   <NCard size="small" class="video-result-card" :data-testid="'video-result-' + group"
     header-style="padding: 12px 12px 4px;" content-style="padding: 8px 12px 12px; overflow: auto;">
     <template #header><slot name="header" /></template>
-    <NEmpty v-if="!run" class="result-empty" :description="t('imageWorkspace.results.noGenerationResult')" />
+    <StudioEmptyState v-if="!run" :icon="Film" surface="canvas" :title="t('imageWorkspace.results.noGenerationResult')" />
     <template v-else>
       <div class="result-meta">
         <NText v-if="!hasPlayableVideo" :data-testid="'video-status-' + group" role="status">{{ t('video.status.' + status) }}</NText>
@@ -51,14 +51,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { NButton, NCard, NEmpty, NFlex, NText, useThemeVars } from 'naive-ui'
-import { Download, ExternalLink } from '@lucide/vue'
+import { NButton, NCard, NFlex, NText, useThemeVars } from 'naive-ui'
+import { Download, ExternalLink, Film } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { getVideoModelSpec, videoRunKey,
   type VideoRun, type VideoVariantId } from '@prompt-optimizer/core'
 import { useVideoSettings } from './useVideoSettings'
 import { useToast } from '../../composables/ui/useToast'
 import { videoModelLabel } from '../../utils/video-model-label'
+import StudioEmptyState from '../common/StudioEmptyState.vue'
 import ThemedTooltip from '../common/ThemedTooltip.vue'
 
 const props = defineProps<{
@@ -161,7 +162,6 @@ button.usage { padding: 2px 0; background: none; border: 0; cursor: pointer; }
 .result-meta, p { margin-block: 6px; font-size: 12px; overflow-wrap: anywhere; }
 .result-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: v-bind('theme.textColor3'); }
 .task-elapsed { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.result-empty { padding: 28px 0; }
 video { display: block; width: 100%; max-height: 50vh; object-fit: contain; background: #000; border-radius: v-bind('theme.borderRadius'); }
 .result-actions:empty { display: none; }
 </style>

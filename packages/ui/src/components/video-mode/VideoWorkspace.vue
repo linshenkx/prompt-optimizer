@@ -1,95 +1,93 @@
 <template>
   <section class="video-workspace" :class="{ 'compact-two-region': isCompact }"
     data-testid="video-workspace" data-mode="video-create" :aria-label="t('video.title')">
-    <Teleport defer to="#compact-workspace-tools" :disabled="!isCompact">
-      <WorkspaceUtilityMenu :compact="isCompact" test-id="video-workspace-utility-menu"
-        :disabled="workspaceBusy || !!session.activeRun" :actions="evaluationActions" @action="handleUtilityAction" @clear="clearWorkspace" />
-    </Teleport>
-
-    <div ref="splitRoot" class="video-split compact-workspace-pane"
-      :style="{ gridTemplateColumns: isCompact ? 'minmax(0, 1fr)' : mainSplitLeftPct + '% 12px 1fr' }">
-      <div v-show="!isCompact || mobileRegion === 'optimize'" class="video-pane compact-optimize-region">
+    <WorkspaceSplitShell
+      ref="splitShellRef"
+      :compact="isCompact"
+      :mobile-region="mobileRegion"
+      :left-pct="state.mainSplitLeftPct"
+      split-class="video-split"
+      left-pane-class="video-pane"
+      right-pane-class="video-pane"
+      :divider-aria-label="t('workspace.regions')"
+      @update:left-pct="state.mainSplitLeftPct = $event"
+    >
+      <template #left>
         <OptimizeWorkspaceLayout ref="optimizeLayoutRef" :compact="isCompact" @scroll="rememberOptimizeScroll">
           <template #original>
-            <TestSourceLinkedCard class="compact-original-card video-original">
-              <NFlex v-if="inputCollapsed" class="source-summary-heading" align="center" justify="space-between" :wrap="false">
-                <NFlex class="source-summary-group" align="center" :size="8" :wrap="false">
-                  <NText class="source-summary-title" depth="1">{{ t('video.promptLabel') }}</NText>
-                  <NText class="source-summary-text" depth="3">{{ state.originalPrompt }}</NText>
-                </NFlex>
-                <NFlex class="source-summary-group" align="center" :size="8" :wrap="false">
-                  <VideoReverseAction :disabled="workspaceBusy" :compact="isCompact" />
-                  <NButton type="tertiary" size="small" ghost round :aria-label="t('common.expand')" @click="inputCollapsed = false">
-                    <template #icon><ChevronDown /></template>
+            <CollapsibleSourceCard
+              v-model:collapsed="inputCollapsed"
+              :title="t('video.promptLabel')"
+              :summary="state.originalPrompt"
+              class="video-original"
+            >
+              <template #summary-extra>
+                <VideoReverseAction :disabled="workspaceBusy" :compact="isCompact" />
+              </template>
+              <InputPanel v-model="state.originalPrompt" test-id-prefix="video" :compact="isCompact"
+                :label="t('video.promptLabel')" :placeholder="t('video.placeholder')"
+                :selected-model="selectedTextModelKey" :model-label="t('promptOptimizer.optimizeModel')" :template-label="t('imageWorkspace.input.optimizeTemplate')"
+                :button-text="t('imageWorkspace.input.optimizePrompt')" :compact-button-text="t('common.optimize')" :loading-text="t('common.loading')" :loading="session.optimizing"
+                :disabled="!selectedTextModelKey || !selectedTemplateId || !templateOptions.length || !!uploading || session.iterating" @submit="writePrompt()">
+                <template #header-actions>
+                  <VideoReverseAction v-if="!inputCollapsed" :disabled="workspaceBusy" :compact="isCompact" />
+                </template>
+                <template #header-extra>
+                  <NButton quaternary size="small" :aria-label="t('common.collapse')" @click="inputCollapsed = true">
+                    <template #icon><ChevronUp /></template>
                   </NButton>
-                </NFlex>
-              </NFlex>
-              <div v-show="!inputCollapsed" class="workspace-input-panel">
-                <InputPanel v-model="state.originalPrompt" test-id-prefix="video" :compact="isCompact"
-                  :label="t('video.promptLabel')" :placeholder="t('video.placeholder')"
-                  :selected-model="selectedTextModelKey" :model-label="t('promptOptimizer.optimizeModel')" :template-label="t('imageWorkspace.input.optimizeTemplate')"
-                  :button-text="t('imageWorkspace.input.optimizePrompt')" :compact-button-text="t('common.optimize')" :loading-text="t('common.loading')" :loading="session.optimizing"
-                  :disabled="!selectedTextModelKey || !selectedTemplateId || !templateOptions.length || !!uploading || session.iterating" @submit="writePrompt()">
-                  <template #header-actions>
-                    <VideoReverseAction v-if="!inputCollapsed" :disabled="workspaceBusy" :compact="isCompact" />
-                  </template>
-                  <template #header-extra>
-                    <NButton type="tertiary" size="small" ghost round :aria-label="t('common.collapse')" @click="inputCollapsed = true">
-                      <template #icon><ChevronUp /></template>
-                    </NButton>
-                  </template>
-                  <template #input-extra>
-                    <div class="video-image-input">
-                      <div class="video-image-mode">
-                        <NRadioGroup :value="state.capabilityMode" size="small" :disabled="imageInputBusy"
-                          :aria-label="t('video.imageMode')" @update:value="setCapabilityMode">
-                          <NRadioButton value="text2video" data-testid="video-input-mode-text2video">{{ t('video.textMode') }}</NRadioButton>
-                          <NRadioButton value="frames" data-testid="video-input-mode-frames">{{ t('video.frameMode') }}</NRadioButton>
-                          <NRadioButton value="references" data-testid="video-input-mode-references">{{ t('video.referenceMode') }}</NRadioButton>
-                        </NRadioGroup>
-                        <NText v-if="state.capabilityMode === 'references'" depth="2" class="video-note">
-                          {{ t('video.refLimit', { count: referenceItems.length, max: refLimit }) }}
-                        </NText>
-                        <NButton v-else-if="state.capabilityMode === 'frames' && session.firstFrame && session.lastFrame" size="tiny" text
-                          data-testid="video-frame-swap" :disabled="imageInputBusy" @click="swapFrames">
-                          <template #icon><ArrowLeftRight /></template>
-                          {{ t('video.swapFrames') }}
-                        </NButton>
-                      </div>
-                      <ReferenceImagePicker v-if="state.capabilityMode === 'references'"
-                        :items="referenceItems" :hint="referenceItems.length ? t('video.refsHint') : ''"
-                        accept="image/png,image/jpeg,image/webp" :max="refLimit" reorderable
-                        :compact="isCompact" :disabled="imageInputBusy" :loading="uploading === 'reference_image'"
-                        upload-test-id="video-reference-upload" list-test-id="video-reference-list"
-                        card-test-id-prefix="video-reference-card" upload-card-test-id="video-reference-upload-card"
-                        @select-files="uploadFiles"
-                        @remove="index => removeImage(session.referenceImages[index])" @reorder="reorderReferences" />
-                      <div v-else-if="state.capabilityMode === 'frames'" class="video-frame-grid">
-                        <ReferenceImagePicker v-for="slot in frameSlots" :key="slot.role" :items="slot.items"
-                          :label="slot.label" :upload-text="slot.uploadText" :disabled="slot.disabled || imageInputBusy"
-                          :loading="uploading === slot.role" accept="image/png,image/jpeg,image/webp" :max="1"
-                          :multiple="false" replaceable preview-fit="contain" :compact="isCompact"
-                          :upload-test-id="slot.testId + '-upload'" :preview-test-id="slot.testId + '-preview'"
-                          @select-files="files => uploadFiles(files, slot.role)" @remove="removeImage(slot.image)" />
-                      </div>
+                </template>
+                <template #input-extra>
+                  <div class="video-image-input">
+                    <div class="video-image-mode">
+                      <NRadioGroup :value="state.capabilityMode" size="small" :disabled="imageInputBusy"
+                        :aria-label="t('video.imageMode')" @update:value="setCapabilityMode">
+                        <NRadioButton value="text2video" data-testid="video-input-mode-text2video">{{ t('video.textMode') }}</NRadioButton>
+                        <NRadioButton value="frames" data-testid="video-input-mode-frames">{{ t('video.frameMode') }}</NRadioButton>
+                        <NRadioButton value="references" data-testid="video-input-mode-references">{{ t('video.referenceMode') }}</NRadioButton>
+                      </NRadioGroup>
+                      <NText v-if="state.capabilityMode === 'references'" depth="2" class="video-note">
+                        {{ t('video.refLimit', { count: referenceItems.length, max: refLimit }) }}
+                      </NText>
+                      <NButton v-else-if="state.capabilityMode === 'frames' && session.firstFrame && session.lastFrame" size="tiny" text
+                        data-testid="video-frame-swap" :disabled="imageInputBusy" @click="swapFrames">
+                        <template #icon><ArrowLeftRight /></template>
+                        {{ t('video.swapFrames') }}
+                      </NButton>
                     </div>
-                  </template>
-                  <template #model-select>
-                    <TextModelSelector v-model="selectedTextModelKey" :options="textModelOptions" parameters
-                      :aria-label="t('promptOptimizer.optimizeModel')" :disabled="session.optimizing || session.iterating" size="medium"
-                      @focus="refreshTextModels" @config="id => openModels('text', id)" />
-                  </template>
-                  <template #template-select>
-                    <SelectWithConfig data-testid="video-template-select" :model-value="selectedTemplateId" :options="templateOptions"
-                      :get-primary="OptionAccessors.getPrimary" :get-secondary="OptionAccessors.getSecondary" :get-value="OptionAccessors.getValue"
-                      :aria-label="t('imageWorkspace.input.optimizeTemplate')" :placeholder="t('template.select')" :config-text="t('template.configure')"
-                      :disabled="session.optimizing || session.iterating" size="medium" filterable show-config-action show-empty-config-c-t-a
-                      @update:model-value="id => session.updateTemplate(typeof id === 'string' ? id : null)"
-                      @focus="refreshTemplates" @config="openTemplates('videoOptimize')" />
-                  </template>
-                </InputPanel>
-              </div>
-            </TestSourceLinkedCard>
+                    <ReferenceImagePicker v-if="state.capabilityMode === 'references'"
+                      :items="referenceItems" :hint="referenceItems.length ? t('video.refsHint') : ''"
+                      accept="image/png,image/jpeg,image/webp" :max="refLimit" reorderable
+                      :compact="isCompact" :disabled="imageInputBusy" :loading="uploading === 'reference_image'"
+                      upload-test-id="video-reference-upload" list-test-id="video-reference-list"
+                      card-test-id-prefix="video-reference-card" upload-card-test-id="video-reference-upload-card"
+                      @select-files="uploadFiles"
+                      @remove="index => removeImage(session.referenceImages[index])" @reorder="reorderReferences" />
+                    <div v-else-if="state.capabilityMode === 'frames'" class="video-frame-grid">
+                      <ReferenceImagePicker v-for="slot in frameSlots" :key="slot.role" :items="slot.items"
+                        :label="slot.label" :upload-text="slot.uploadText" :disabled="slot.disabled || imageInputBusy"
+                        :loading="uploading === slot.role" accept="image/png,image/jpeg,image/webp" :max="1"
+                        :multiple="false" replaceable preview-fit="contain" :compact="isCompact"
+                        :upload-test-id="slot.testId + '-upload'" :preview-test-id="slot.testId + '-preview'"
+                        @select-files="files => uploadFiles(files, slot.role)" @remove="removeImage(slot.image)" />
+                    </div>
+                  </div>
+                </template>
+                <template #model-select>
+                  <TextModelSelector v-model="selectedTextModelKey" :options="textModelOptions" parameters
+                    :aria-label="t('promptOptimizer.optimizeModel')" :disabled="session.optimizing || session.iterating" size="medium"
+                    @focus="refreshTextModels" @config="id => openModels('text', id)" />
+                </template>
+                <template #template-select>
+                  <SelectWithConfig data-testid="video-template-select" :model-value="selectedTemplateId" :options="templateOptions"
+                    :get-primary="OptionAccessors.getPrimary" :get-secondary="OptionAccessors.getSecondary" :get-value="OptionAccessors.getValue"
+                    :aria-label="t('imageWorkspace.input.optimizeTemplate')" :placeholder="t('template.select')" :config-text="t('template.configure')"
+                    :disabled="session.optimizing || session.iterating" size="medium" filterable show-config-action show-empty-config-c-t-a
+                    @update:model-value="id => session.updateTemplate(typeof id === 'string' ? id : null)"
+                    @focus="refreshTemplates" @config="openTemplates('videoOptimize')" />
+                </template>
+              </InputPanel>
+            </CollapsibleSourceCard>
           </template>
 
           <template #workspace>
@@ -109,25 +107,25 @@
             </TestSourceLinkedCard>
           </template>
         </OptimizeWorkspaceLayout>
-      </div>
-
-      <div v-if="!isCompact" class="split-divider" role="separator" tabindex="0"
-        aria-orientation="vertical" :aria-label="t('workspace.regions')" :aria-valuemin="25" :aria-valuemax="50" :aria-valuenow="mainSplitLeftPct"
-        @pointerdown="onSplitPointerDown" @keydown="onSplitKeydown" />
-
-      <div v-show="!isCompact || mobileRegion === 'test'" class="video-pane compact-test-region">
+      </template>
+      <template #right>
         <VideoTestPanel ref="testLayoutRef" v-model:config-expanded="testConfigExpanded" @reference-limit="refLimit = $event" :compact="isCompact"
-          :edit-source="editTestSource" :input-pending="!!uploading" @scroll="rememberTestScroll" />
-      </div>
-    </div>
+          :edit-source="editTestSource" :input-pending="!!uploading" @scroll="rememberTestScroll">
+          <template #utility>
+            <WorkspaceUtilityMenu docked :compact="isCompact" test-id="video-workspace-utility-menu"
+              :disabled="workspaceBusy || !!session.activeRun" :actions="evaluationActions" @action="handleUtilityAction" @clear="clearWorkspace" />
+          </template>
+        </VideoTestPanel>
+      </template>
+    </WorkspaceSplitShell>
     <WorkspaceRegionSwitch v-if="isCompact" v-model="mobileRegion" :optimizing="session.optimizing || session.iterating" :testing="testing" />
     <TestSourcePreview v-model:show="showEvaluation" :title="t('video.viewEvaluation')" :content="currentEvaluation?.text || ''" :editable="false" />
   </section>
 </template>
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
-import { NButton, NFlex, NRadioButton, NRadioGroup, NText } from 'naive-ui'
-import { ArrowLeftRight, ChevronDown, ChevronUp } from '@lucide/vue'
+import { NButton, NRadioButton, NRadioGroup, NText } from 'naive-ui'
+import { ArrowLeftRight, ChevronUp } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { v4 as uuid } from 'uuid'
 import { MAX_STORED_VIDEO_REFERENCES, type ImageInputRef, type PromptRecord, type TemplateType,
@@ -142,7 +140,8 @@ import { useToast } from '../../composables/ui/useToast'
 import { useConfirmDialog } from '../../composables/ui/useConfirmDialog'
 import type { SaveFavoriteData } from '../../composables/app/useAppFavorite'
 import type { AppServices } from '../../types/services'
-import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
+import WorkspaceSplitShell from '../common/WorkspaceSplitShell.vue'
+import CollapsibleSourceCard from '../common/CollapsibleSourceCard.vue'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
 import { useWorkspaceTextModelSelection } from '../../composables/workspaces/useWorkspaceTextModelSelection'
 import InputPanel from '../InputPanel.vue'
@@ -172,12 +171,7 @@ const editTestSource = async (view: 'original' | 'workspace') => {
   if (view === 'original') inputCollapsed.value = false
   await showOptimizationSection(view)
 }
-const splitRoot = ref<HTMLElement | null>(null)
-const { mainSplitLeftPct, onSplitPointerDown, onSplitKeydown } = useWorkspaceSplit({
-  root: splitRoot,
-  getPercent: () => state.value.mainSplitLeftPct,
-  setPercent: percent => { state.value.mainSplitLeftPct = percent },
-})
+const splitShellRef = ref<InstanceType<typeof WorkspaceSplitShell> | null>(null)
 const servicesRef = inject<Ref<AppServices | null>>('services', ref(null))
 const { textModelOptions, selectedTextModelKey, refreshTextModels } = useWorkspaceTextModelSelection(servicesRef, {
   get selectedTextModelKey() { return state.value.selectedTextModelKey },
@@ -474,27 +468,28 @@ defineExpose({ isUpdateBusy: () => workspaceBusy.value })
 </script>
 <style scoped>
 .video-workspace { width: 100%; height: 100%; min-height: 0; position: relative; flex: 1; }
-.video-split { display: grid; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
-.video-pane { min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
-.split-divider {
-  cursor: col-resize;
-  margin-block: 6px;
-  border-radius: 999px;
-  background: var(--n-divider-color, rgba(0, 0, 0, 0.08));
-  transition: background 120ms ease;
+
+.video-image-input { display: grid; min-width: 0; gap: var(--ui-space-2); container-type: inline-size; }
+.video-image-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
 }
-.split-divider:hover, .split-divider:focus-visible { background: var(--n-primary-color, rgba(59, 130, 246, 0.5)); }
-.video-original { flex-shrink: 0; }
-.video-image-input { display: grid; gap: 8px; }
-.video-image-mode { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.video-image-mode .video-note { color: var(--ui-text-2); }
 .video-frame-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .video-frame-grid :deep(.image-card) { width: 100%; min-width: 0; }
 .video-frame-grid :deep(.image-card__preview-wrap) { height: 84px; aspect-ratio: auto; }
 .video-frame-grid :deep(.image-upload-card--empty) { min-height: 84px; min-width: 0; }
-.source-summary-group { min-width: 0; }
-.source-summary-title { flex: none; font-size: 18px; font-weight: 500; }
-.source-summary-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.source-summary-text, .video-note { font-size: 12px; }
+@container (max-width: 380px) {
+  .video-frame-grid { grid-template-columns: minmax(0, 1fr); }
+  .video-frame-grid :deep(.image-upload-card--empty) { min-height: 60px; }
+}
+.video-note { font-size: var(--ui-text-xs); }
 .video-editor-card { flex: 1; min-height: 200px; overflow: hidden; }
 .video-editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 </style>

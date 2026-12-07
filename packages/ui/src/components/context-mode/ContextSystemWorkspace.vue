@@ -1,20 +1,14 @@
 <template>
     <div :class="{ 'compact-two-region': isCompact }" class="context-system-workspace" data-testid="workspace" data-mode="pro-multi">
-        <div class="workspace-page-tools">
-            <Teleport defer to="#compact-workspace-tools" :disabled="!isCompact"><WorkspaceUtilityMenu :compact="isCompact"
-                :disabled="displayAdapter.displayedIsOptimizing.value || isIterating || isAnyVariantRunning"
-                :source="resolveSourceAssetRef(proMultiSession.origin, proMultiSession.assetBinding)"
-                test-id="pro-multi-workspace-utility-menu"
-                @clear="handleClearContent"
-            /></Teleport>
-        </div>
-        <div
-            ref="splitRootRef"
-            class="context-system-split compact-workspace-pane"
-            :style="{ gridTemplateColumns: isCompact ? 'minmax(0, 1fr)' : `${mainSplitLeftPct}% 12px 1fr` }"
+        <WorkspaceSplitShell
+            ref="splitShellRef"
+            :compact="isCompact"
+            :mobile-region="mobileRegion"
+            :left-pct="proMultiSession.layout.mainSplitLeftPct"
+            split-class="context-system-split"
+            @update:left-pct="proMultiSession.setMainSplitLeftPct($event)"
         >
-            <!-- 左侧：优化区域 -->
-            <div v-show="!isCompact || mobileRegion === 'optimize'" :class="{ 'compact-optimize-region': isCompact }" class="split-pane" style="min-width: 0; height: 100%; overflow: hidden;">
+            <template #left>
                 <OptimizeWorkspaceLayout ref="optimizeLayoutRef" :compact="isCompact" @scroll="rememberOptimizeScroll">
     <template #original>
                     <!-- 会话管理器 (系统模式专属，也是消息输入界面) -->
@@ -54,12 +48,10 @@
                             @variable-extracted="handleVariableExtracted"
                             @add-missing-variable="handleAddMissingVariable"
                         />
-                    </TestSourceLinkedCard>
-
-                    <!-- 优化控制区 -->
-                    <NCard class="multi-optimize-controls" :style="{ flexShrink: 0 }" size="small">
-                        <OptimizationControls :compact="isCompact">
-                            <template #model><TextModelSelector parameters
+                        <footer class="multi-optimize-controls">
+                            <OptimizationControls :compact="isCompact">
+                                <template #model>
+                                    <TextModelSelector parameters
                                         v-model="selectedOptimizeModelKeyModel"
                                         :options="modelSelection.textModelOptions.value"
                                         :placeholder="t('model.select.placeholder')"
@@ -67,8 +59,10 @@
                                         :disabled="conversationOptimization.isOptimizing.value"
                                         @focus="modelSelection.refreshTextModels"
                                         @config="handleOpenModelManager"
-                                    /></template>
-                            <template #template><SelectWithConfig
+                                    />
+                                </template>
+                                <template #template>
+                                    <SelectWithConfig
                                         v-model="selectedTemplateIdModel"
                                         :options="templateSelection.templateOptions.value"
                                         :getPrimary="OptionAccessors.getPrimary"
@@ -82,19 +76,23 @@
                                         :show-empty-config-c-t-a="true"
                                         @focus="templateSelection.refreshOptimizeTemplates"
                                         @config="handleOpenTemplateManager"
-                                    /></template>
-                            <template #actions><NButton
-                                type="primary"
-                                :loading="displayAdapter.displayedIsOptimizing.value"
-                                :disabled="displayAdapter.displayedIsOptimizing.value || !selectedMessageId"
-                                @click="handleOptimizeClick"
-                                data-testid="pro-multi-optimize-button"
-                                :aria-label="isCompact ? t('promptOptimizer.optimize') : undefined"
-                            >
-                                {{ displayAdapter.displayedIsOptimizing.value && !isCompact ? $t('common.loading') : $t('promptOptimizer.optimize') }}
-                            </NButton></template>
-                        </OptimizationControls>
-                    </NCard>
+                                    />
+                                </template>
+                                <template #actions>
+                                    <NButton
+                                        type="primary"
+                                        :loading="displayAdapter.displayedIsOptimizing.value"
+                                        :disabled="displayAdapter.displayedIsOptimizing.value || !selectedMessageId"
+                                        @click="handleOptimizeClick"
+                                        data-testid="pro-multi-optimize-button"
+                                        :aria-label="isCompact ? t('promptOptimizer.optimize') : undefined"
+                                    >
+                                        {{ displayAdapter.displayedIsOptimizing.value && !isCompact ? $t('common.loading') : $t('promptOptimizer.optimize') }}
+                                    </NButton>
+                                </template>
+                            </OptimizationControls>
+                        </footer>
+                    </TestSourceLinkedCard>
 
                     <!-- 优化结果面板 -->
                     </template>
@@ -139,29 +137,16 @@
                              />
                         </template>
                         <template v-else>
-                            <NEmpty
+                            <StudioEmptyState
                                 data-testid="pro-multi-empty-select-message"
+                                :icon="MessageSquareText"
                                 :description="t('contextMode.system.selectMessageHint')"
-                                size="large"
                             />
                         </template>
                     </TestSourceLinkedCard></template>
   </OptimizeWorkspaceLayout>
-            </div>
-
-            <div v-if="!isCompact"
-                class="split-divider"
-                role="separator"
-                tabindex="0"
-                :aria-valuemin="25"
-                :aria-valuemax="50"
-                :aria-valuenow="mainSplitLeftPct"
-                @pointerdown="onSplitPointerDown"
-                @keydown="onSplitKeydown"
-            />
-
-            <!-- 右侧：测试区域（变量共享 + 多列 variants） -->
-            <div v-show="!isCompact || mobileRegion === 'test'" :class="{ 'compact-test-region': isCompact }" ref="testPaneRef" class="split-pane" style="min-width: 0; height: 100%; overflow: hidden;">
+            </template>
+            <template #right>
                 <VariantTestWorkspaceLayout ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
     :variants="mobileVariants" @run-all="runAllVariants"
     @scroll="rememberTestScroll">
@@ -236,23 +221,19 @@
           </FocusAnalyzeButton>
         </template>
       </template>
+      <template #utility>
+        <WorkspaceUtilityMenu docked :compact="isCompact"
+          :disabled="displayAdapter.displayedIsOptimizing.value || isIterating || isAnyVariantRunning"
+          :source="resolveSourceAssetRef(proMultiSession.origin, proMultiSession.assetBinding)"
+          test-id="pro-multi-workspace-utility-menu"
+          @clear="handleClearContent"
+        />
+      </template>
     </TestWorkspaceToolbar></template>
-    <template #variant-controls><NCard class="test-variant-controls" size="small" :style="{ flexShrink: 0 }" :content-style="isCompact ? undefined : { padding: '12px' }">
+    <template #variant-controls><NCard v-if="isCompact" class="test-variant-controls" size="small" :style="{ flexShrink: 0 }">
                         <div class="variant-deck" :style="{ gridTemplateColumns: isCompact ? 'minmax(0, 1fr)' : testGridTemplateColumns }">
                             <div  v-for="id in activeVariantIds" :key="id" class="variant-cell">
-                                <TestVariantConfig :preview-source="() => readVariantSource(id)" v-if="!isCompact"
-                                  :label="getVariantLabel(id)" :version="variantVersionModels[id].value" :version-options="versionOptions"
-                                  :model-key="variantModelKeyModels[id].value" :options="modelSelection.textModelOptions.value" :refresh-models="modelSelection.refreshTextModels"
-                                  :running="variantRunning[id]" :disabled="isAnyVariantRunning"
-                                  :run-disabled="isAnyVariantRunning && !variantRunning[id]"
-                                  :feedback-tone="variantSourceFeedback[id].tone" :feedback-key="variantSourceFeedback[id].key"
-                                  :version-test-id="getVariantVersionTestId(id)" :model-test-id="getVariantModelTestId(id)" :run-test-id="getVariantRunTestId(id)"
-                                  @update:version="handleVariantVersionChange(id, $event)"
-                                  @update:model-key="variantModelKeyModels[id].value = $event"
-                                  @preview="previewMobileSource(id)" @run="runVariant(id)" @config="emit('config-model')">
-
-                                </TestVariantConfig>
-                                <div v-else
+                                <div
                                     class="variant-cell__controls"
                                     :class="{ 'variant-cell__controls--stacked': useStackedVariantControls }"
                                 >
@@ -297,6 +278,18 @@
                                 class="variant-result-card"
                                 content-style="padding: 0; height: 100%; max-height: 100%; overflow: hidden;"
                             >
+                                <div v-if="!isCompact" class="ui-column-header">
+                                  <TestVariantConfig :preview-source="() => readVariantSource(id)"
+                                    :label="getVariantLabel(id)" :version="variantVersionModels[id].value" :version-options="versionOptions"
+                                    :model-key="variantModelKeyModels[id].value" :options="modelSelection.textModelOptions.value" :refresh-models="modelSelection.refreshTextModels"
+                                    :running="variantRunning[id]" :disabled="isAnyVariantRunning"
+                                    :run-disabled="isAnyVariantRunning && !variantRunning[id]"
+                                    :feedback-tone="variantSourceFeedback[id].tone" :feedback-key="variantSourceFeedback[id].key"
+                                    :version-test-id="getVariantVersionTestId(id)" :model-test-id="getVariantModelTestId(id)" :run-test-id="getVariantRunTestId(id)"
+                                    @update:version="handleVariantVersionChange(id, $event)"
+                                    @update:model-key="variantModelKeyModels[id].value = $event"
+                                    @preview="previewMobileSource(id)" @run="runVariant(id)" @config="emit('config-model')" />
+                                </div>
                                 <MobileTestResultHeader v-if="isCompact" :variant="mobileVariants.find(item => item.id === id)!"
                                   :busy="isAnyVariantRunning" @run="runVariant(id)" />
                                 <div class="result-container">
@@ -309,6 +302,7 @@
 
                                     <div class="result-body">
                                         <OutputDisplay :fit-content="isCompact"
+                                            :show-toolbar="Boolean(getVariantResult(id).result || getVariantResult(id).reasoning || variantRunning[id])"
                                             :test-id="getVariantOutputTestId(id)"
                                             :content="getVariantResult(id).result"
                                     :output-record="getVariantResult(id)"
@@ -381,8 +375,8 @@
                         </div>
                     </div></template>
   </VariantTestWorkspaceLayout>
-            </div>
-        </div>
+            </template>
+        </WorkspaceSplitShell>
     <WorkspaceRegionSwitch v-if="isCompact" v-model="mobileRegion" :optimizing="displayAdapter.displayedIsOptimizing.value" :testing="isAnyVariantRunning" />
     <TestSourcePreview v-model:show="showMobileSource" :title="t('workspace.viewPrompt')" :content="mobileSourceContent"
       :editable="mobileSourceEditable" @edit="editMobileSource" />
@@ -440,14 +434,13 @@ import CompareRoleSummary from '../evaluation/CompareRoleSummary.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import TestVariantConfig from '../TestVariantConfig.vue'
 import { getTextModelSelectionConfigId, findTextModelSelection } from '../../utils/text-model-selection'
-import { } from '@lucide/vue'
+import { MessageSquareText } from '@lucide/vue'
 import OptimizeWorkspaceLayout from '../common/OptimizeWorkspaceLayout.vue'
 import VariantTestWorkspaceLayout from '../common/VariantTestWorkspaceLayout.vue'
 import MobileTestResultHeader from '../common/MobileTestResultHeader.vue'
 import WorkspaceRegionSwitch from '../common/WorkspaceRegionSwitch.vue'
 import TestSourcePreview from '../common/TestSourcePreview.vue'
 import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePresentation'
-import { useWorkspaceSplit } from '../../composables/ui/useWorkspaceSplit'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
 import { useWorkspaceEvaluationActions } from '../../composables/workspaces/useWorkspaceEvaluationActions'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
@@ -476,8 +469,8 @@ import {
     NCard,
     NButton,
     NText,
-    NEmpty,
     } from "naive-ui";
+import StudioEmptyState from "../common/StudioEmptyState.vue";
 import PromptPanelUI from "../PromptPanel.vue";
 import PromptPreviewPanel from "../PromptPreviewPanel.vue";
 import ConversationTestPanel from "./ConversationTestPanel.vue";
@@ -490,6 +483,7 @@ import SaveTestResultExamplesBatchButton from '../SaveTestResultExamplesBatchBut
 import SelectWithConfig from "../SelectWithConfig.vue";
 import TextModelSelector from "../TextModelSelector.vue";
 import TestPanelVersionSelect from '../TestPanelVersionSelect.vue'
+import WorkspaceSplitShell from '../common/WorkspaceSplitShell.vue'
 import TestSourceLinkedCard from '../TestSourceLinkedCard.vue'
 import ToolCallDisplay from "../ToolCallDisplay.vue";
 import {
@@ -915,14 +909,8 @@ const {
     rememberOptimizeScroll, rememberTestScroll,
     showOptimization, showOptimizationSection, showTestResult, resetMobileView,
   } = useWorkspacePresentation('pro-multi')
-const splitRootRef = ref<HTMLElement | null>(null)
-const testPaneRef = ref<HTMLElement | null>(null)
-
-const { mainSplitLeftPct, onSplitPointerDown, onSplitKeydown } = useWorkspaceSplit({
-  root: splitRootRef,
-  getPercent: () => proMultiSession.layout.mainSplitLeftPct,
-  setPercent: percent => proMultiSession.setMainSplitLeftPct(percent),
-})
+const splitShellRef = ref<InstanceType<typeof WorkspaceSplitShell> | null>(null)
+const testPaneRef = computed(() => splitShellRef.value?.rightPaneRef ?? null)
 
 onUnmounted(() => {
     if (typeof window !== 'undefined') {
@@ -2074,34 +2062,20 @@ watch(() => displayAdapter.displayedIsOptimizing.value, (running, previous) => {
     overflow: visible;
 }
 
-.workspace-page-tools {
-    display: contents;
+.multi-optimize-controls {
+    padding: var(--ui-space-3) var(--ui-space-4);
+    border-top: 1px solid var(--ui-divider);
+    background: var(--ui-surface-subtle);
 }
 
-.context-system-split {
-    display: grid;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
+.compact-two-region .multi-optimize-controls {
+    padding: var(--ui-space-2) 0;
+    background: transparent;
 }
 
-.split-pane {
-    min-height: 0;
-}
-
-.split-divider {
-    cursor: col-resize;
-    background: var(--n-divider-color, rgba(0, 0, 0, 0.08));
-    border-radius: 999px;
-    margin: 6px 0;
-    transition: background 120ms ease;
-}
-
-.split-divider:hover,
-.split-divider:focus-visible {
-    background: var(--n-primary-color, rgba(59, 130, 246, 0.5));
-    outline: none;
+.context-system-workspace:not(.compact-two-region) .variant-result-card {
+    border-color: var(--ui-border);
+    border-radius: var(--ui-radius-lg);
 }
 
 .test-area-top {

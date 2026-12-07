@@ -133,7 +133,7 @@ const setProvider = (id: VideoProviderId) => {
 const rows = computed<ModelConfigListItem[]>(() => models.value.map(config => ({
   id: config.id, name: config.name, provider: t(VIDEO_PROVIDERS[config.providerId].labelKey),
   model: [getVideoModelSpec(config.modelId, config.providerId)?.name, videoWireModel(config)].filter(Boolean).join(' · '),
-  enabled: config.enabled, deletable: true,
+  enabled: config.enabled, configured: config.configured, deletable: true,
   tags: [
     ...capabilityTags(config.modelId, config.providerId).map(label => ({ label, type: 'default' as const })),
     { label: t('video.keySource.' + config.keySource), type: config.configured ? 'default' : 'warning' },

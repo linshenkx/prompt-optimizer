@@ -1,9 +1,9 @@
 <template>
   <div class="video-param" :data-testid="testId">
     <div class="video-param-label">
-      <NText depth="2">{{ t(definition.labelKey) }}</NText>
+      <span class="ui-section-label">{{ t(definition.labelKey) }}</span>
       <ThemedTooltip v-if="action" :label="actionLabel">
-        <NButton text size="tiny" :aria-label="actionLabel" :disabled="disabled"
+        <NButton text size="tiny" class="video-param-action" :aria-label="actionLabel" :disabled="disabled"
           :data-testid="testId + '-' + action" @click="emit('action')">
           <template #icon><Split v-if="action === 'split'" /><Merge v-else /></template>
         </NButton>
@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Merge, Split } from '@lucide/vue'
-import { NButton, NSelect, NText } from 'naive-ui'
+import { NButton, NSelect } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import type { VideoParamDefinition, VideoParamValue } from '@prompt-optimizer/core'
 import ThemedTooltip from '../common/ThemedTooltip.vue'
@@ -44,6 +44,39 @@ function update(value: string | number) {
 </script>
 
 <style scoped>
-.video-param { display: grid; min-width: 0; gap: 4px; }
-.video-param-label { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-height: 20px; font-size: 12px; }
+.video-param {
+  display: grid;
+  min-width: 0;
+  gap: var(--ui-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.video-param-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ui-space-1);
+  min-height: var(--ui-space-5);
+}
+
+.video-param-action {
+  flex-shrink: 0;
+  min-width: var(--ui-space-6);
+  min-height: var(--ui-space-6);
+  color: var(--ui-text-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+}
+
+.video-param-action:enabled:hover {
+  color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-border);
+}
+
+.video-param-action:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <NRadioGroup :value="modelValue" size="small" :disabled="disabled" @update:value="handleModeUpdate">
+  <NRadioGroup :value="modelValue" size="small" class="nav-mode-selector" :disabled="disabled" @update:value="handleModeUpdate">
     <NRadioButton
       data-testid="image-sub-mode-text2image"
       :value="'text2image'"

@@ -1,47 +1,47 @@
 <template>
-    <NCard class="conversation-manager" :size="size" :bordered="false">
+    <NCard class="conversation-manager" :class="{ 'conversation-manager--desktop': !isCompact }" :size="size" :bordered="false">
         <!-- 标题和统计信息 -->
         <template #header>
             <NSpace class="conversation-heading" item-class="conversation-heading-item" justify="space-between" align="center">
                 <!-- 左侧：标题 -->
-                <NText class="text-base font-semibold conversation-manager-title">
+                <NText class="conversation-manager-title ui-panel-title">
                     {{ title || t("conversation.management.title") }}
                 </NText>
 
                 <!-- 右侧：统计信息和操作按钮 -->
                 <NSpace :size="8" align="center">
                     <!-- 消息数量 -->
-                    <NText v-if="messages.length > 0" :depth="3" style="font-size: 13px">
-                        <UiMessageSquare :size="14" style="vertical-align: -2px" aria-hidden="true" /> {{ t("conversation.stats.messages") }}: {{ messages.length }}
+                    <NText v-if="messages.length > 0" :depth="3" class="conversation-stat">
+                        <UiMessageSquare :size="14" aria-hidden="true" /> {{ t("conversation.stats.messages") }}: {{ messages.length }}
                     </NText>
 
                     <!-- 变量统计 -->
                     <NText
                         v-if="showVariablePreview && allUsedVariables.length > 0"
                         :depth="3"
-                        style="font-size: 13px"
+                        class="conversation-stat"
                     >
-                        <UiTags :size="14" style="vertical-align: -2px" aria-hidden="true" /> {{ t("conversation.stats.variables") }}: {{ allUsedVariables.length }}
+                        <UiTags :size="14" aria-hidden="true" /> {{ t("conversation.stats.variables") }}: {{ allUsedVariables.length }}
                     </NText>
 
                     <!-- 缺失变量警告 -->
                     <NText
                         v-if="allMissingVariables.length > 0"
                         :depth="3"
-                        style="font-size: 13px; color: var(--warning-color)"
+                        class="conversation-stat conversation-stat--warning"
                     >
-                        <TriangleAlert :size="12" style="vertical-align: -2px" /> {{ t("conversation.stats.missing") }}: {{ allMissingVariables.length }}
+                        <TriangleAlert :size="12" /> {{ t("conversation.stats.missing") }}: {{ allMissingVariables.length }}
                     </NText>
 
                     <!-- 工具数量标签（可点击） -->
                     <NText
                         v-if="enableToolManagement && (!isCompact || toolCount > 0)"
                         :depth="3"
-                        style="font-size: 13px; cursor: pointer"
+                        class="conversation-stat conversation-stat--tools"
                         @click="emit('open-tool-manager')"
                         :title="t('contextEditor.toolsTab')"
                     >
-                        <Wrench :size="12" style="vertical-align: -2px" /> {{ t("conversation.stats.tools") }}: {{ toolCount || 0 }}
+                        <Wrench :size="12" /> {{ t("conversation.stats.tools") }}: {{ toolCount || 0 }}
                     </NText>
 
                     <NButton v-if="isCompact && collapsible" quaternary size="small"
@@ -68,49 +68,40 @@
 
         <!-- 消息列表内容 -->
         <p v-if="isCompact && isCollapsed" class="conversation-collapsed-preview">{{ messages.find(message => message.id === selectedMessageId)?.content || messages[0]?.content }}</p>
-        <div v-show="!isCompact || !isCollapsed" :style="contentStyle">
+        <div v-show="!isCompact || !isCollapsed" class="conversation-content" :style="contentHeightStyle">
             <!-- 空状态 -->
-            <NEmpty
+            <StudioEmptyState
                 v-if="messages.length === 0"
-                :description="t('conversation.noMessages')"
-                size="small"
+                :icon="UiMessageSquare"
+                :title="t('conversation.noMessages')"
+                :description="t('conversation.emptyHint')"
+                :compact="isCompact"
             >
-                <template #icon>
-                    <UiMessageSquare :size="48" />
+                <template v-if="canEditMessages" #extra>
+                    <NButton
+                        :size="buttonSize"
+                        type="primary"
+                        dashed
+                        data-testid="pro-multi-add-first-message"
+                        @click="handleAddMessage"
+                    >
+                        {{ t('conversation.addFirst') }}
+                    </NButton>
                 </template>
-                <template #extra>
-                        <NText
-                            depth="3"
-                            style="display: block; max-width: 360px; margin: 0 auto 10px; font-size: 12px; text-align: center;"
-                        >
-                            {{ t('conversation.emptyHint') }}
-                        </NText>
-                        <NButton
-                            v-if="canEditMessages"
-                            @click="handleAddMessage"
-                            :size="buttonSize"
-                            type="primary"
-                            dashed
-                            data-testid="pro-multi-add-first-message"
-                        >
-                            {{ t("conversation.addFirst") }}
-                        </NButton>
-                </template>
-            </NEmpty>
+            </StudioEmptyState>
 
             <!-- 消息列表 -->
-            <NScrollbar v-else :style="scrollbarStyle">
-                <NList>
+            <NScrollbar v-else class="conversation-scrollbar">
+                <NList :show-divider="false">
                     <NListItem
                         v-for="(message, index) in messages"
-                        :key="`message-${index}`"
-                        style="padding: 0"
+                        :key="message.id || index"
+                        class="conversation-message-item"
                     >
                             <NCard
                                 :size="cardSize"
                                 embedded
                                 :bordered="false"
-                                content-style="padding: 0;"
                                 :data-testid="`pro-multi-message-card-${index}`"
                                 :data-message-id="message.id"
                                 :class="{
@@ -136,17 +127,20 @@
                                                 )
                                         "
                                     >
-                                        <NTag
-                                            :size="tagSize"
+                                        <NButton
+                                            :size="buttonSize"
                                             :type="getRoleTagType(message.role)"
-                                            class="clickable-tag"
+                                            round secondary
+                                            :disabled="!canEditMessages"
+                                            aria-haspopup="menu"
+                                            class="role-pill"
                                         >
                                             {{
                                                 t(
                                                     `conversation.roles.${message.role}`,
                                                 )
                                             }}
-                                        </NTag>
+                                        </NButton>
                                     </NDropdown>
                                 </NSpace>
 
@@ -182,14 +176,14 @@
                                         v-if="enableMessageOptimization && canOptimizeMessage(message)"
                                         @click.stop="handleMessageClick(message)"
                                         :size="buttonSize"
-                                        :type="message.id === selectedMessageId ? 'primary' : 'default'"
+                                        :aria-pressed="message.id === selectedMessageId"
                                         quaternary
                                         circle
                                         :title="message.id === selectedMessageId ? t('conversation.selected') : t('conversation.selectForOptimization')"
                                         :data-testid="`pro-multi-select-message-${index}`"
                                     >
                                         <template #icon>
-                                            <UiCircleCheck v-if="message.id === selectedMessageId" :size="14" /><UiCircle v-else :size="14" />
+                                            <UiCheck v-if="message.id === selectedMessageId" :size="14" /><UiMousePointer2 v-else :size="14" />
                                         </template>
                                     </NButton>
 
@@ -224,7 +218,7 @@
                                         :size="buttonSize"
                                         quaternary
                                         circle
-                                        type="error"
+                                        class="delete-action"
                                         :title="t('common.delete')"
                                     >
                                         <template #icon>
@@ -238,16 +232,15 @@
                 </NList>
 
                 <!-- 添加消息按钮（去边框、去额外内边距） -->
-                <div v-if="canEditMessages" class="mt-4 add-row">
-                    <NSpace justify="center">
+                <div v-if="canEditMessages" class="add-row">
                         <NDropdown
+                            trigger="click"
                             :options="addMessageOptions"
                             @select="handleAddMessageWithRole"
                         >
                             <NButton
                                 :size="buttonSize"
                                 dashed
-                                type="primary"
                                 block
                                 data-testid="pro-multi-add-message"
                             >
@@ -257,7 +250,6 @@
                                 {{ t("conversation.addMessage") }}
                             </NButton>
                         </NDropdown>
-                    </NSpace>
                 </div>
             </NScrollbar>
         </div>
@@ -265,7 +257,8 @@
 </template>
 
 <script setup lang="ts">
-import { Tags as UiTags, TriangleAlert, Wrench, Settings as RenderSettings, User as RenderUser, Lightbulb as RenderLightbulb, Wrench as RenderWrench, SquarePen as UiSquarePen, MessageSquare as UiMessageSquare, CircleCheck as UiCircleCheck, Circle as UiCircle, ChevronUp as UiChevronUp, ChevronDown as UiChevronDown, Trash2 as UiTrash2, Plus as UiPlus } from '@lucide/vue'
+import StudioEmptyState from '../common/StudioEmptyState.vue'
+import { Tags as UiTags, TriangleAlert, Wrench, Settings as RenderSettings, User as RenderUser, Lightbulb as RenderLightbulb, Wrench as RenderWrench, SquarePen as UiSquarePen, MessageSquare as UiMessageSquare, Check as UiCheck, MousePointer2 as UiMousePointer2, ChevronUp as UiChevronUp, ChevronDown as UiChevronDown, Trash2 as UiTrash2, Plus as UiPlus } from '@lucide/vue'
 import { ref, computed, watch, h, onMounted } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -274,9 +267,7 @@ import {
     NCard,
     NSpace,
     NText,
-    NTag,
     NButton,
-    NEmpty,
     NScrollbar,
     NList,
     NListItem,
@@ -363,15 +354,6 @@ const buttonSize = computed(() => {
     return sizeMap[props.size] || "small";
 });
 
-const tagSize = computed(() => {
-    const sizeMap = {
-        small: "small",
-        medium: "small",
-        large: "medium",
-    } as const;
-    return sizeMap[props.size] || "small";
-});
-
 const cardSize = computed(() => {
     const sizeMap = {
         small: "small",
@@ -381,19 +363,12 @@ const cardSize = computed(() => {
     return sizeMap[props.size] || "small";
 });
 
-const contentStyle = computed(() => {
-    const style: Record<string, string | number> = {};
-    if (props.maxHeight && (!isCompact.value || !isCollapsed.value)) {
-        style.maxHeight = `${props.maxHeight}px`;
-    }
-    return style;
-});
-
-const scrollbarStyle = computed(() => {
-    if (props.maxHeight && (!isCompact.value || !isCollapsed.value)) {
-        return { maxHeight: `${props.maxHeight - 100}px` };
-    }
-    return {};
+const contentHeightStyle = computed(() => {
+    if (!props.maxHeight || (isCompact.value && isCollapsed.value)) return;
+    return {
+        "--conversation-max-height": `${props.maxHeight}px`,
+        "--conversation-scroll-max-height": `${props.maxHeight - 100}px`,
+    };
 });
 
 // 消息编辑权限控制
@@ -614,9 +589,55 @@ watch(
 </script>
 
 <style scoped>
-/* Pure Naive UI implementation - no custom theme CSS needed */
-.conversation-manager {
-    /* All styling handled by Naive UI components */
+.conversation-manager-title {
+    color: var(--ui-text-1);
+}
+
+.conversation-stat {
+    font-size: var(--ui-text-sm);
+    color: var(--ui-text-3);
+}
+
+.conversation-stat > svg {
+    vertical-align: -2px;
+}
+
+.conversation-stat--warning {
+    color: var(--ui-warning);
+}
+
+.conversation-stat--tools {
+    cursor: pointer;
+}
+
+.conversation-content {
+    max-height: var(--conversation-max-height, none);
+}
+
+.conversation-content :deep(.conversation-scrollbar) {
+    max-height: var(--conversation-scroll-max-height, none);
+}
+
+.conversation-message-item.n-list-item,
+.message-card > :deep(.n-card-content) {
+    padding: 0;
+}
+
+.conversation-manager--desktop .message-card {
+    padding: var(--ui-space-2);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-surface);
+}
+
+.conversation-manager--desktop .conversation-message-item + .conversation-message-item,
+.add-row {
+    margin-top: var(--ui-space-2);
+}
+
+.conversation-content .conversation-message-item .message-card-selected {
+    border-color: var(--ui-accent-border);
+    background-color: var(--ui-accent-soft);
 }
 
 .cm-row {
@@ -628,16 +649,39 @@ watch(
 
 .cm-row .actions {
     flex-shrink: 0;
-    opacity: 0.6;
-    transition: opacity 0.15s ease;
 }
 
-.cm-row:hover .actions {
-    opacity: 1;
+.cm-row .actions :deep(.n-button) {
+    color: var(--ui-text-3);
 }
 
-.clickable-tag {
-    cursor: pointer;
+.cm-row:is(:hover, :focus-within) .actions :deep(.n-button) {
+    color: var(--ui-text-2);
+}
+
+.cm-row .actions :deep(.n-button[aria-pressed="true"]) {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent);
+}
+
+.cm-row .actions :deep(.delete-action:is(:hover, :focus-visible)) {
+    color: var(--ui-error);
+    background: var(--ui-error-soft);
+}
+
+.cm-row .role-pill {
+    font-size: var(--ui-text-xs);
+    padding-inline: var(--ui-space-2);
+}
+
+.add-row :deep(.n-button) {
+    color: var(--ui-text-2);
+    border-radius: var(--ui-radius-md);
+}
+
+.add-row :deep(.n-button:is(:hover, :focus-visible)) {
+    color: var(--ui-accent);
+    background: var(--ui-accent-soft);
 }
 
 .cm-row .left {
@@ -655,18 +699,18 @@ watch(
 }
 
 .cm-row .content :deep(.codemirror-container) {
-    border: 1px solid var(--n-border-color);
-    border-radius: var(--n-border-radius);
-    transition: border-color 0.3s;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-md);
+    transition: border-color var(--ui-duration-fast) var(--ui-ease);
 }
 
 .cm-row .content :deep(.codemirror-container:hover) {
-    border-color: var(--n-border-color-hover);
+    border-color: var(--ui-border-strong);
 }
 
 .cm-row .content :deep(.codemirror-container:focus-within) {
-    border-color: var(--n-primary-color);
-    box-shadow: 0 0 0 2px var(--n-primary-color-suppl);
+    border-color: var(--ui-accent);
+    box-shadow: var(--ui-focus-ring);
 }
 
 /* CodeMirror 高度控制 */
@@ -684,29 +728,5 @@ watch(
     .cm-row .content :deep(.cm-scroller) {
         max-height: 12em;
     }
-}
-
-/* 🆕 消息优化功能样式 */
-.message-card {
-    transition: all 0.2s ease;
-}
-
-.message-card-selectable {
-    cursor: pointer;
-}
-
-.message-card-selectable:hover {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-    transform: translateY(-1px);
-}
-
-.message-card-selected {
-    box-shadow: 0 0 0 2px var(--n-color-target) !important;
-    background-color: var(--n-color-target-hover, rgba(24, 160, 88, 0.08));
-}
-
-.message-card-not-optimizable {
-    opacity: 0.6;
-    cursor: not-allowed;
 }
 </style>

@@ -1,8 +1,7 @@
 <template>
-  <div v-if="hasAnyData" class="image-token-usage" :class="{ 'image-token-usage--compact': compact }"
-    :style="{ '--usage-muted': themeVars.textColor3, '--usage-text': themeVars.textColor2 }">
+  <div v-if="hasAnyData" class="image-token-usage" :class="{ 'image-token-usage--compact': compact }">
     <div v-if="inputTokens != null || outputTokens != null || totalTokens != null" class="usage-overview" :aria-label="t('imageWorkspace.usage.tokens')">
-      <span aria-hidden="true">Token</span>
+      <span class="ui-section-label" aria-hidden="true">Token</span>
       <span v-if="inputTokens != null">{{ t('imageWorkspace.usage.promptTokens') }}: {{ inputTokens }}</span>
       <span v-if="outputTokens != null">{{ t('imageWorkspace.usage.imageTokens') }}: {{ outputTokens }}</span>
       <span v-if="totalTokens != null">{{ t('imageWorkspace.usage.totalTokens') }}: {{ totalTokens }}</span>
@@ -10,7 +9,7 @@
     <details v-if="hasDetails" class="usage-details">
       <summary>{{ t('workspace.generationDetails') }}</summary>
       <div v-if="normalizedInputImagesInfo.length > 0 || inputImageDimensions" class="usage-section">
-        <span class="section-label">{{ t('imageWorkspace.usage.input') }}</span>
+        <span class="ui-section-label">{{ t('imageWorkspace.usage.input') }}</span>
         <div class="usage-values">
           <template v-if="normalizedInputImagesInfo.length > 0">
             <span v-for="(item, index) in normalizedInputImagesInfo" :key="index">
@@ -25,7 +24,7 @@
         </div>
       </div>
       <div v-if="outputImageDimensions || thinkingTokens != null || inferenceTime != null" class="usage-section">
-        <span class="section-label">{{ t('imageWorkspace.usage.output') }}</span>
+        <span class="ui-section-label">{{ t('imageWorkspace.usage.output') }}</span>
         <div class="usage-values">
           <span v-if="outputImageDimensions">
             {{ t('imageWorkspace.usage.image') }}{{ outputImageType ? ' (' + outputImageType + ')' : '' }}: {{ outputImageDimensions.width }}x{{ outputImageDimensions.height }}px,
@@ -41,11 +40,9 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useThemeVars } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-const themeVars = useThemeVars()
 
 interface ImageRefLike {
     b64?: string
@@ -264,15 +261,72 @@ const hasAnyData = computed(() => hasInputData.value || hasOutputData.value || t
 </script>
 
 <style scoped>
-.image-token-usage { width: 100%; min-width: 0; padding: 4px 0; color: var(--usage-muted); font-size: 12px; line-height: 1.6; }
-.usage-overview { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; font-variant-numeric: tabular-nums; }
-.usage-overview > span { white-space: nowrap; }
-.usage-details { margin-top: 4px; }
-.usage-details summary { cursor: pointer; width: fit-content; color: var(--usage-text); padding: 2px 0; }
-.usage-details summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 3px; }
-.usage-section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin-top: 6px; }
-.section-label { color: var(--usage-text); }
-.usage-values { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
-.image-token-usage--compact { padding: 0 8px; box-sizing: border-box; }
-.image-token-usage--compact summary { min-height: 36px; align-content: center; }
+.image-token-usage {
+  width: 100%;
+  min-width: 0;
+  padding: var(--ui-space-1) 0;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
+.usage-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-1) var(--ui-space-2);
+}
+
+.usage-overview > span + span {
+  max-width: 100%;
+  padding-inline: var(--ui-space-2);
+  overflow-wrap: anywhere;
+  color: var(--ui-text-1);
+  background: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-pill);
+}
+
+.usage-overview + .usage-details {
+  margin-top: var(--ui-space-1);
+}
+
+.usage-details summary {
+  width: fit-content;
+  padding-block: var(--ui-space-1);
+  color: var(--ui-text-2);
+  cursor: pointer;
+}
+
+.usage-details summary:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+  border-radius: var(--ui-radius-xs);
+}
+
+.usage-section {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-1);
+}
+
+.usage-values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+  overflow-wrap: anywhere;
+}
+
+.image-token-usage--compact {
+  padding: 0 var(--ui-space-2);
+  box-sizing: border-box;
+}
+
+.image-token-usage--compact summary {
+  min-height: 36px;
+  align-content: center;
+}
 </style>
