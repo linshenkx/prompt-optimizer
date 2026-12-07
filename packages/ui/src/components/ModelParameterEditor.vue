@@ -27,7 +27,7 @@
           class="advanced-form-item"
         >
           <template #label>
-            <NSpace align="center" :size="8" :wrap="showDescriptions" style="width: 100%;">
+            <NSpace align="center" :size="8" :wrap="showDescriptions" class="parameter-label">
               <span :title="showDescriptions ? undefined : [entry.description, entry.unitLabel, entry.helpText].filter(Boolean).join('\n')">{{ entry.label }}</span>
               <NButton size="tiny" :type="embedded ? 'default' : 'error'" quaternary circle
                 :title="t(embedded ? 'localParameters.resetParameter' : 'common.delete')"
@@ -92,13 +92,13 @@
 
           <template #feedback>
             <NSpace vertical :size="4">
-              <NText v-if="entry.description" depth="3" style="font-size: 12px;">
+              <NText v-if="entry.description" depth="3" class="parameter-caption">
                 {{ entry.description }}
               </NText>
-              <NText v-if="entry.unitLabel" depth="3" style="font-size: 12px;">
+              <NText v-if="entry.unitLabel" depth="3" class="parameter-caption">
                 {{ entry.unitLabel }}
               </NText>
-              <NText v-if="entry.helpText" depth="3" style="font-size: 12px;">
+              <NText v-if="entry.helpText" depth="3" class="parameter-caption">
                 {{ entry.helpText }}
               </NText>
             </NSpace>
@@ -112,7 +112,7 @@
           class="advanced-form-item"
         >
           <template #label>
-            <NSpace align="center" :size="8" :wrap="showDescriptions" style="width: 100%;">
+            <NSpace align="center" :size="8" :wrap="showDescriptions" class="parameter-label">
               <span>{{ entry.key }}</span>
               <NTag type="info" size="small">
                 {{ t('modelManager.advancedParameters.customParam') }}
@@ -124,7 +124,7 @@
               </NButton>
             </NSpace>
           </template>
-          <NSpace vertical :size="4" style="width: 100%; max-width: 320px;">
+          <NSpace vertical :size="4" class="custom-parameter-field">
             <NSpace :size="4">
               <NButton
                 size="tiny"
@@ -153,12 +153,8 @@
             <NText
               v-if="(customParamFormats[entry.key] ?? 'string') === 'json'"
               :depth="paramOverrides[entry.key] !== null && typeof paramOverrides[entry.key] === 'object' ? 3 : undefined"
-              :style="{
-                fontSize: '12px',
-                color: paramOverrides[entry.key] !== null && typeof paramOverrides[entry.key] === 'object'
-                  ? undefined
-                  : 'var(--n-error-color)'
-              }"
+              class="parameter-caption"
+              :class="{ 'parameter-caption--error': paramOverrides[entry.key] === null || typeof paramOverrides[entry.key] !== 'object' }"
             >
               {{
                 paramOverrides[entry.key] !== null && typeof paramOverrides[entry.key] === 'object'
@@ -192,7 +188,7 @@
           class="advanced-form-item"
         >
           <template #label>
-            <NSpace align="center" :size="8" :wrap="showDescriptions" style="width: 100%;">
+            <NSpace align="center" :size="8" :wrap="showDescriptions" class="parameter-label">
               <span :title="showDescriptions ? undefined : [entry.description, entry.unitLabel, entry.helpText].filter(Boolean).join('\n')">{{ entry.label }}</span>
               <NButton size="tiny" :type="embedded ? 'default' : 'error'" quaternary circle
                 :title="t(embedded ? 'localParameters.resetParameter' : 'common.delete')"
@@ -253,13 +249,13 @@
 
           <template #feedback>
             <NSpace vertical :size="4">
-              <NText v-if="entry.description" depth="3" style="font-size: 12px;">
+              <NText v-if="entry.description" depth="3" class="parameter-caption">
                 {{ entry.description }}
               </NText>
-              <NText v-if="entry.unitLabel" depth="3" style="font-size: 12px;">
+              <NText v-if="entry.unitLabel" depth="3" class="parameter-caption">
                 {{ entry.unitLabel }}
               </NText>
-              <NText v-if="entry.helpText" depth="3" style="font-size: 12px;">
+              <NText v-if="entry.helpText" depth="3" class="parameter-caption">
                 {{ entry.helpText }}
               </NText>
             </NSpace>
@@ -273,7 +269,7 @@
           class="advanced-form-item"
         >
           <template #label>
-            <NSpace align="center" :size="8" :wrap="showDescriptions" style="width: 100%;">
+            <NSpace align="center" :size="8" :wrap="showDescriptions" class="parameter-label">
               <span>{{ entry.key }}</span>
               <NTag type="info" size="small">
                 {{ t('modelManager.advancedParameters.customParam') }}
@@ -285,7 +281,7 @@
               </NButton>
             </NSpace>
           </template>
-          <NSpace vertical :size="4" style="width: 100%; max-width: 320px;">
+          <NSpace vertical :size="4" class="custom-parameter-field">
             <NSpace :size="4">
               <NButton
                 size="tiny"
@@ -314,12 +310,8 @@
             <NText
               v-if="(customParamFormats[entry.key] ?? 'string') === 'json'"
               :depth="paramOverrides[entry.key] !== null && typeof paramOverrides[entry.key] === 'object' ? 3 : undefined"
-              :style="{
-                fontSize: '12px',
-                color: paramOverrides[entry.key] !== null && typeof paramOverrides[entry.key] === 'object'
-                  ? undefined
-                  : 'var(--n-error-color)'
-              }"
+              class="parameter-caption"
+              :class="{ 'parameter-caption--error': paramOverrides[entry.key] === null || typeof paramOverrides[entry.key] !== 'object' }"
             >
               {{
                 paramOverrides[entry.key] !== null && typeof paramOverrides[entry.key] === 'object'
@@ -685,12 +677,30 @@ function resolveMessageApi(): ReturnType<typeof useMessage> {
 </script>
 
 <style scoped>
+.parameter-label,
+.custom-parameter-field {
+  width: 100%;
+}
+
+.custom-parameter-field {
+  max-width: 320px;
+}
+
+.parameter-caption {
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+}
+
+.parameter-caption--error {
+  color: var(--ui-error);
+}
+
 .model-parameter-editor {
   width: 100%;
 }
 
 .advanced-form :deep(.n-form-item) {
-  margin-bottom: 8px;
+  margin-bottom: var(--ui-space-2);
   align-items: center;
   --n-label-text-align: right;
   --n-label-font-weight: 500;

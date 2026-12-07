@@ -1,6 +1,7 @@
 <template>
   <NSelect
     ref="selectRef"
+    :theme-overrides="selectTheme"
     v-bind="forwardedAttrs"
     :value="normalizedValue"
     :options="mappedOptions"
@@ -11,8 +12,8 @@
   >
     <template #empty>
       <slot name="empty">
-        <NSpace vertical align="center" style="padding: 12px 0;">
-          <NText depth="3">{{ emptyText || t('model.select.noAvailableModels') }}</NText>
+        <NSpace vertical align="center" class="swc-empty">
+          <NText class="swc-empty__label" depth="3">{{ emptyText || t('model.select.noAvailableModels') }}</NText>
           <NButton
             v-if="shouldShowEmptyConfigCTA"
             data-testid="select-empty-config-action"
@@ -32,8 +33,8 @@
 
     <template #action>
       <slot name="action">
-        <div v-if="shouldShowConfigAction" style="padding: 8px 12px;">
-          <NButton quaternary size="small" @click="emitConfig()">
+        <div v-if="shouldShowConfigAction" class="swc-footer">
+          <NButton class="swc-footer__action" quaternary size="small" @click="emitConfig()">
             <template #icon>
               <Settings2 />
             </template>
@@ -95,6 +96,33 @@ const emit = defineEmits<{
   'update:show': [show: boolean]
   'config': [payload?: Record<string, unknown>]
 }>()
+
+const selectTheme = {
+  peers: {
+    InternalSelection: {
+      borderRadius: 'var(--ui-radius-md)',
+      color: 'var(--ui-surface)',
+      colorActive: 'var(--ui-surface)',
+      textColor: 'var(--ui-text-1)',
+      placeholderColor: 'var(--ui-text-3)',
+      border: '1px solid var(--ui-border)',
+      borderHover: '1px solid var(--ui-border-strong)',
+      borderFocus: '1px solid var(--ui-accent)',
+      borderActive: '1px solid var(--ui-accent)',
+    },
+    InternalSelectMenu: {
+      borderRadius: 'var(--ui-radius-lg)',
+      color: 'var(--ui-surface)',
+      actionDividerColor: 'var(--ui-divider)',
+      optionTextColor: 'var(--ui-text-1)',
+      optionColorPending: 'var(--ui-surface-hover)',
+      optionTextColorActive: 'var(--ui-accent)',
+      optionCheckColor: 'var(--ui-accent)',
+      optionColorActive: 'var(--ui-accent-soft)',
+      optionColorActivePending: 'var(--ui-accent-soft)',
+    },
+  },
+}
 
 const attrs = useAttrs() as Record<string, unknown>
 const { t } = useI18n()
@@ -203,7 +231,7 @@ const forwardedAttrs = computed(() => {
     filterable: true,
     multiple: normalizedMultiple,
     class: mergedRootClass,
-    style: { minWidth: '160px', ...(rootStyle as Record<string, unknown> || {}) },
+    style: rootStyle as StyleValue,
     menuProps: normalizedMenuProps,
     ...rest,
     ...(menuViewport.layout.value ? { placement: menuViewport.layout.value.placement } : {}),
@@ -223,23 +251,33 @@ const emitConfig = () => emit('config')
 </script>
 
 <style scoped>
-.swc-opt {
+.swc-empty {
+  padding-block: var(--ui-space-3);
+}
+.swc-empty__label {
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-sm);
+}
+.swc-footer {
   display: flex;
-  flex-direction: column;
+  justify-content: flex-end;
 }
-.swc-primary {
-  font-weight: 500;
-  line-height: 1.35;
-}
-.swc-secondary {
-  font-size: 12px;
-  opacity: 0.72;
-  line-height: 1.3;
-  white-space: normal;
+.swc-footer__action {
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-accent);
+  font-weight: 600;
 }
 </style>
 
 <style>
+.swc-select {
+  min-width: 160px;
+}
+.swc-select-menu > .n-base-select-menu__action {
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg);
+  background: var(--ui-surface-subtle);
+}
 /* Only open compact selectors receive this class. Keep search and menu scrolling native. */
 .swc-select-menu--viewport {
   display: flex;
@@ -259,36 +297,27 @@ const emitConfig = () => emit('config')
   max-height: var(--swc-menu-body-height);
   overflow-y: auto;
 }
-/* 使用类作用域（通过 class & menu-props 注入），避免 :deep */
 .swc-select-menu .n-base-select-option__content {
-  white-space: normal;
-  line-height: 1.35;
   display: block;
+  white-space: normal;
 }
 .swc-select-menu .n-base-select-option {
-  align-items: flex-start;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-block: var(--ui-space-1);
 }
-.swc-select-menu .swc-opt {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
+.swc-select-menu .n-base-select-option::before {
+  border-radius: var(--ui-radius-sm);
 }
-.swc-select-menu .swc-primary {
-  font-weight: 600;
+.swc-select-menu .swc-primary,
+.swc-select .swc-primary {
+  font-weight: 500;
   line-height: 1.35;
-  margin-bottom: 2px;
 }
 .swc-select-menu .swc-secondary {
-  font-size: 12px;
-  opacity: 0.65;
-  line-height: 1.25;
-  white-space: normal;
-  word-break: break-word;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
-/* 选中区仅显示主行 */
 .swc-select .n-base-selection .swc-secondary,
 .swc-select .n-base-selection-label .swc-secondary {
   display: none;

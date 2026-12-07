@@ -1,7 +1,8 @@
 <template>
     <NFlex
         vertical
-        :class="{ 'compact-shared-prompt': mobileLayout }"
+        :class="mobileLayout ? 'compact-shared-prompt' : 'desktop-prompt-panel'"
+        :size="mobileLayout ? undefined : 4"
         :style="{
             height: '100%',
             maxHeight: '100%',
@@ -9,20 +10,11 @@
         }"
     >
         <!-- 标题和按钮区域 -->
-        <NCard
-            size="small"
-            :bordered="false"
-            :segmented="false"
-            class="prompt-panel-header-card flex-none"
-            content-style="padding: 0;"
-            :style="{ maxHeight: '120px', overflow: 'visible' }"
-        >
-            <NFlex class="prompt-panel-heading" justify="space-between" align="center" :size="[12, 8]">
+        <div class="prompt-panel-header-card flex-none">
+            <NFlex class="prompt-panel-heading" justify="space-between" align="center" :size="mobileLayout ? [12, 8] : [8, 4]">
                 <!-- 左侧：标题和版本 -->
                 <div class="prompt-panel-identity">
-                        <NText class="prompt-panel-title text-lg font-semibold">{{
-                            t("prompt.optimized")
-                        }}</NText>
+                        <span class="prompt-panel-title ui-panel-title">{{ t("prompt.optimized") }}</span>
                         <NSelect v-if="mobileLayout && versions?.length" size="small" class="compact-version-picker"
                             :value="isV0Selected ? 'v0' : currentVersionId" :aria-label="t('workspace.promptVersion')"
                             :options="[...versions.slice().reverse().map(version => ({ label: `V${version.version}`, value: version.id })), ...(showV0Tag ? [{ label: t('prompt.originalVersion'), value: 'v0' }] : [])]"
@@ -30,12 +22,6 @@
                         <div
                             v-if="!mobileLayout && versions && versions.length > 0"
                             class="version-tags"
-                            :style="{
-                                '--version-muted': themeVars.textColor3,
-                                '--version-border': themeVars.dividerColor,
-                                '--version-accent': themeVars.successColor,
-                                '--version-error': themeVars.errorColor,
-                            }"
                             data-testid="prompt-panel-version-tags"
                         >
                             <!-- V3, V2, V1... 按降序显示（最新版本在前） -->
@@ -88,7 +74,7 @@
                 <!-- 右侧：操作按钮 -->
                 <NSpace
                     align="center"
-                    :size="12"
+                    :size="mobileLayout ? 12 : 6"
                     :wrap-item="false"
                     class="prompt-panel-actions"
                 >
@@ -97,10 +83,8 @@
                         v-if="showPreview && optimizedPrompt"
                         key="preview-action"
                         @click="$emit('open-preview')"
-                        type="tertiary"
+                        quaternary
                         size="small"
-                        ghost
-                        round
                         :title="t('common.preview')"
                     >
                         <template #icon>
@@ -196,7 +180,7 @@
                     </NButton>
                 </NSpace>
             </NFlex>
-        </NCard>
+        </div>
 
         <!-- 内容区域：使用 OutputDisplay 组件 -->
         <div v-if="mobileLayout && optimizedPrompt && mobileOutputView === 'diff'" class="compact-compare-selector">
@@ -207,6 +191,7 @@
             ]" />
         </div>
         <OutputDisplay
+            class="prompt-panel-output"
             :initial-view-mode="initialViewMode"
             :fit-content="mobileLayout"
             :test-id="testId ? testId + '-output' : undefined"
@@ -308,7 +293,7 @@ import { Eye as UiEye, Check as UiCheck, RefreshCw as UiRefreshCw } from '@lucid
 import OutputPlainText from './OutputPlainText.vue'
 import { ref, computed, nextTick, watch, type PropType } from "vue";
 import { useI18n } from "vue-i18n";
-import { NButton, NText, NInput, NCard, NFlex, NSpace, NIcon, NSelect, useThemeVars } from "naive-ui";
+import { NButton, NText, NInput, NFlex, NSpace, NIcon, NSelect } from "naive-ui";
 import { useConfirmDialog } from '../composables/ui/useConfirmDialog';
 import { useToast } from '../composables/ui/useToast';
 import { useEvaluationContextOptional } from '../composables/prompt/useEvaluationContext';
@@ -331,7 +316,6 @@ import type {
 type SourceFeedbackTone = "change" | "error";
 
 const { t } = useI18n();
-const themeVars = useThemeVars();
 const focusedVersion = ref<number | null>(null);
 const toast = useToast();
 const confirmDialog = useConfirmDialog();
@@ -938,6 +922,23 @@ defineExpose({
 </script>
 
 <style scoped>
+.prompt-panel-header-card {
+    max-height: 120px;
+}
+
+.prompt-panel-output :deep(.output-display-toolbar) {
+    padding-inline: 0;
+}
+
+.desktop-prompt-panel :deep(.prompt-panel-output) {
+    background: transparent;
+    border-radius: 0;
+}
+.desktop-prompt-panel :deep(.output-display-body > .n-input:not(:focus-within):not(:hover) .n-input__border),
+.desktop-prompt-panel :deep(.output-display-body .codemirror-container:not(:focus-within):not(:hover)) {
+    border-color: transparent;
+}
+
 .prompt-panel-identity {
     display: flex;
     align-items: center;
@@ -948,7 +949,6 @@ defineExpose({
 }
 
 .prompt-panel-title {
-    line-height: 28px;
     white-space: nowrap;
 }
 
@@ -985,9 +985,9 @@ defineExpose({
     height: 28px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--ui-radius-pill);
     background: transparent;
-    color: var(--version-muted);
+    color: var(--ui-text-2);
     font: inherit;
     cursor: pointer;
     user-select: none;
@@ -1000,44 +1000,46 @@ defineExpose({
     justify-content: center;
     width: 20px;
     height: 20px;
-    border: 1px solid var(--version-border);
-    border-radius: 50%;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-surface-muted);
     font-size: 11px;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    transition:
+        background-color var(--ui-duration-fast) var(--ui-ease),
+        border-color var(--ui-duration-fast) var(--ui-ease),
+        color var(--ui-duration-fast) var(--ui-ease);
 }
 
 .version-tag-clickable:hover .version-number {
-    background: color-mix(in srgb, currentColor 7%, transparent);
-}
-
-.version-tag-clickable[aria-pressed="true"] {
-    color: var(--version-accent);
+    background: var(--ui-surface-hover);
 }
 
 .version-tag-clickable[aria-pressed="true"] .version-number {
-    background: color-mix(in srgb, currentColor 10%, transparent);
-    border-color: color-mix(in srgb, currentColor 28%, transparent);
+    background: var(--ui-accent-soft);
+    border-color: var(--ui-accent-border);
+    color: var(--ui-accent);
     font-weight: 600;
 }
 
 .version-tag-clickable:focus-visible {
-    outline: 2px solid var(--version-accent);
+    outline: 2px solid var(--ui-accent);
     outline-offset: 1px;
 }
 
 .version-tag-clickable--source-change .version-number {
-    animation: prompt-version-source-change-pulse 780ms ease-out;
+    animation: prompt-version-source-change-pulse 780ms var(--ui-ease);
 }
 
-.version-tag-clickable--source-error .version-number {
-    color: var(--version-error);
-    animation: prompt-version-source-error-pulse 860ms ease-out;
+.version-tag-clickable.version-tag-clickable--source-error .version-number {
+    color: var(--ui-error);
+    animation: prompt-version-source-error-pulse 860ms var(--ui-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .version-tag-clickable .version-number {
+    .version-tag-clickable .version-number,
+    .version-tag-clickable.version-tag-clickable--source-error .version-number {
         animation: none;
         transition: none;
     }

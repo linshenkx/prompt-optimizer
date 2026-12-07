@@ -1,7 +1,8 @@
 <template>
   <div
     class="workspace-utility-button-column"
-    :style="triggerStyle"
+    :class="{ 'workspace-utility-button-column--docked': docked }"
+    :style="docked ? undefined : triggerStyle"
   >
     <SourceAssetBadge
       v-if="source"
@@ -121,6 +122,7 @@ import type { SourceAssetRef } from '../../utils/source-asset'
 
 const props = withDefaults(defineProps<{
   compact?: boolean
+  docked?: boolean
   disabled?: boolean
   testId?: string
   source?: SourceAssetRef | null
@@ -176,6 +178,7 @@ const updateTriggerPlacement = () => {
 }
 
 onMounted(() => {
+  if (props.docked) return
   void nextTick(updateTriggerPlacement)
   window.addEventListener('resize', updateTriggerPlacement)
 
@@ -319,6 +322,12 @@ const handleConfirmPromptGardenImport = async (request: PromptGardenImportReques
 
 .workspace-utility-menu-trigger {
   display: inline-flex;
+}
+
+.workspace-utility-button-column--docked {
+  position: static;
+  flex-direction: row;
+  gap: var(--ui-space-1);
 }
 
 .workspace-utility-button,

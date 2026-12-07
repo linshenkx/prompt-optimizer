@@ -1,12 +1,10 @@
 <!-- 输入面板组件 - 纯Naive UI实现 -->
 <template>
-    <NSpace vertical :size="16" class="input-panel-stack" :class="{ 'input-panel--compact': compact }">
+    <NSpace vertical :size="12" class="input-panel-stack" :class="{ 'input-panel--compact': compact }">
         <!-- 标题区域 -->
         <NFlex class="input-panel-heading" justify="space-between" align="center" :wrap="false">
             <NFlex class="input-panel-heading-group" align="center" :size="8">
-                <NText class="input-panel-title" :depth="1" style="font-size: 18px; font-weight: 500">{{
-                    label
-                }}</NText>
+                <span class="input-panel-title ui-panel-title">{{ label }}</span>
                 <!-- 🆕 帮助提示图标 -->
                 <NPopover
                     v-if="helpText"
@@ -37,15 +35,14 @@
                 <!-- 🆕 AI提取变量按钮（带文字） -->
                 <NButton
                     v-if="enableVariableExtraction && showExtractButton"
-                    type="tertiary"
+                    :secondary="!compact"
+                    :quaternary="compact"
                     size="small"
                     @click="$emit('extract-variables')"
                     :loading="extracting"
-              :disabled="disabled || extracting || !modelValue.trim()"
+                    :disabled="disabled || extracting || !modelValue.trim()"
                     :title="extracting ? $t('evaluation.variableExtraction.extracting') : $t('evaluation.variableExtraction.extractButton')"
                     :aria-label="$t('evaluation.variableExtraction.extractButton')"
-                    ghost
-                    round
                 >
                     <template #icon>
                         <NIcon :size="16">
@@ -57,12 +54,10 @@
                 <!-- 预览按钮 -->
                 <NButton
                     v-if="showPreview"
-                    type="tertiary"
+                    quaternary
                     size="small"
                     @click="$emit('open-preview')"
                     :title="$t('common.preview')"
-                    ghost
-                    round
                 >
                     <template #icon>
                         <NIcon :size="16">
@@ -74,12 +69,10 @@
                 <slot name="header-actions"></slot>
                 <!-- 全屏按钮 -->
                 <NButton
-                    type="tertiary"
+                    quaternary
                     size="small"
                     @click="openFullscreen"
                     :title="$t('common.expand')"
-                    ghost
-                    round
                 >
                     <template #icon>
                         <NIcon :size="16">
@@ -191,7 +184,6 @@ const { compactInputRows } = useWorkspaceLayout()
 import {
     NInput,
     NButton,
-    NText,
     NSpace,
     NFlex,
     NIcon,

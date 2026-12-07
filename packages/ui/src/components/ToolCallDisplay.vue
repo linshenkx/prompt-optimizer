@@ -3,80 +3,80 @@
     <NCollapse v-model:expanded-names="expandedNames">
       <NCollapseItem name="tool-calls">
         <template #header>
-          <NSpace align="center" :size="8">
+          <div class="tool-heading">
             <NIcon :size="16">
               <UiSettings />
             </NIcon>
-            <NText>{{ t('toolCall.title') }}</NText>
-            <NTag :size="size" type="info">
+            <NText class="ui-panel-title">{{ t('toolCall.title') }}</NText>
+            <NTag :size="size" type="info" class="tool-badge">
               {{ t('toolCall.count', { count: toolCalls.length }) }}
             </NTag>
-          </NSpace>
+          </div>
         </template>
-        
-        <NSpace vertical :size="12">
-          <div 
-            v-for="(toolCall, index) in toolCalls" 
+
+        <div class="tool-call-list">
+          <NCard
+            v-for="(toolCall, index) in toolCalls"
             :key="`tool-call-${index}`"
             class="tool-call-item"
+            :size="cardSize"
           >
-            <NCard :size="cardSize" embedded>
-              <template #header>
-                <NSpace justify="space-between" align="center">
-                  <NSpace align="center" :size="8">
-                    <NText strong>{{ toolCall.toolCall.function.name }}</NText>
-                    <NTag 
-                      :size="tagSize" 
-                      :type="getStatusTagType(toolCall.status)"
-                    >
-                      {{ t(`toolCall.status.${toolCall.status}`) }}
-                    </NTag>
-                  </NSpace>
-                </NSpace>
-              </template>
-              
-              <!-- 工具参数 -->
-              <div v-if="toolCall.toolCall.function.arguments" class="tool-arguments">
-                <NText depth="3" :size="textSize" class="section-title">
-                  {{ t('toolCall.arguments') }}
-                </NText>
-                <NCode 
-                  :code="formatArguments(toolCall.toolCall.function.arguments)"
-                  language="json"
-                  :word-wrap="true"
-                  class="mt-2"
-                />
-              </div>
-              
-              <!-- 工具结果 -->
-              <div v-if="toolCall.result" class="tool-result mt-3">
-                <NText depth="3" :size="textSize" class="section-title">
-                  {{ t('toolCall.result') }}
-                </NText>
-                <NCode 
-                  :code="formatResult(toolCall.result)"
-                  language="json"
-                  :word-wrap="true"
-                  class="mt-2"
-                />
-              </div>
-              
-              <!-- 错误信息 -->
-              <div v-if="toolCall.error" class="tool-error mt-3">
-                <NText depth="3" :size="textSize" class="section-title">
-                  {{ t('toolCall.error') }}
-                </NText>
-                <NAlert 
-                  type="error"
-                  :size="size"
-                  class="mt-2"
+            <template #header>
+              <div class="tool-heading">
+                <NText strong class="tool-name">{{ toolCall.toolCall.function.name }}</NText>
+                <NTag
+                  :size="tagSize"
+                  :type="getStatusTagType(toolCall.status)"
+                  class="tool-badge"
                 >
-                  {{ toolCall.error }}
-                </NAlert>
+                  {{ t(`toolCall.status.${toolCall.status}`) }}
+                </NTag>
               </div>
-            </NCard>
-          </div>
-        </NSpace>
+            </template>
+
+            <!-- 工具参数 -->
+            <div v-if="toolCall.toolCall.function.arguments" class="tool-section">
+              <NText depth="3" :size="textSize" class="ui-section-label">
+                {{ t('toolCall.arguments') }}
+              </NText>
+              <NCode
+                :code="formatArguments(toolCall.toolCall.function.arguments)"
+                language="json"
+                :word-wrap="true"
+                class="tool-payload ui-subtle-surface"
+                :theme-overrides="payloadTheme"
+              />
+            </div>
+
+            <!-- 工具结果 -->
+            <div v-if="toolCall.result" class="tool-section">
+              <NText depth="3" :size="textSize" class="ui-section-label">
+                {{ t('toolCall.result') }}
+              </NText>
+              <NCode
+                :code="formatResult(toolCall.result)"
+                language="json"
+                :word-wrap="true"
+                class="tool-payload ui-subtle-surface"
+                :theme-overrides="payloadTheme"
+              />
+            </div>
+
+            <!-- 错误信息 -->
+            <div v-if="toolCall.error" class="tool-section">
+              <NText depth="3" :size="textSize" class="ui-section-label">
+                {{ t('toolCall.error') }}
+              </NText>
+              <NAlert
+                type="error"
+                :size="size"
+                class="tool-error"
+              >
+                {{ toolCall.error }}
+              </NAlert>
+            </div>
+          </NCard>
+        </div>
       </NCollapseItem>
     </NCollapse>
   </div>
@@ -87,13 +87,21 @@ import { Settings as UiSettings } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
 import { useI18n } from 'vue-i18n'
-import { 
-  NCollapse, NCollapseItem, NSpace, NIcon, NText, NTag, NCard, 
+import {
+  NCollapse, NCollapseItem, NIcon, NText, NTag, NCard,
   NCode, NAlert
 } from 'naive-ui'
 import type { ToolCallResult } from '@prompt-optimizer/core'
 
 const { t } = useI18n()
+
+// JSON literals, strings, keys and numbers use the workspace text palette.
+const payloadTheme = {
+  textColor: 'var(--ui-text-1)',
+  'hue-1': 'var(--ui-accent)',
+  'hue-4': 'var(--ui-text-2)',
+  'hue-6': 'var(--ui-accent)',
+}
 
 interface Props {
   /** 工具调用结果列表 */
@@ -173,22 +181,62 @@ const formatResult = (result: string | Record<string, unknown> | Array<unknown>)
 
 <style scoped>
 .tool-call-display {
-  margin-top: 12px;
+  margin-top: var(--ui-space-3);
+}
+
+.tool-call-list,
+.tool-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tool-call-list {
+  gap: var(--ui-space-3);
 }
 
 .tool-call-item {
-  /* 工具调用项样式 */
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
 }
 
-.section-title {
-  font-weight: 600;
-  margin-bottom: 4px;
+.tool-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+  color: var(--ui-text-2);
 }
 
-.tool-arguments,
-.tool-result,
+.tool-name {
+  font: 600 var(--ui-text-sm) / 1.5 var(--ui-font-mono);
+  color: var(--ui-text-1);
+  overflow-wrap: anywhere;
+}
+
+.tool-badge {
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-section {
+  gap: var(--ui-space-1);
+}
+
+.tool-section + .tool-section {
+  margin-top: var(--ui-space-3);
+}
+
+.tool-payload {
+  display: block;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  font: var(--ui-text-sm) / 1.6 var(--ui-font-mono);
+  color: var(--ui-text-1);
+}
+
 .tool-error {
-  border-left: 2px solid var(--n-border-color);
-  padding-left: 12px;
+  overflow-wrap: anywhere;
+  border-radius: var(--ui-radius-md);
 }
 </style>

@@ -3,9 +3,9 @@
     <NSpace vertical :size="8">
       <!-- 标题和控制区域 -->
       <NFlex v-if="showHeader" :justify="showLabel ? 'space-between' : 'end'" align="center" :wrap="false">
-        <NText v-if="showLabel" :depth="2" class="test-input-section__label">
+        <span v-if="showLabel" class="test-input-section__label ui-section-label">
           {{ label }}
-        </NText>
+        </span>
         <div
           v-if="$slots['header-actions'] || enableFullscreen"
           class="test-input-section__header-actions"
@@ -13,12 +13,10 @@
           <slot name="header-actions" />
           <NButton
             v-if="enableFullscreen"
-            type="tertiary"
+            quaternary
             size="small"
             @click="openFullscreen"
             :title="t('common.expand')"
-            ghost
-            round
           >
             <template #icon>
               <NIcon :size="16">
@@ -45,7 +43,7 @@
       />
 
       <!-- 帮助文本 -->
-      <NText v-if="helpText" :depth="3" style="font-size: 12px;">
+      <NText v-if="helpText" :depth="3" class="test-input-section__help">
         {{ helpText }}
       </NText>
       <slot name="footer" :open-fullscreen="openFullscreen" />
@@ -133,8 +131,10 @@ const { isFullscreen, fullscreenValue, openFullscreen } = useFullscreen(
 <style scoped>
 .test-input-section__label {
   min-width: 0;
-  font-size: 14px;
-  font-weight: 500;
+}
+
+.test-input-section__help {
+  font-size: var(--ui-text-xs);
 }
 
 .test-input-section__header-actions {

@@ -3,13 +3,13 @@
     v-model:show="visible"
     preset="card"
     :title="$t('contextMode.preview.title')"
-    :style="{ width: '80%', maxWidth: '1200px' }"
+    class="prompt-preview-modal"
     :segmented="{ content: 'soft', footer: 'soft' }"
   >
-    <NFlex vertical :size="16">
+    <div class="preview-sections">
       <!-- 变量统计信息 -->
-      <NCard size="small" :title="$t('contextMode.preview.stats')">
-        <NFlex :size="12" :wrap="true">
+      <NCard class="preview-section" size="small" :title="$t('contextMode.preview.stats')">
+        <div class="preview-tags">
           <NTag :bordered="false" type="info">
             {{ $t('contextMode.preview.totalVars') }}: {{ variableStats.total }}
           </NTag>
@@ -19,17 +19,18 @@
           <NTag v-if="variableStats.missing > 0" :bordered="false" type="warning">
             {{ $t('contextMode.preview.missingVars') }}: {{ variableStats.missing }}
           </NTag>
-        </NFlex>
+        </div>
       </NCard>
 
       <!-- 缺失变量警告 -->
       <NCard
         v-if="hasMissingVariables"
+        class="preview-section"
         size="small"
         :title="$t('contextMode.preview.missingVarsWarning')"
         :segmented="{ content: true }"
       >
-        <NFlex :size="8" :wrap="true">
+        <div class="preview-tags">
           <NTag
             v-for="varName in missingVariables"
             :key="varName"
@@ -38,17 +39,17 @@
           >
             <span v-text="`{{${varName}}}`"></span>
           </NTag>
-        </NFlex>
+        </div>
         <template #footer>
-          <NText depth="3" :style="{ fontSize: '13px' }">
+          <NText depth="3" class="preview-hint">
             {{ $t('contextMode.preview.missingVarsHint') }}
           </NText>
         </template>
       </NCard>
 
       <!-- 预览内容 -->
-      <NCard size="small" :title="$t('contextMode.preview.renderedContent')">
-        <NScrollbar :style="{ maxHeight: '400px' }">
+      <NCard class="preview-section" size="small" :title="$t('contextMode.preview.renderedContent')">
+        <NScrollbar class="preview-scroll ui-subtle-surface">
           <div class="preview-content">
             {{ previewContent || $t('contextMode.preview.emptyContent') }}
           </div>
@@ -56,8 +57,8 @@
       </NCard>
 
       <!-- 模式说明 -->
-      <NCard size="small" :title="$t('contextMode.preview.modeExplanation')">
-        <NText depth="2" :style="{ fontSize: '14px' }">
+      <NCard class="preview-section" size="small" :title="$t('contextMode.preview.modeExplanation')">
+        <NText depth="2" class="preview-explanation">
           <template v-if="contextMode === 'user' && renderPhase === 'optimize'">
             {{ $t('contextMode.preview.userOptimizeHint') }}
           </template>
@@ -69,7 +70,7 @@
           </template>
         </NText>
       </NCard>
-    </NFlex>
+    </div>
 
     <template #footer>
       <NFlex justify="end">
@@ -138,14 +139,63 @@ watch(visible, (newValue) => {
 </script>
 
 <style scoped>
+/* AdaptiveModal forwards this class to Naive UI's teleported card. */
+:global(.n-card.prompt-preview-modal) {
+  width: 80%;
+  max-width: 1200px;
+}
+
+.preview-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-3);
+}
+
+.preview-section {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-tags :deep(.n-tag) {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--n-height);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ui-text-1);
+  border-radius: var(--ui-radius-sm);
+}
+
+.preview-hint {
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-sm);
+}
+
+.preview-explanation {
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-base);
+}
+
+.preview-section :deep(.preview-scroll) {
+  max-height: 400px;
+  box-sizing: border-box;
+}
+
 .preview-content {
   white-space: pre-wrap;
-  word-wrap: break-word;
-  font-family: var(--n-font-family-mono);
-  font-size: 14px;
+  overflow-wrap: anywhere;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-base);
   line-height: 1.6;
-  padding: 12px;
-  background-color: var(--n-color-embedded);
-  border-radius: 4px;
+  color: var(--ui-text-1);
+  padding: var(--ui-space-3);
 }
 </style>

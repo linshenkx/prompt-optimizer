@@ -5,6 +5,7 @@
     :content="content"
     :output-record="outputRecord"
     :fit-content="fitContent"
+    :show-toolbar="showToolbar"
     :originalContent="originalContent"
     :reasoning="reasoning"
     :mode="mode"
@@ -73,6 +74,7 @@ type ActionName = 'fullscreen' | 'diff' | 'copy' | 'edit' | 'reasoning' | 'favor
 // Props
 interface Props {
   fitContent?: boolean
+  showToolbar?: boolean
   content?: string
   outputRecord?: OutputRecord
   originalContent?: string
@@ -98,6 +100,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+    showToolbar: true,
     enableStop: true,
     enableCopy: true,
     enableFullscreen: true,

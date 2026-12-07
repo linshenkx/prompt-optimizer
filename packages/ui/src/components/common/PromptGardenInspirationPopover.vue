@@ -914,7 +914,7 @@ const handleOpenImport = () => {
   font-size: 12px;
   white-space: nowrap;
 }
-.prompt-garden-inspiration-popover__scroll {
+.prompt-garden-inspiration-popover :deep(.prompt-garden-inspiration-popover__scroll) {
   min-height: 0;
 }
 .prompt-garden-inspiration-popover__status {

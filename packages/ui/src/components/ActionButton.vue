@@ -12,10 +12,11 @@
     class="action-button"
     :ghost="ghost"
     :round="round"
+    :quaternary="quaternary"
   >
-    <template #icon>
+    <template v-if="$slots.icon || icon" #icon>
       <slot name="icon">
-        <span class="text-base sm:text-lg">{{ icon }}</span>
+        <span v-if="icon" class="action-button-emoji">{{ icon }}</span>
       </slot>
     </template>
     <span class="action-button-label text-sm max-md:hidden">{{ text }}</span>
@@ -43,31 +44,39 @@ interface Props {
   size?: 'tiny' | 'small' | 'medium' | 'large'
   ghost?: boolean
   round?: boolean
+  quaternary?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   type: 'default',
   size: 'medium',
   ghost: false,
-  round: true
+  round: true,
+  quaternary: false,
 })
 
 defineEmits<{
   (e: 'click'): void
 }>()
 
-// 动态计算按钮类型和尺寸，保持与主题的一致性
 const buttonType = computed(() => props.type)
 const buttonSize = computed(() => props.size)
 </script>
 
 <style scoped>
 .action-button {
-  /* 保持与原有主题系统的兼容性 */
-  transition: all 0.2s ease;
+  transition:
+    background-color var(--ui-duration-fast) var(--ui-ease),
+    color var(--ui-duration-fast) var(--ui-ease),
+    opacity var(--ui-duration-fast) var(--ui-ease);
 }
 
-.action-button:hover {
-  transform: translateY(-1px);
+.action-button :deep(.n-icon-slot > svg) {
+  max-width: 16px;
+  max-height: 16px;
+}
+
+.action-button-emoji {
+  font-size: var(--ui-text-lg);
 }
 </style>

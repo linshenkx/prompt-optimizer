@@ -174,6 +174,27 @@ watch(options, () => { if (open.value) void refresh() })
 defineExpose({ refresh })
 </script>
 <style scoped>
-.subscription-usage { cursor: pointer; color: var(--n-text-color-2, inherit); font-size: 0.75rem; background: none; border: 0; text-align: start; }
 .model-selection { width: 100%; min-width: 0; }
+
+.subscription-usage {
+  margin-top: var(--ui-space-1);
+  padding: var(--ui-space-1);
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: none;
+  color: var(--ui-text-2);
+  font: inherit;
+  font-size: var(--ui-text-xs);
+  text-align: start;
+  cursor: pointer;
+}
+
+.subscription-usage:hover {
+  color: var(--ui-accent);
+  background: var(--ui-surface-hover);
+}
+
+.subscription-usage:focus-visible {
+  outline: 2px solid var(--ui-accent);
+}
 </style>

@@ -1,17 +1,5 @@
 <template>
-    <!--
-        App 核心导航组件
-
-        职责:
-        - 功能模式选择器 (Basic / Pro / Image)
-        - 各模式的子模式选择器
-
-        🔧 路由架构：直接使用 router.push 进行导航
-        - 从路由参数计算当前模式
-        - 导航操作直接调用 router.push
-    -->
-    <div class="app-core-nav" data-testid="core-nav">
-        <!-- 功能模式选择器 -->
+    <div class="app-core-nav" :class="{ 'app-core-nav--inactive': allowWorkspaceReselect }" data-testid="core-nav">
         <FunctionModeSelector
             key="function-mode"
             :modelValue="functionMode"
@@ -19,7 +7,6 @@
             @change="handleFunctionModeChange"
         />
 
-        <!-- 子模式选择器 - 基础模式 -->
         <OptimizationModeSelectorUI
             v-if="functionMode === 'basic'"
             key="sub-mode-basic"
@@ -29,7 +16,6 @@
             @change="handleBasicSubModeChange"
         />
 
-        <!-- 子模式选择器 - 上下文模式 -->
         <OptimizationModeSelectorUI
             v-if="functionMode === 'pro'"
             key="sub-mode-pro"
@@ -39,7 +25,6 @@
             @change="handleProSubModeChange"
         />
 
-        <!-- 子模式选择器 - 图像模式 -->
         <ImageModeSelector
             v-if="functionMode === 'image'"
             key="sub-mode-image"
@@ -48,27 +33,11 @@
             @change="handleImageSubModeChange"
         />
 
-        <!-- 工作区选择说明 -->
         <DocHelpButton key="workspace-help" topic="choose-workspace" test-id="workspace-mode-help-button" />
     </div>
 </template>
 
 <script setup lang="ts">
-/**
- * App 核心导航组件
- *
- * @description
- * 用于 MainLayoutUI 的 #core-nav slot。
- * 包含功能模式选择器和各模式的子模式选择器。
- *
- * @features
- * - 功能模式切换: Basic / Pro / Image
- * - 基础模式子模式: system / user
- * - Pro 模式子模式: multi / variable
- * - 图像模式子模式: text2image / image2image / multiimage
- *
- * 🔧 路由架构：直接使用 router.push 进行导航
- */
 import { computed } from 'vue'
 import { router as routerInstance } from '../../router'
 import FunctionModeSelector from '../FunctionModeSelector.vue'
@@ -88,12 +57,8 @@ const props = withDefaults(defineProps<Props>(), {
     allowWorkspaceReselect: false,
 })
 
-// ========================
-// Router（使用 router 单例，避免注入失败/多实例）
-// ========================
 const activeWorkspacePath = computed(() => props.workspacePath || routerInstance.currentRoute.value.path)
 
-// 从当前路由计算模式
 const functionMode = computed<FunctionMode>(() => {
     const path = activeWorkspacePath.value
     if (path === '/arena') return 'arena'
@@ -101,29 +66,27 @@ const functionMode = computed<FunctionMode>(() => {
     if (path.startsWith('/pro')) return 'pro'
     if (path.startsWith('/image')) return 'image'
     if (path.startsWith('/video')) return 'video'
-    return 'basic' // 默认
+    return 'basic'
 })
 
 const basicSubMode = computed<BasicSubMode>(() => {
     const rawSubMode = activeWorkspacePath.value.split('/')[2]
 
-    // ✅ 静态路由映射：system 或 user
     if (rawSubMode === 'system' || rawSubMode === 'user') {
         return rawSubMode as BasicSubMode
     }
 
-    return 'user' // 默认值
+    return 'user'
 })
 
 const proSubMode = computed<ProSubMode>(() => {
     const rawSubMode = activeWorkspacePath.value.split('/')[2]
 
-    // ✅ 标准值
     if (rawSubMode === 'multi' || rawSubMode === 'variable') {
         return rawSubMode as ProSubMode
     }
 
-    // ✅ 兼容旧路由值：system/user -> multi/variable
+    // Preserve older Pro workspace URLs.
     if (rawSubMode === 'system') return 'multi'
     if (rawSubMode === 'user') return 'variable'
 
@@ -133,18 +96,13 @@ const proSubMode = computed<ProSubMode>(() => {
 const imageSubMode = computed<ImageSubMode>(() => {
     const rawSubMode = activeWorkspacePath.value.split('/')[2]
 
-    // ✅ 静态路由映射：text2image / image2image / multiimage
     if (rawSubMode === 'text2image' || rawSubMode === 'image2image' || rawSubMode === 'multiimage') {
         return rawSubMode as ImageSubMode
     }
 
-    return 'text2image' // 默认值
+    return 'text2image'
 })
 
-// ========================
-// 导航处理
-// ========================
-// 🔧 各模式的默认子模式（避免跨模式污染）
 const DEFAULT_SUB_MODES = {
     basic: 'user',
     pro: 'variable',
@@ -163,8 +121,6 @@ const handleFunctionModeChange = (mode: FunctionMode) => {
         return
     }
 
-    // 切换 functionMode 时使用默认 subMode，避免跨模式污染
-    // 例如：从 /image/text2image 切到 pro，不应使用 text2image（非法）
     if (mode === 'arena') { navigateToWorkspacePath('/arena'); return }
     const defaultSubMode = DEFAULT_SUB_MODES[mode]
     navigateToWorkspacePath(`/${mode}/${defaultSubMode}`)
@@ -192,7 +148,38 @@ const handleImageSubModeChange = (mode: ImageSubMode) => {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 12px;
+    gap: var(--ui-space-2);
     min-width: 0;
+}
+
+.app-core-nav :deep(.nav-mode-selector.n-radio-group--button-group) {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+}
+
+.app-core-nav :deep(.nav-mode-selector .n-radio-button) {
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
+    padding-inline: var(--ui-space-2);
+    line-height: 1;
+}
+
+.app-core-nav :deep(.nav-mode-selector .n-radio-button:has(input:focus-visible)) {
+    box-shadow: var(--ui-focus-ring);
+}
+
+.app-core-nav--inactive :deep(.nav-mode-selector .n-radio-button.n-radio-button--checked) {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--ui-text-2);
+    font-weight: 500;
+}
+
+.app-core-nav--inactive :deep(.nav-mode-selector .n-radio-button.n-radio-button--checked:hover) {
+    background-color: var(--ui-surface-hover);
+    color: var(--ui-text-1);
 }
 </style>

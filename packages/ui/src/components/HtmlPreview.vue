@@ -65,6 +65,7 @@ watch(() => props.html, () => {
 .html-preview {
   display: flex;
   flex-direction: column;
+  gap: var(--ui-space-2);
   flex: 1;
   min-width: 0;
   min-height: 320px;
@@ -75,8 +76,17 @@ watch(() => props.html, () => {
   width: 100%;
   flex: 1;
   min-height: 280px;
-  border: 0;
-  background: white;
+  box-sizing: border-box;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
 }
-.html-preview-error { flex: 0 0 auto; max-height: 160px; overflow: auto; overflow-wrap: anywhere; }
+
+.html-preview-error {
+  flex: 0 0 auto;
+  max-height: 160px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-radius: var(--ui-radius-md);
+}
 </style>

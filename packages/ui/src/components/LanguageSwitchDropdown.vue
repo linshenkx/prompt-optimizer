@@ -5,15 +5,15 @@
     placement="bottom-end"
     trigger="click"
   >
-    <NButton 
-      quaternary 
+    <NButton
+      quaternary
       size="small"
-      class="flex items-center justify-center"
+      class="language-toggle"
       :title="currentLanguageLabel"
       :aria-label="currentLanguageLabel"
     >
       <template #icon>
-        <UiLanguages class="language-icon"  :size="20" />
+        <UiLanguages class="language-icon" :size="16" aria-hidden="true" />
       </template>
     </NButton>
   </NDropdown>
@@ -31,7 +31,6 @@ import { useGlobalSettings } from '../stores/settings/useGlobalSettings'
 import { usePreferences } from '../composables/storage/usePreferenceManager'
 import type { AppServices } from '../types/services'
 
-// 服务注入
 const services = inject<Ref<AppServices | null>>('services')!
 const { setPreference } = usePreferences(services)
 const globalSettings = useGlobalSettings()
@@ -61,7 +60,6 @@ const availableLanguages = computed<LanguageOption[]>(() => [
   }
 ])
 
-// 当前语言计算属性
 const currentLocale = computed(() => i18n.global.locale.value as SupportedLocale)
 
 const currentLanguageLabel = computed(() => {
@@ -71,7 +69,6 @@ const currentLanguageLabel = computed(() => {
     : t('settings.languageSwitcher.label')
 })
 
-// 为Naive UI Dropdown创建选项
 const dropdownOptions = computed<DropdownOption[]>(() => {
   return availableLanguages.value.map(language => ({
     key: language.key,
@@ -82,23 +79,29 @@ const dropdownOptions = computed<DropdownOption[]>(() => {
 const isSupportedLocale = (value: unknown): value is SupportedLocale =>
   value === 'zh-CN' || value === 'zh-TW' || value === 'en-US'
 
-// 处理语言选择
 const handleLanguageSelect = async (key: string) => {
   if (!isSupportedLocale(key)) return
   const selectedLanguage = availableLanguages.value.find(lang => lang.key === key)
   if (!selectedLanguage) return
 
-  // 切换语言
   i18n.global.locale.value = selectedLanguage.locale
-  
-  // 保存用户偏好
+
   try {
     await setPreference(UI_SETTINGS_KEYS.PREFERRED_LANGUAGE, selectedLanguage.locale)
     globalSettings.updatePreferredLanguage(selectedLanguage.locale)
     console.log(`[LanguageSwitchDropdown] Language switched to: ${selectedLanguage.label}`)
   } catch (error) {
     console.error('[LanguageSwitchDropdown] Failed to save language preference:', error)
-    // 语言切换仍然生效，只是偏好设置保存失败
+    // The language selection still applies for the current session.
   }
 }
 </script>
+
+<style scoped>
+.nav-header-enhanced .language-toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--ui-radius-sm);
+}
+</style>

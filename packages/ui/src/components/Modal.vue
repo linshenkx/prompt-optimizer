@@ -23,15 +23,17 @@
     <template #footer>
       <div class="modal-footer">
         <slot name="footer">
-          <div class="flex justify-end gap-3">
+          <div class="modal-footer-actions">
             <NButton
               type="tertiary"
+              size="medium"
               @click="handleCancel"
             >
               {{ t('common.cancel') }}
             </NButton>
             <NButton
               type="primary"
+              size="medium"
               @click="handleConfirm"
             >
               {{ t('common.confirm') }}
@@ -118,17 +120,41 @@ const handleAfterLeave = () => {
 </script>
 
 <style scoped>
-.modern-modal {
-  /* 自定义模态框样式 */
+:global(.modern-modal.n-card:not(.adaptive-modal-page) > .n-card-content) {
+  padding: 0 var(--ui-space-6) var(--ui-space-4);
+}
+
+:global(.modern-modal.n-card:not(.adaptive-modal-page) > .n-card-header),
+:global(.modern-modal.n-card:not(.adaptive-modal-page) > .n-card__footer) {
+  padding: var(--ui-space-4) var(--ui-space-6);
+}
+
+:global(.modern-modal.n-card:not(.adaptive-modal-page) > .n-card__footer) {
+  border-top: 1px solid var(--ui-divider);
+}
+
+:global(.modern-modal.n-card:not(.adaptive-modal-page) .modal-footer) {
+  padding: 0;
+  border: 0;
 }
 
 .modal-content {
   min-height: 100px;
-  padding: 4px 0;
+  padding: var(--ui-space-1) 0;
 }
 
 .modal-footer {
   padding-top: 16px;
   border-top: 1px solid var(--n-divider-color);
 }
-</style> 
+
+.modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ui-space-3);
+}
+
+:global(.modern-modal.n-card:not(.adaptive-modal-page) .modal-footer-actions) {
+  gap: var(--ui-space-2);
+}
+</style>

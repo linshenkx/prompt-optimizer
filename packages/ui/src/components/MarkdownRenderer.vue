@@ -6,10 +6,10 @@
       <OutputSourceView :content="content" :fit-content="disableInternalScroll" :wrap-lines="wrapLines" />
     </template>
     <HtmlPreview v-else-if="expandedPreview" :html="expandedPreview" />
-    <NScrollbar v-else-if="!disableInternalScroll" style="height:100%; max-height:100%" :bordered="false">
-      <div ref="markdownContainer" class="markdown-content markdown-content--scrollable" />
+    <NScrollbar v-else-if="!disableInternalScroll" class="markdown-scrollbar" :bordered="false">
+      <div ref="markdownContainer" @click="copyCode" class="markdown-content markdown-content--scrollable" />
     </NScrollbar>
-    <div v-else ref="markdownContainer" class="markdown-content" style="height:100%; max-height:100%; overflow-y:auto" />
+    <div v-else ref="markdownContainer" @click="copyCode" class="markdown-content markdown-content--standalone" />
     <Teleport v-for="preview in previewTargets" :key="preview.id" :to="preview.target">
       <HtmlPreview :html="preview.html" />
     </Teleport>
@@ -24,7 +24,6 @@ import DOMPurify from 'dompurify';
 import OutputSourceView from './OutputSourceView.vue';
 import HtmlPreview from './HtmlPreview.vue';
 import { createMarkdownOutputClient } from '../utils/markdown-output-client';
-import 'highlight.js/styles/github.css';
 
 const props = defineProps({
   content: { type: String, default: '' },
@@ -35,7 +34,7 @@ const props = defineProps({
   expandPreview: { type: Boolean, default: false },
   wrapLines: { type: Boolean, default: false },
 });
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const markdownContainer = ref(null);
 const sourceMode = ref(false);
 const previewTargets = shallowRef([]);
@@ -52,20 +51,68 @@ let renderedHtml;
 let renderedPreviews;
 let disposed = false;
 
+// Only buttons created after sanitization can trigger clipboard writes.
+const codeBlocks = new Map();
+const feedbackTimers = new Map();
+
+const resetCodeButtons = () => {
+  for (const timer of feedbackTimers.values()) clearTimeout(timer);
+  feedbackTimers.clear();
+  codeBlocks.clear();
+};
+
+const labelCopyButton = (button) => {
+  button.setAttribute('aria-label', t('common.copy'));
+  button.textContent = t(button.dataset.copied === 'true' ? 'common.copied'
+    : button.dataset.copied === 'false' ? 'common.copyFailed' : 'common.copy');
+};
+
+watch(() => locale?.value, () => { for (const button of codeBlocks.keys()) labelCopyButton(button); });
+
+const copyCode = async (event) => {
+  const button = event.target.closest?.('.code-copy-button');
+  const pre = codeBlocks.get(button);
+  if (!pre) return;
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(pre.textContent);
+    copied = true;
+  } catch {
+    // Show the clipboard failure on the control that was activated.
+  }
+  if (!codeBlocks.has(button)) return;
+  clearTimeout(feedbackTimers.get(button));
+  button.dataset.copied = String(copied);
+  labelCopyButton(button);
+  feedbackTimers.set(button, setTimeout(() => {
+    feedbackTimers.delete(button);
+    delete button.dataset.copied;
+    labelCopyButton(button);
+  }, 1500));
+};
+
 const commit = () => {
   const container = markdownContainer.value;
   if (!container || disposed || (container === renderedContainer && html === renderedHtml && previews === renderedPreviews)) return;
   const fragment = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
+  resetCodeButtons();
   for (const pre of fragment.querySelectorAll('pre')) {
     const language = pre.querySelector('code')?.className.match(/(?:^|\s)language-([^\s]+)/)?.[1];
-    if (!language) continue;
     const wrapper = document.createElement('div');
     wrapper.className = 'pre-wrapper';
-    const label = document.createElement('div');
+    const header = document.createElement('div');
+    header.className = 'code-block-header';
+    const label = document.createElement('span');
     label.className = 'code-language-label';
-    label.textContent = language;
+    label.textContent = language?.toLowerCase() || 'code';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'code-copy-button';
+    labelCopyButton(button);
+    codeBlocks.set(button, pre);
+    header.append(label, button);
     pre.replaceWith(wrapper);
-    wrapper.append(label, pre);
+    wrapper.append(header, pre);
   }
   container.replaceChildren(fragment);
   previewTargets.value = previews.flatMap(preview => {
@@ -82,6 +129,7 @@ const render = () => {
   const current = ++generation;
   client?.cancel();
   if (props.streaming || props.suspended) {
+    resetCodeButtons();
     expandedPreview.value = '';
     previewTargets.value = []; previews = []; html = '';
     renderedContainer = undefined; renderedHtml = undefined; renderedPreviews = undefined; cachedContent = undefined;
@@ -98,6 +146,7 @@ const render = () => {
     cachedExpandPreview = props.expandPreview;
     expandedPreview.value = output.kind === 'html' && props.expandPreview && output.previews?.length === 1 ? output.previews[0].html : '';
     if (expandedPreview.value) {
+      resetCodeButtons();
       previewTargets.value = []; previews = []; html = '';
       renderedContainer = undefined; renderedHtml = undefined; renderedPreviews = undefined;
       return;
@@ -108,6 +157,7 @@ const render = () => {
       if (markdownContainer.value) commit();
       else nextTick(() => { if (current === generation) commit(); });
     } else if (output.kind === 'source') {
+      resetCodeButtons();
       // The rich-node lease has been released. Do not retain its detached DOM
       // or cached HTML while this component displays the source fallback.
       html = '';
@@ -120,261 +170,289 @@ const render = () => {
 };
 onMounted(() => { client = createMarkdownOutputClient(); render(); });
 watch(() => [props.content, props.streaming, props.disableInternalScroll, props.htmlPreviews, props.suspended, props.expandPreview], render, { flush: 'post' });
-onBeforeUnmount(() => { disposed = true; generation++; client?.dispose(); previewTargets.value = []; previews = []; renderedPreviews = undefined; renderedContainer = undefined; });
+onBeforeUnmount(() => { resetCodeButtons(); disposed = true; generation++; client?.dispose(); previewTargets.value = []; previews = []; renderedPreviews = undefined; renderedContainer = undefined; });
 </script>
 
 <style>
-.markdown-renderer { display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; height:100%; overflow:hidden; }
-.output-source-notice { padding:4px 12px; font-size:12px; flex:none; }
-.markdown-html-preview { height:clamp(320px, 55vh, 640px); min-width:0; margin:12px 0; contain:layout paint; }
-/* 基本布局和非颜色样式 */
-.markdown-content {
-    line-height: 1.5;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    hyphens: auto;
-    /* Pure Naive UI theme - remove custom CSS variables */
-    padding: 0.75rem; /* 提供合适的内边距，与其他组件保持一致 */
+.markdown-renderer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
-/* 当使用 NScrollbar 时，不需要自己的滚动条 */
+.markdown-renderer > .output-source-notice {
+  flex: none;
+  padding: var(--ui-space-1) var(--ui-space-3);
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+}
+
+.markdown-scrollbar,
+.markdown-content--standalone {
+  height: 100%;
+  max-height: 100%;
+}
+
+.markdown-content--standalone {
+  overflow-y: auto;
+}
+
 .markdown-content--scrollable {
-    /* 隐藏滚动条但保持可滚动 */
-    scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none;
 }
 
-/* 隐藏 Webkit 滚动条 */
 .markdown-content::-webkit-scrollbar {
-    display: none;
+  display: none;
 }
 
-/* 移除第一个子元素的上边距，避免顶部空白 */
-.markdown-content > *:first-child {
-    margin-top: 0 !important;
+.markdown-html-preview {
+  height: clamp(320px, 55vh, 640px);
+  min-width: 0;
+  margin: var(--ui-space-3) 0;
+  contain: layout paint;
 }
 
-/* 移除最后一个子元素的下边距，保持底部对齐 */
-.markdown-content > *:last-child {
-    margin-bottom: 0 !important;
+.markdown-content {
+  padding: var(--ui-space-3);
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-base);
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
-/* 使用CSS变量，方便主题切换 */
-:root {
-    --md-title-spacing: 1em 0;
-    --md-spacing-sm: 0.3em 0;
-    --md-spacing-md: 0.5em 0;
-    --md-spacing-lg: 0.8em 0;
+.markdown-content :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--ui-space-3) 0 var(--ui-space-1);
+  font-weight: 600;
+  line-height: 1.35;
 }
 
-/* 标题样式优化 - 使用主题颜色 */
 .markdown-content h1 {
-    line-height: 1.5;
-    font-size: 1.6em;
-    margin: var(--md-title-spacing);
-    font-weight: 600;
-    color: inherit;
+  margin: var(--md-title-spacing, var(--ui-space-6) 0 var(--ui-space-3));
+  font-size: calc(var(--ui-text-xl) * 1.3);
+  letter-spacing: -0.02em;
 }
 
 .markdown-content h2 {
-    line-height: 1.5;
-    font-size: 1.4em;
-    margin: var(--md-spacing-lg);
-    font-weight: 600;
-    padding-bottom: 0.1em;
-    color: inherit;
-    border-bottom: 1px solid var(--n-divider-color, var(--n-border-color));
+  margin: var(--md-spacing-lg, var(--ui-space-5) 0 var(--ui-space-2));
+  padding-bottom: var(--ui-space-1);
+  border-bottom: 1px solid var(--ui-divider);
+  font-size: var(--ui-text-xl);
 }
 
 .markdown-content h3 {
-    line-height: 1.5;
-    font-size: 1.2em;
-    margin: var(--md-spacing-md);
-    font-weight: 600;
-    color: inherit;
+  margin: var(--md-spacing-md, var(--ui-space-4) 0 var(--ui-space-2));
+  font-size: var(--ui-text-lg);
 }
 
-.markdown-content h4 {
-    line-height: 1.5;
-    font-size: 1em;
-    margin: var(--md-spacing-sm);
-    font-weight: 600;
-    color: inherit;
+.markdown-content :is(h4, h5, h6) {
+  font-size: var(--ui-text-base);
 }
 
-/* 段落样式 */
 .markdown-content p {
-    line-height: 1.6;
-    margin: var(--md-spacing-sm);
-    white-space: pre-wrap;
-    color: inherit;
+  margin: var(--ui-space-2) 0;
+  white-space: pre-wrap;
 }
 
-/* 列表样式 */
-.markdown-content ul,
-.markdown-content ol {
-    padding-left: 1.5em;
-    margin: var(--md-spacing-sm);
-    line-height: 1.5;
-    color: inherit;
+.markdown-content :is(ul, ol) {
+  margin: var(--ui-space-2) 0;
+  padding-left: 1.5em;
 }
 
-/* 设置列表项为紧凑布局 */
 .markdown-content li {
-    line-height: 1.5;
-    margin: var(--md-spacing-sm);
-    color: inherit;
+  margin: var(--ui-space-1) 0;
 }
 
-/* 嵌套列表优化 */
-.markdown-content li > ul,
-.markdown-content li > ol {
-    margin-top: 0;
-    margin-bottom: 0;
+.markdown-content li > :is(ul, ol) {
+  margin-block: 0;
 }
 
-/* 代码块样式 */
+.markdown-content code,
+.markdown-content .code-language-label {
+  font-family: var(--ui-font-mono);
+  hyphens: none;
+}
+
+.markdown-content :not(pre) > code {
+  padding: 0.08em var(--ui-space-1);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-xs);
+  background: var(--ui-surface-muted);
+  font-size: 0.92em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.markdown-content .pre-wrapper {
+  margin: var(--ui-space-4) 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
+}
+
+.markdown-content .code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-1) var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-divider);
+  background: var(--ui-surface-muted);
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+}
+
+.markdown-content .code-language-label {
+  overflow-wrap: anywhere;
+}
+
+.markdown-content .code-copy-button {
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border: 0;
+  border-radius: var(--ui-radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.markdown-content .code-copy-button:hover {
+  background: var(--ui-surface-hover);
+  color: var(--ui-text-1);
+}
+
+.markdown-content .code-copy-button:focus-visible {
+  outline: 2px solid var(--ui-accent);
+}
+
+.markdown-content .code-copy-button[data-copied="true"] {
+  background: var(--ui-success-soft);
+  color: color-mix(in srgb, var(--ui-success) 45%, var(--ui-text-1));
+}
+
 .markdown-content pre {
-    border-radius: 6px;
-    padding: 0.5em;
-    overflow: auto;
-    margin-bottom: 0.1em;
-    position: relative;
-    background: var(--n-color-embedded, color-mix(in srgb, var(--n-color) 92%, var(--n-text-color) 8%));
-    border: 1px solid var(--n-border-color);
-    /* 添加滚动条样式 */
-    scrollbar-width: thin; /* Firefox */
-    -ms-overflow-style: none; /* IE and Edge */
+  margin: 0;
+  padding: var(--ui-space-3);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-scrollbar-thumb) transparent;
 }
 
-/* Webkit滚动条样式 */
-.markdown-content pre::-webkit-scrollbar {
-    height: 3px;
+.markdown-content pre code {
+  font-size: var(--ui-text-sm);
+  line-height: 1.55;
+  white-space: pre;
 }
 
-.markdown-content pre::-webkit-scrollbar-thumb {
-    background-color: var(--n-scrollbar-color, var(--n-border-color));
-    border-radius: 3px;
+.markdown-content :is(.hljs-keyword, .hljs-doctag, .hljs-type, .hljs-title, .hljs-template-tag, .hljs-template-variable) {
+  color: var(--ui-accent);
 }
 
-.pre-wrapper {
-    position: relative;
+.markdown-content :is(.hljs-attr, .hljs-attribute, .hljs-number, .hljs-literal, .hljs-meta, .hljs-built_in, .hljs-selector-class, .hljs-symbol, .hljs-section) {
+  color: var(--ui-info);
 }
 
-.pre-wrapper .code-language-label {
-    position: absolute;
-    top: 0;
-    right: 0;
-    z-index: 10;
-    /* 其他样式保持不变 */
-}
-.code-language-label {
-    position: absolute;
-    top: 0;
-    right: 0;
-    padding: 0.2em 0.5em;
-    font-size: 0.75em;
-    font-family:
-        "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-    border-bottom-left-radius: 4px;
-    user-select: none;
-    background-color: var(--n-primary-color);
-    color: var(--n-text-color-primary);
+.markdown-content :is(.hljs-string, .hljs-regexp, .hljs-name, .hljs-selector-tag, .hljs-quote, .hljs-addition) {
+  color: color-mix(in srgb, var(--ui-success) 75%, var(--ui-text-1));
 }
 
-.markdown-content code {
-    font-family:
-        "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-    font-size: 0.85em;
-    padding: 0.1em;
-    margin: 0.3em;
-    border-radius: 6px;
-    white-space: pre;
-    background-color: var(--n-color-embedded, color-mix(in srgb, var(--n-color) 92%, var(--n-text-color) 8%));
-    color: inherit;
-    border: 1px solid var(--n-border-color);
+.markdown-content :is(.hljs-comment, .hljs-code, .hljs-formula) {
+  color: var(--ui-text-2);
 }
 
-/* 引用样式 */
+.markdown-content .hljs-deletion {
+  color: var(--ui-error);
+  background: var(--ui-error-soft);
+}
+
+.markdown-content .hljs-addition {
+  background: var(--ui-success-soft);
+}
+
+.markdown-content .hljs-emphasis {
+  font-style: italic;
+}
+
+.markdown-content :is(.hljs-section, .hljs-strong) {
+  font-weight: 600;
+}
+
 .markdown-content blockquote {
-    padding: 0.1em 0.5em;
-    margin: var(--md-spacing-sm);
-    border-left-width: 0.25em;
-    border-left-style: solid;
-    border-left-color: var(--n-primary-color);
-    background-color: var(--n-color-embedded, color-mix(in srgb, var(--n-color) 92%, var(--n-text-color) 8%));
-    color: inherit;
+  margin: var(--ui-space-3) 0;
+  padding: var(--ui-space-1) var(--ui-space-3);
+  border-inline-start: 3px solid var(--ui-accent);
+  border-radius: 0 var(--ui-radius-md) var(--ui-radius-md) 0;
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-2);
 }
 
-/* 表格样式 */
 .markdown-content table {
-    border-collapse: collapse;
-    width: 100%;
-    margin: var(--md-spacing-sm);
-    overflow: auto;
-    font-size: 0.9em;
-    border: 1px solid var(--n-border-color);
+  width: 100%;
+  margin: var(--ui-space-3) 0;
+  border-collapse: collapse;
+  font-size: var(--ui-text-sm);
 }
 
-.markdown-content table th,
-.markdown-content table td {
-    line-height: 1.5;
-    padding: 0.3em 0.5em;
-    border: 1px solid var(--n-border-color);
-    color: inherit;
+.markdown-content :is(th, td) {
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border: 1px solid var(--ui-border);
 }
 
-.markdown-content table th {
-    background-color: var(--n-color-embedded, color-mix(in srgb, var(--n-color) 92%, var(--n-text-color) 8%));
-    font-weight: 600;
+.markdown-content th {
+  background: var(--ui-surface-subtle);
+  font-weight: 600;
 }
 
-/* 响应式表格 */
+.markdown-content tbody tr:hover {
+  background: var(--ui-surface-hover);
+}
+
 @media (max-width: 600px) {
-    .markdown-content table {
-        display: block;
-        overflow-x: auto;
-    }
+  .markdown-content table {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
-/* 图片样式 */
 .markdown-content img {
-    max-width: 100%;
-    height: auto; /* 确保保持纵横比 */
-    box-sizing: border-box;
-    margin: var(--md-spacing-sm);
-    /* 增加图片加载中的显示效果 */
-    opacity: 1;
-    transition: opacity 0.3s ease;
+  max-width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  margin: var(--ui-space-1) 0;
+  transition: opacity var(--ui-duration-base) var(--ui-ease);
 }
 
 .markdown-content img:not([src]) {
-    opacity: 0.5;
+  opacity: 0.5;
 }
 
-/* 水平线样式 */
 .markdown-content hr {
-    height: 0.25em;
-    border: none;
-    margin: 1em 0;
+  margin: var(--ui-space-5) 0;
+  border: 0;
+  border-top: 1px solid var(--ui-border);
 }
 
-/* 链接样式 */
 .markdown-content a {
-    color: var(--n-primary-color, #2563eb);
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
-    text-underline-offset: 3px;
-    transition: color 0.18s ease, text-decoration-color 0.18s ease, opacity 0.18s ease;
-}
-
-:root[data-workspace-theme="dark"] .markdown-content a,
-html.dark .markdown-content a {
-    color: var(--n-primary-color, #60a5fa);
+  color: var(--ui-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .markdown-content a:hover {
-    text-decoration-color: currentColor;
-    opacity: 0.86;
+  text-decoration-thickness: 2px;
+}
+
+.markdown-content > *:first-child {
+  margin-top: 0 !important;
+}
+
+.markdown-content > *:last-child {
+  margin-bottom: 0 !important;
 }
 </style>

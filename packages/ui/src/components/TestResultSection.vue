@@ -1,40 +1,24 @@
 <template>
-  <div
-    class="test-result-section"
-    :style="{
-      flex: 1,
-      minHeight: 0,
-      display: 'flex',
-      flexDirection: 'column'
-    }"
-  >
+  <div class="test-result-section">
     <!-- 对比模式：双列布局 -->
     <NFlex
       v-if="isCompareMode && showPrimary"
       :vertical="verticalLayout"
       justify="space-between"
-      :style="{
-        flex: 1,
-        overflow: 'hidden',
-        height: '100%',
-        gap: '12px'
-      }"
+      :size="12"
+      class="test-result-comparison"
     >
       <!-- 第一列结果 -->
       <NCard
         size="small"
-        :style="{
-          flex: 1,
-          height: '100%',
-          overflow: 'hidden'
-        }"
+        class="test-result-card"
         content-style="height: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column;"
       >
         <template #header>
           <div class="card-header-content">
-            <NText style="font-size: 16px; font-weight: 600;">
+            <span class="ui-section-label">
               {{ primaryTitle }}
-            </NText>
+            </span>
             <div v-if="showEvaluation && hasPrimaryResult" class="evaluation-entry">
               <EvaluationScoreBadge
                 v-if="hasPrimaryEvaluation || isEvaluatingPrimary"
@@ -80,18 +64,14 @@
       <!-- 第二列结果 -->
       <NCard
         size="small"
-        :style="{
-          flex: 1,
-          height: '100%',
-          overflow: 'hidden'
-        }"
+        class="test-result-card"
         content-style="height: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column;"
       >
         <template #header>
           <div class="card-header-content">
-            <NText style="font-size: 16px; font-weight: 600;">
+            <span class="ui-section-label">
               {{ secondaryTitle }}
-            </NText>
+            </span>
             <div v-if="showEvaluation && hasSecondaryResult" class="evaluation-entry">
               <EvaluationScoreBadge
                 v-if="hasSecondaryEvaluation || isEvaluatingSecondary"
@@ -139,17 +119,13 @@
     <NCard
       v-else
       size="small"
-      :style="{
-        flex: 1,
-        height: '100%',
-        overflow: 'hidden'
-      }"
+      class="test-result-card"
       content-style="height: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column;"
     >
       <template #header>
         <div class="card-header-content">
           <slot name="single-header">
-            <NText style="font-size: 16px; font-weight: 600;">{{ singleResultTitle }}</NText>
+            <span class="ui-section-label">{{ singleResultTitle }}</span>
           </slot>
           <div v-if="showEvaluation && hasSecondaryResult" class="evaluation-entry">
             <EvaluationScoreBadge
@@ -199,7 +175,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NFlex, NCard, NText } from 'naive-ui'
+import { NFlex, NCard } from 'naive-ui'
 import ToolCallDisplay from './ToolCallDisplay.vue'
 import { AnalyzeActionIcon, EvaluationScoreBadge, FocusAnalyzeButton } from './evaluation'
 import type { AdvancedTestResult, EvaluationResponse, EvaluationType, PatchOperation } from '@prompt-optimizer/core'
@@ -333,9 +309,18 @@ const handleApplyPatch = (payload: { operation: PatchOperation }) => {
 
 <style scoped>
 .test-result-section {
-  /* 确保正确的flex行为和高度管理 */
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
   max-height: 100%;
+}
+
+.test-result-comparison,
+.test-result-card {
+  flex: 1;
+  height: 100%;
+  overflow: hidden;
 }
 
 /* 卡片头部布局 */
@@ -348,7 +333,7 @@ const handleApplyPatch = (payload: { operation: PatchOperation }) => {
 
 .evaluation-entry {
   flex-shrink: 0;
-  margin-left: 8px;
+  margin-inline-start: var(--ui-space-2);
 }
 
 /* 三段式布局样式 */

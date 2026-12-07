@@ -1,19 +1,16 @@
 <template>
-  <NCard class="text-diff" :style="{ height: '100%' }" :bordered="false" content-style="padding: 0; height: 100%; display: flex; flex-direction: column;">
-    <!-- 统计信息 -->
-    <NFlex v-if="compareResult" justify="flex-end" align="center" :size="8" class="px-3 py-2 border-b" style="flex: 0 0 auto;">
-      <NTag v-if="compareResult.summary.additions > 0" type="success" size="small">
+  <div class="text-diff">
+    <div v-if="compareResult && (compareResult.summary.additions || compareResult.summary.deletions)" class="text-diff__summary">
+      <span v-if="compareResult.summary.additions > 0" class="text-diff__count diff-added">
         +{{ compareResult.summary.additions }}
-      </NTag>
-      <NTag v-if="compareResult.summary.deletions > 0" type="error" size="small">
+      </span>
+      <span v-if="compareResult.summary.deletions > 0" class="text-diff__count diff-removed">
         -{{ compareResult.summary.deletions }}
-      </NTag>
-    </NFlex>
+      </span>
+    </div>
 
-    <!-- 文本内容 -->
-    <NScrollbar class="text-diff-content" style="flex: 1; min-height: 0;">
-      <!-- 对比模式：显示高亮的差异 -->
-      <div class="diff-text" v-if="compareResult">
+    <NScrollbar class="text-diff-content">
+      <div v-if="compareResult" class="diff-text">
         <span
           v-for="fragment in compareResult.fragments"
           :key="fragment.index"
@@ -22,23 +19,20 @@
         >{{ fragment.text }}</span>
       </div>
     </NScrollbar>
-  </NCard>
+  </div>
 </template>
-  
-  <script setup lang="ts">
-import { NTag, NCard, NFlex, NScrollbar } from 'naive-ui'
+
+<script setup lang="ts">
+import { NScrollbar } from 'naive-ui'
 import type { CompareResult, ChangeType } from '@prompt-optimizer/core'
-  
-  interface Props {
-    /** 原始文本 */
-    originalText: string
-    /** 优化后的文本 */
-    optimizedText: string
-    /** 对比结果 */
-    compareResult: CompareResult
-  }
-  
-  defineProps<Props>()
+
+interface Props {
+  originalText: string
+  optimizedText: string
+  compareResult: CompareResult
+}
+
+defineProps<Props>()
 
 const getFragmentClass = (type: ChangeType): string => {
   switch (type) {
@@ -51,52 +45,91 @@ const getFragmentClass = (type: ChangeType): string => {
       return 'diff-unchanged'
   }
 }
-  </script>
-  
-  <style scoped>
-.text-diff-content {
-  min-height: 200px;
+</script>
+
+<style scoped>
+.text-diff {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  box-shadow: none;
 }
 
-.diff-text,
-.normal-text {
-  padding: 0.75rem 1rem;
-  line-height: 1.6;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 14px;
+.text-diff__summary {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-divider);
+  background: var(--ui-surface-subtle);
+}
+
+.text-diff__count {
+  padding-inline: var(--ui-space-2);
+  border: 1px solid color-mix(in srgb, var(--diff-color) 30%, var(--ui-border));
+  border-radius: var(--ui-radius-pill);
+  font: 600 var(--ui-text-xs)/1.7 var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.text-diff :deep(.text-diff-content) {
+  flex: 1;
+  min-height: 0;
+}
+
+.diff-text {
+  padding: var(--ui-space-3) var(--ui-space-4);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+  line-height: 1.7;
   white-space: pre-wrap;
-  word-break: break-word;
-  width: 100%;
-  box-sizing: border-box;
-  color: var(--n-text-color);
-}
-
-.text-fragment {
-  position: relative;
-  border-radius: 2px;
-  padding: 1px 2px;
+  overflow-wrap: anywhere;
 }
 
 .diff-added {
-  background-color: var(--n-success-color-suppl);
-  color: var(--n-success-color);
+  --diff-color: var(--ui-success);
+  background: var(--ui-success-soft);
 }
 
 .diff-removed {
-  background-color: var(--n-error-color-suppl);
-  color: var(--n-error-color);
+  --diff-color: var(--ui-error);
+  background: var(--ui-error-soft);
+}
+
+.diff-added, .diff-removed {
+  color: color-mix(in srgb, var(--diff-color) 62%, var(--ui-text-1));
+}
+
+.text-fragment:is(.diff-added, .diff-removed) {
+  padding: 1px 2px;
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.text-fragment.diff-added {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.text-fragment.diff-removed {
   text-decoration: line-through;
 }
 
 .diff-unchanged {
-  color: var(--n-text-color-3);
+  color: var(--ui-text-2);
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
-  .diff-text,
-  .normal-text {
-    font-size: 12px;
+  .diff-text {
+    padding-inline: var(--ui-space-3);
+    font-size: var(--ui-text-xs);
   }
 }
 </style>

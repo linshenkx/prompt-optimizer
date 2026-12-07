@@ -1,10 +1,9 @@
-<!-- 功能模式选择器组件 - 使用 Naive UI RadioGroup -->
 <template>
   <NRadioGroup data-testid="function-mode-selector"
     :value="modelValue"
     @update:value="updateFunctionMode"
     size="small"
-    class="function-mode-selector"
+    class="function-mode-selector nav-mode-selector"
   >
     <NRadioButton
       data-testid="function-mode-basic"
@@ -70,9 +69,6 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const emit = defineEmits<Emits>()
 
-/**
- * 更新功能模式
- */
 const updateFunctionMode = (mode: 'basic' | 'pro' | 'image' | 'video' | 'arena') => {
   emit('update:modelValue', mode)
   emit('change', mode)
@@ -86,7 +82,6 @@ const handleModeClick = (mode: 'basic' | 'pro' | 'image' | 'video' | 'arena') =>
 </script>
 
 <style scoped>
-/* 响应式设计 - 移动端全宽显示 */
 @media (max-width: 640px) {
   .function-mode-selector {
     width: 100%;

@@ -5,12 +5,13 @@
     :title="title"
     :size="size"
     :segmented="{ content: true }"
+    class="fullscreen-dialog-modal"
     style="width: 90vw; height: 90vh; max-width: 90vw; max-height: 90vh;"
     :mask-closable="true"
     transform-origin="center"
     content-style="height: 100%; display: flex; flex-direction: column; min-height: 0;"
   >
-    <NFlex vertical style="height: 100%; min-height: 0; overflow: auto;">
+    <NFlex vertical class="fullscreen-dialog-content">
       <slot></slot>
     </NFlex>
   </NModal>
@@ -46,5 +47,19 @@ const localVisible = computed({
 })
 </script>
 <style scoped>
-/* Pure Naive UI implementation - no custom theme CSS needed */
+:global(.fullscreen-dialog-modal.n-card:not(.adaptive-modal-page) > .n-card-header),
+:global(.fullscreen-dialog-modal.n-card:not(.adaptive-modal-page) > .n-card-content) {
+  padding: var(--ui-space-4) var(--ui-space-6);
+}
+
+:global(.fullscreen-dialog-modal.n-card:not(.adaptive-modal-page) > .n-card-content) {
+  box-sizing: border-box;
+  border-top-color: var(--ui-divider);
+}
+
+.fullscreen-dialog-content {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
 </style>

@@ -1,11 +1,11 @@
 <template>
   <div class="model-selector">
     <NPopover v-model:show="open" trigger="click" :placement="menuPlacement" :show-arrow="false"
-      :disabled="disabled" :style="{ padding: '0' }">
+      :disabled="disabled" :theme-overrides="{ padding: '0', borderRadius: 'var(--ui-radius-lg)', color: 'var(--ui-surface)' }">
       <template #trigger>
         <button v-bind="$attrs" ref="trigger" type="button" class="text-model-selector"
           :class="{ 'text-model-selector--small': size === 'small', 'text-model-selector--with-detail': !!$slots['selection-detail'], 'has-shared-model-name': sharedModelName, 'is-open': open }"
-          :style="colors" :disabled="disabled" :aria-expanded="open" aria-haspopup="dialog"
+          :disabled="disabled" :aria-expanded="open" aria-haspopup="dialog"
           :aria-label="triggerLabel" :title="selectionTitle"
           @focus="emit('focus')" @keydown.down.prevent="showFromKeyboard" @keydown.esc="close">
           <span v-if="selectedLabel" class="text-model-selector__value">
@@ -18,13 +18,13 @@
           <ChevronDown class="text-model-selector__chevron" :size="14" :class="{ rotated: open }" />
         </button>
       </template>
-      <section ref="menu" class="text-model-menu" :style="[colors, { '--selector-list-height': listHeight + 'px' }]" role="dialog" :aria-label="ariaLabel || t('model.selector.choose')"
+      <section ref="menu" class="text-model-menu" :style="{ '--selector-list-height': listHeight + 'px' }" role="dialog" :aria-label="ariaLabel || t('model.selector.choose')"
         @keydown="navigate">
         <div class="text-model-menu__search" data-header>
           <NButton v-if="expanded" quaternary size="small" :aria-label="t('model.selector.back')" @click="expanded = ''; query = ''">
             <template #icon><ArrowLeft /></template>
           </NButton>
-          <NInput ref="searchInput" v-model:value="query" clearable size="small" :placeholder="t('model.selector.search')"
+          <NInput ref="searchInput" :theme-overrides="searchTheme" v-model:value="query" clearable size="small" :placeholder="t('model.selector.search')"
             :input-props="{ 'aria-label': t('model.selector.search') }">
             <template #prefix><Search :size="15" /></template>
           </NInput>
@@ -60,7 +60,7 @@
           <div v-if="hasPopoverParameters()" class="text-model-menu__parameters"><slot name="parameters" /></div>
           <footer v-if="(clearable && modelValue) || showConfigAction" class="text-model-menu__footer">
             <button v-if="clearable && modelValue" type="button" @click="choose('')">{{ clearLabel || t('model.selector.clear') }}</button>
-            <button v-if="showConfigAction" type="button" @click="configure()">{{ configActionLabel || t('model.selector.manage') }}</button>
+            <button v-if="showConfigAction" type="button" class="text-model-menu__manage" @click="configure()">{{ configActionLabel || t('model.selector.manage') }}</button>
           </footer>
         </div>
       </section>
@@ -74,7 +74,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useSlots, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NInput, NPopover, useThemeVars } from 'naive-ui'
+import { NButton, NInput, NPopover } from 'naive-ui'
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Image as ImageIcon, MessageSquareText, Search } from '@lucide/vue'
 import { useSelectMenuViewport } from '../composables/ui/useSelectMenuViewport'
 import type { ModelSelectorGroup, ModelSelectorKind } from '../types/model-selector'
@@ -103,7 +103,6 @@ const emit = defineEmits<{
   config: [id?: string]; retry: [id: string]
 }>()
 const { t } = useI18n()
-const theme = useThemeVars()
 const open = ref(false)
 const query = ref('')
 const expanded = ref('')
@@ -127,11 +126,16 @@ const selectionTitle = computed(() => [props.showModelTypes && selectedKind.valu
 const sharedModelName = computed(() => !!props.selectedLabel && props.groups.filter(group =>
   group.choices.some(model => model.label === props.selectedLabel)).length > 1)
 const triggerLabel = computed(() => [props.ariaLabel || t('model.selector.choose'), ...(props.showModelTypes && selectedKind.value ? [kindLabel(selectedKind.value), props.selectedLabel] : [])].filter(Boolean).join(' · '))
-const colors = computed(() => ({
-  '--selector-text': theme.value.textColor2, '--selector-muted': theme.value.textColor3,
-  '--selector-border': theme.value.borderColor, '--selector-bg': theme.value.inputColor,
-  '--selector-hover': theme.value.hoverColor, '--selector-focus': theme.value.primaryColor,
-}))
+const searchTheme = {
+  color: 'var(--ui-surface)',
+  colorFocus: 'var(--ui-surface)',
+  textColor: 'var(--ui-text-1)',
+  placeholderColor: 'var(--ui-text-3)',
+  borderRadius: 'var(--ui-radius-sm)',
+  border: '1px solid var(--ui-border)',
+  borderFocus: '1px solid var(--ui-accent)',
+  boxShadowFocus: 'var(--ui-focus-ring)',
+}
 const visibleGroups = computed(() => props.groups.flatMap(group => {
   if (expanded.value && group.value !== expanded.value) return []
   const search = query.value.trim().toLocaleLowerCase()
@@ -192,46 +196,261 @@ function navigate(event: KeyboardEvent) {
 watch(() => props.disabled, disabled => { if (disabled) open.value = false })
 </script>
 <style scoped>
-.model-selector { width: 100%; min-width: 0; }
-.model-selector__inline-parameters { margin-block-start: 8px; }
-.text-model-selector { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--selector-border); border-radius: 5px; color: var(--selector-text); background: var(--selector-bg); font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
-.text-model-selector--small { height: 28px; font-size: 13px; padding-inline: 8px; }
-.text-model-selector { container-type: inline-size; }
+.model-selector {
+  width: 100%;
+  min-width: 0;
+}
+
+.model-selector__inline-parameters {
+  margin-block-start: var(--ui-space-2);
+}
+
+.text-model-selector {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding-inline: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text-1);
+  font: inherit;
+  font-size: var(--ui-text-base);
+  text-align: start;
+  cursor: pointer;
+  container-type: inline-size;
+}
+
+.text-model-selector--small {
+  height: 28px;
+  gap: 6px;
+  padding-inline: var(--ui-space-2);
+  border-radius: var(--ui-radius-sm);
+  font-size: var(--ui-text-sm);
+}
+
 @container (max-width: 190px) {
   .text-model-selector:not(.has-shared-model-name) :is(.text-model-selector__config, .text-model-selector__separator) { display: none; }
 }
-@container (max-width: 280px) {
+@container (max-width: 240px) {
+  .text-model-selector--small .text-model-selector__detail { display: none; }
+}
+@container (max-width: 360px) {
   .text-model-selector--with-detail:not(.has-shared-model-name) :is(.text-model-selector__config, .text-model-selector__separator) { display: none; }
 }
-.text-model-selector:hover:not(:disabled) { border-color: var(--selector-muted); }
-.text-model-selector:focus-visible, .text-model-selector.is-open { outline: 1px solid var(--selector-focus); outline-offset: 1px; }
-.text-model-selector:disabled { opacity: .5; cursor: not-allowed; }
-.text-model-selector__value { display: flex; align-items: baseline; gap: 6px; flex: 1; min-width: 0; white-space: nowrap; }
-.text-model-selector__config { flex: 0 1 auto; max-width: 42%; color: var(--selector-muted); overflow: hidden; text-overflow: ellipsis; }
-.text-model-selector__separator { color: var(--selector-muted); }
-.text-model-selector__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
-.text-model-selector__detail { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--selector-muted); font-size: 12px; }
-.text-model-selector__placeholder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--selector-muted); }
-.text-model-selector__chevron { flex: none; color: var(--selector-muted); }
-.text-model-selector__chevron.rotated { transform: rotate(180deg); }
-.text-model-menu { width: min(360px, calc(100vw - 32px)); color: var(--selector-text); font-size: 13px; }
-.text-model-menu__search { display: flex; gap: 4px; padding: 10px; }
-.text-model-menu__list { max-height: min(var(--selector-list-height, 340px), 50vh); overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 6px; }
-.text-model-menu__group + .text-model-menu__group { border-top: 1px solid var(--selector-border); margin-top: 6px; padding-top: 6px; }
-.text-model-menu__heading { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; color: var(--selector-muted); font-size: 12px; }
-.text-model-menu__heading > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.text-model-menu__kind { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; }
-.text-model-menu__configure { flex: none; border: 0; padding: 0 2px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.text-model-menu__configure:hover { color: var(--selector-text); text-decoration: underline; text-underline-offset: 3px; }
-.text-model-menu__choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 6px 8px; width: 100%; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.text-model-menu__choice > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.text-model-selector:hover:not(:disabled) {
+  background: var(--ui-surface-subtle);
+  border-color: var(--ui-border-strong);
+}
+
+.text-model-selector:focus-visible,
+.text-model-selector.is-open {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+
+.text-model-selector:disabled,
+.text-model-menu__choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.text-model-selector__value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-space-1);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.text-model-selector__config,
+.text-model-selector__detail,
+.text-model-selector__name,
+.text-model-selector__placeholder,
+.text-model-menu__heading > :first-child,
+.text-model-menu__choice > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text-model-selector__config {
+  flex: 0 1 auto;
+  max-width: 42%;
+  color: var(--ui-text-2);
+}
+
+.text-model-selector__name,
+.text-model-selector__placeholder,
+.text-model-menu__heading > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.text-model-selector__name { font-weight: 500; }
+.text-model-selector__separator,
+.text-model-selector__placeholder,
+.text-model-selector__chevron { color: var(--ui-text-3); }
+
+.text-model-selector__detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+}
+
+.text-model-selector__chevron,
 .text-model-menu__choice > svg { flex: none; }
-.text-model-menu__choice:disabled { opacity: .5; cursor: not-allowed; }
-.text-model-menu__choice:hover:not(:disabled), .text-model-menu__choice.is-selected { background: var(--selector-hover); }
-.text-model-menu__choice:focus-visible, .text-model-menu button:focus-visible { outline: 1px solid var(--selector-focus); outline-offset: -1px; }
-.text-model-menu__more, .text-model-menu__status, .text-model-menu__footer button { display: inline-flex; align-items: center; gap: 3px; padding: 5px 8px; border: 0; background: transparent; color: var(--selector-muted); font: inherit; font-size: 12px; cursor: pointer; }
-.text-model-menu__more:hover, .text-model-menu__footer button:hover { color: var(--selector-text); }
-.text-model-menu__footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--selector-border); padding: 6px 10px; color: var(--selector-muted); font-size: 12px; }
-.text-model-menu__parameters { border-top: 1px solid var(--selector-border); padding: 10px 14px; }
-.text-model-menu__empty { padding: 20px 10px; text-align: center; color: var(--selector-muted); }
+.text-model-selector__chevron.rotated { transform: rotate(180deg); }
+
+.text-model-menu {
+  width: min(360px, calc(100vw - 32px));
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-sm);
+}
+
+.text-model-menu__search,
+.text-model-menu__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  background: var(--ui-surface-subtle);
+}
+
+.text-model-menu__search {
+  border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0;
+  border-bottom: 1px solid var(--ui-divider);
+}
+
+.text-model-menu__list {
+  box-sizing: border-box;
+  max-height: min(var(--selector-list-height), 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ui-space-1);
+}
+
+.text-model-menu__group + .text-model-menu__group {
+  margin-top: var(--ui-space-1);
+  padding-top: var(--ui-space-1);
+  border-top: 1px solid var(--ui-divider);
+}
+
+.text-model-menu__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-1) var(--ui-space-2);
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+}
+
+.text-model-menu__heading > :first-child { font-weight: 600; }
+
+.text-model-menu__kind {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--ui-space-1);
+  white-space: nowrap;
+  color: var(--ui-text-3);
+}
+
+.text-model-menu__configure,
+.text-model-menu__more,
+.text-model-menu__status,
+.text-model-menu__footer button,
+.text-model-menu__choice {
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.text-model-menu__configure,
+.text-model-menu__more,
+.text-model-menu__footer button,
+button.text-model-menu__status,
+.text-model-menu__choice {
+  cursor: pointer;
+}
+
+.text-model-menu__configure {
+  flex: none;
+  padding: var(--ui-space-1);
+  color: var(--ui-accent);
+}
+
+.text-model-menu__choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  width: 100%;
+  min-height: 32px;
+  padding: var(--ui-space-1) var(--ui-space-2);
+  text-align: start;
+}
+
+.text-model-menu__configure:hover,
+.text-model-menu__choice:hover:not(:disabled),
+.text-model-menu__more:hover,
+button.text-model-menu__status:hover,
+.text-model-menu__footer button:hover {
+  background: var(--ui-surface-hover);
+}
+
+.text-model-menu__choice.is-selected,
+.text-model-menu__choice.is-selected:hover:not(:disabled) {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+
+.text-model-menu button:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+
+.text-model-menu__more,
+.text-model-menu__status,
+.text-model-menu__footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-1) var(--ui-space-2);
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+}
+
+.text-model-menu__footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--ui-divider);
+  border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg);
+}
+
+.text-model-menu__footer .text-model-menu__manage {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+
+.text-model-menu__parameters {
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-top: 1px solid var(--ui-divider);
+}
+
+.text-model-menu__empty {
+  padding: var(--ui-space-5) var(--ui-space-3);
+  text-align: center;
+  color: var(--ui-text-2);
+}
 </style>

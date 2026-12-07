@@ -88,7 +88,7 @@
             @dragend="handleImageDragEnd"
           >
             <NText strong class="image-card__label" :title="item.title || item.label">{{ item.label }}</NText>
-            <span v-if="canDragReorder" class="image-card__drag-handle" aria-hidden="true">⋮⋮</span>
+            <GripVertical v-if="canDragReorder" class="image-card__drag-handle" :size="16" aria-hidden="true" />
             <div v-else-if="reorderable && compact && items.length > 1" class="image-card__reorder">
               <NButton
                 quaternary
@@ -163,7 +163,7 @@
 <script setup lang="ts">
 import { computed, ref, useSlots } from 'vue'
 import { NButton, NIcon, NSpin, NText } from 'naive-ui'
-import { ImagePlus as UiImagePlus, X as UiX } from '@lucide/vue'
+import { GripVertical, ImagePlus as UiImagePlus, X as UiX } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import AppPreviewImage from './AppPreviewImage.vue'
 
@@ -376,7 +376,8 @@ defineExpose({ triggerUpload })
 .reference-image-picker {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  min-width: 0;
+  gap: var(--ui-space-2);
 }
 .reference-image-picker__header {
   display: flex;
@@ -397,7 +398,7 @@ defineExpose({ triggerUpload })
 }
 .reference-image-picker__surface {
   position: relative;
-  border-radius: 14px;
+  border-radius: var(--ui-radius-md);
 }
 .reference-image-picker__drop-overlay {
   position: absolute;
@@ -407,10 +408,10 @@ defineExpose({ triggerUpload })
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 2px dashed var(--n-primary-color);
+  border: 1px dashed var(--ui-accent);
   border-radius: inherit;
-  background: var(--n-color);
-  color: var(--n-primary-color);
+  background: linear-gradient(var(--ui-accent-soft), var(--ui-accent-soft)), var(--ui-surface);
+  color: var(--ui-accent);
   font-size: 14px;
   font-weight: 500;
   pointer-events: none;
@@ -429,10 +430,12 @@ defineExpose({ triggerUpload })
   flex-direction: column;
   gap: 6px;
   width: 116px;
-  padding: 8px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 14px;
-  background: var(--n-color);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--ui-space-2);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
 }
 .reference-image-picker--with-extra .image-card,
@@ -440,24 +443,24 @@ defineExpose({ triggerUpload })
   width: 124px;
 }
 .image-card:hover {
-  border-color: var(--n-border-color-hover);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+  border-color: var(--ui-border-strong);
+  box-shadow: var(--ui-shadow-control);
 }
 .image-card--dragging {
   opacity: 0.68;
   transform: scale(0.98);
 }
 .image-card--drop-target {
-  border-color: var(--n-primary-color);
-  box-shadow: 0 0 0 2px var(--n-primary-color-suppl);
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
 }
 .image-card__preview-wrap {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-sm);
   overflow: hidden;
-  background: var(--n-color-embedded);
+  background: var(--ui-surface-muted);
 }
 .image-card__preview {
   width: 100%;
@@ -479,22 +482,16 @@ defineExpose({ triggerUpload })
   width: 28px;
   min-width: 28px;
   height: 28px;
-  border-radius: 999px;
-  color: #fff;
-  background: rgba(17, 24, 39, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text-1);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow-control);
 }
 .image-card__remove:hover,
 .image-card__remove:focus-visible {
-  color: #fff;
-  background: rgba(220, 38, 38, 0.92);
-  border-color: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 8px 18px rgba(127, 29, 29, 0.36);
-  transform: scale(1.05);
+  color: var(--ui-error);
+  border-color: var(--ui-error);
 }
 .image-card__remove-icon {
   width: 14px;
@@ -517,21 +514,18 @@ defineExpose({ triggerUpload })
   cursor: grabbing;
 }
 .image-card__drag-handle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 22px;
-  color: var(--n-text-color-2);
-  line-height: 1;
-  font-size: 14px;
-  letter-spacing: -1px;
+  flex: none;
+  color: var(--ui-text-3);
+}
+.image-card__footer--draggable:hover .image-card__drag-handle {
+  color: var(--ui-text-1);
 }
 .image-card__label {
   flex: 1;
   min-width: 0;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -551,6 +545,8 @@ defineExpose({ triggerUpload })
 }
 .image-upload-card {
   width: 116px;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: 132px;
   display: flex;
   flex-direction: column;
@@ -558,47 +554,49 @@ defineExpose({ triggerUpload })
   align-items: center;
   gap: 8px;
   padding: 10px 8px;
-  border: 1px dashed var(--n-border-color);
-  border-radius: 14px;
-  background: var(--n-color-embedded);
-  color: var(--n-text-color-2);
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-2);
   cursor: pointer;
   appearance: none;
   font: inherit;
   text-align: center;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+  transition: border-color var(--ui-duration-fast), box-shadow var(--ui-duration-fast);
 }
 .image-upload-card--empty {
   width: 100%;
   min-height: 60px;
   flex-direction: row;
-  padding: 12px 16px;
+  padding: var(--ui-space-2) var(--ui-space-3);
 }
 .image-upload-card:hover:not(:disabled) {
-  border-color: var(--n-border-color-hover);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
-  transform: translateY(-1px);
+  border-color: var(--ui-accent);
+  box-shadow: var(--ui-shadow-control);
 }
 .image-upload-card:focus-visible {
-  outline: none;
-  border-color: var(--n-primary-color);
-  box-shadow: 0 0 0 2px var(--n-primary-color-suppl);
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
 }
 .image-upload-card:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
 .image-upload-card--drop-target {
-  border-color: var(--n-primary-color);
-  background: color-mix(in srgb, var(--n-primary-color, #18a058) 8%, var(--n-color-embedded));
-  box-shadow: 0 0 0 2px var(--n-primary-color-suppl);
-  color: var(--n-primary-color);
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
 }
 .image-upload-card__icon {
   flex-shrink: 0;
+  box-sizing: content-box;
+  padding: var(--ui-space-1);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
 }
 .image-upload-card__text {
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
   line-height: 1.4;
 }
 

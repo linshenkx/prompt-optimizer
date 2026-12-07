@@ -16,7 +16,7 @@
           <NButton v-if="outputRecord" size="small" @click="getOutputDocument(outputRecord)?.interrupt()">{{ t('common.outputStop') }}</NButton>
           <div v-if="streamContent || outputRecord" class="stream-preview">
             <NText depth="3" class="stream-label">{{ t('evaluation.analyzing') }}</NText>
-            <OutputSourceView :document="getOutputDocument(outputRecord)" :content="streamContent" style="height:200px; flex:none" />
+            <OutputSourceView :document="getOutputDocument(outputRecord)" :content="streamContent" class="stream-source" />
           </div>
         </div>
       </template>
@@ -34,9 +34,9 @@
       </template>
 
       <!-- 评估结果 -->
-      <template v-else-if="result">
-        <NScrollbar style="max-height: calc(100vh - 120px);">
-          <NSpace vertical :size="20">
+      <div v-else-if="result" class="evaluation-results-body">
+        <NScrollbar class="evaluation-results">
+          <NSpace vertical :size="16">
             <NAlert
               v-if="stale"
               type="info"
@@ -57,23 +57,21 @@
             </NAlert>
 
             <!-- 总分展示 -->
-            <div class="score-section">
-              <div class="overall-score" :class="scoreLevelClass">
-                <div class="score-value">{{ result.score.overall }}</div>
-                <div class="score-label">{{ t('evaluation.overallScore') }}</div>
+            <div class="score-section" :class="scoreLevelClass">
+              <div class="overall-score">
+                <span class="score-label">{{ t('evaluation.overallScore') }}</span>
+                <strong class="score-value">{{ result.score.overall }}</strong>
               </div>
-              <NText depth="3" class="score-level-text">
-                {{ scoreLevelText }}
-              </NText>
+              <span v-if="scoreLevelText" class="score-level-text">{{ scoreLevelText }}</span>
             </div>
 
-            <!-- 一句话总结 -->
-            <NCard v-if="displaySummaryText" size="small" data-testid="evaluation-panel-summary-card">
+            <NCard v-if="displaySummaryText" size="small" class="evaluation-summary" data-testid="evaluation-panel-summary-card">
               <NText>{{ displaySummaryText }}</NText>
             </NCard>
 
             <NCard
               v-if="compareDecisionSummary"
+              class="evaluation-advice"
               size="small"
               data-testid="evaluation-panel-compare-decision"
             >
@@ -241,16 +239,18 @@
             <!-- 四维度分数 -->
             <NCard :title="t('evaluation.dimensions')" size="small">
               <NSpace vertical :size="12">
-                <div v-for="dim in result.score.dimensions" :key="dim.key" class="dimension-item">
+                <div v-for="dim in result.score.dimensions" :key="dim.key" class="dimension-item" :class="getDimensionScoreClass(dim.score)">
                   <div class="dimension-header">
                     <NText>{{ dim.label }}</NText>
-                    <NText :class="getDimensionScoreClass(dim.score)">{{ dim.score }}</NText>
+                    <NText class="dimension-score">{{ dim.score }}</NText>
                   </div>
                   <NProgress
                     :percentage="dim.score"
                     :status="getDimensionStatus(dim.score)"
                     :show-indicator="false"
-                    :height="8"
+                    :height="5"
+                    color="var(--score-color)"
+                    rail-color="var(--ui-surface-muted)"
                   />
                 </div>
               </NSpace>
@@ -322,11 +322,11 @@
             </NCard>
           </NSpace>
         </NScrollbar>
-      </template>
+      </div>
 
       <!-- 空状态 -->
       <template v-else>
-        <NSpace vertical :size="12" style="width: 100%;">
+        <NSpace vertical :size="12" class="evaluation-actions">
           <NAlert
             v-if="evaluationDisableMessage"
             type="warning"
@@ -368,7 +368,7 @@
 
       <!-- 底部操作栏 -->
       <template #footer>
-        <NSpace justify="space-between" style="width: 100%;">
+        <NSpace justify="space-between" class="evaluation-actions">
           <NButton v-if="result" @click="handleClear" quaternary>
             {{ t('common.clear') }}
           </NButton>
@@ -1208,58 +1208,66 @@ watch(() => props.show, (visible) => {
 </script>
 
 <style scoped>
+.stream-preview .stream-source {
+  height: 200px;
+  flex: none;
+}
+
+.evaluation-results-body :deep(.evaluation-results) {
+  max-height: calc(100vh - 120px);
+}
+
+.evaluation-actions {
+  width: 100%;
+}
+
 .evaluation-loading {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 40px 20px;
-  gap: 16px;
+  padding: 40px var(--ui-space-5);
+  gap: var(--ui-space-4);
 }
 
 .loading-text {
-  font-size: 14px;
+  font-size: var(--ui-text-base);
 }
 
 .stream-preview {
   width: 100%;
-  margin-top: 16px;
-  padding: 12px;
-  background: var(--n-color-embedded);
-  border-radius: 8px;
+  margin-top: var(--ui-space-4);
+  padding: var(--ui-space-3);
+  background: var(--ui-surface-subtle);
+  border-radius: var(--ui-radius-md);
 }
 
 .stream-label {
   display: block;
-  margin-bottom: 8px;
-  font-size: 12px;
+  margin-bottom: var(--ui-space-2);
+  font-size: var(--ui-text-xs);
 }
 
 .stream-content {
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
   white-space: pre-wrap;
   word-break: break-all;
 }
 
 .score-section {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  padding: 24px;
-  background: var(--n-color-embedded);
-  border-radius: 12px;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4) var(--ui-space-5);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-subtle);
 }
 
 .overall-score {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  border: 4px solid currentColor;
-  margin-bottom: 12px;
+  display: grid;
+  gap: var(--ui-space-1);
 }
 
 .evaluation-panel-action-trigger {
@@ -1267,48 +1275,71 @@ watch(() => props.show, (visible) => {
 }
 
 .score-value {
-  font-size: 36px;
-  font-weight: bold;
+  color: var(--ui-text-1);
+  font-size: calc(var(--ui-text-xl) * 2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
 .score-label {
-  font-size: 12px;
-  opacity: 0.8;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-sm);
 }
 
-.score-level-text {
-  font-size: 14px;
+.score-level-text, .dimension-score {
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border-radius: var(--ui-radius-sm);
+  background: var(--score-fill);
+  color: color-mix(in srgb, var(--score-color) 55%, var(--ui-text-1));
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
-/* 评分等级颜色 */
 .score-excellent {
-  color: var(--n-success-color);
+  --score-color: var(--ui-success);
+  --score-fill: var(--ui-success-soft);
 }
-
 .score-good {
-  color: var(--n-info-color);
+  --score-color: var(--ui-info);
+  --score-fill: var(--ui-info-soft);
 }
-
 .score-acceptable {
-  color: var(--n-warning-color);
+  --score-color: var(--ui-warning);
+  --score-fill: var(--ui-warning-soft);
+}
+.score-poor, .score-very-poor {
+  --score-color: var(--ui-error);
+  --score-fill: var(--ui-error-soft);
 }
 
-.score-poor {
-  color: var(--n-error-color);
+.dimension-score {
+  min-width: 3ch;
+  text-align: center;
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.score-very-poor {
-  color: var(--n-error-color);
+.evaluation-results-body :deep(.evaluation-summary),
+.evaluation-results-body :deep(.evaluation-advice) {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  box-shadow: none;
+  overflow-wrap: anywhere;
 }
 
-.dimension-item {
-  width: 100%;
+.evaluation-results-body :deep(.evaluation-summary .n-card-content),
+.evaluation-results-body :deep(.evaluation-advice .n-card-content) {
+  padding: var(--ui-space-4);
+  line-height: 1.65;
 }
 
 .compare-meta-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .compare-judgement-item {
@@ -1316,7 +1347,7 @@ watch(() => props.show, (visible) => {
   flex-direction: column;
   gap: 6px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--n-border-color);
+  border-bottom: 1px solid var(--ui-border);
 }
 
 .compare-judgement-item:last-child {
@@ -1328,19 +1359,19 @@ watch(() => props.show, (visible) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .compare-section-header__main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .compare-decision-subheadline {
   line-height: 1.5;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 
 .compare-decision-signals {
@@ -1351,47 +1382,48 @@ watch(() => props.show, (visible) => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--n-color-embedded);
-  border: 1px solid var(--n-border-color);
+  gap: var(--ui-space-2) var(--ui-space-3);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-border);
 }
 
 .compare-role-inline-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 6px var(--ui-space-2);
 }
 
 .compare-role-inline-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: var(--n-hover-color);
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface-muted);
 }
 
 .compare-role-inline-item--target {
-  background: var(--n-success-color-suppl);
+  background: var(--ui-success-soft);
 }
 
 .compare-role-inline-label {
-  font-size: 12px;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
   line-height: 1.2;
 }
 
 .compare-focus-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .compare-focus-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .compare-focus-tab {
@@ -1404,10 +1436,10 @@ watch(() => props.show, (visible) => {
 }
 
 .compare-focus-panel {
-  padding: 10px 12px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 8px;
-  background: var(--n-color-embedded);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
 }
 
 .compare-focus-panel__body {
@@ -1418,11 +1450,11 @@ watch(() => props.show, (visible) => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .compare-judgement-side {
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
 }
 
 .compare-judgement-analysis {
@@ -1430,7 +1462,7 @@ watch(() => props.show, (visible) => {
 }
 
 .compare-judgement-extra {
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
   line-height: 1.5;
 }
 
@@ -1438,7 +1470,8 @@ watch(() => props.show, (visible) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-2);
 }
 
 .analysis-text {
@@ -1451,7 +1484,7 @@ watch(() => props.show, (visible) => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--ui-space-3);
   width: 100%;
 }
 
@@ -1464,27 +1497,27 @@ watch(() => props.show, (visible) => {
 .patch-item {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ui-space-2);
   width: 100%;
 }
 
 .patch-header {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .patch-instruction {
   flex: 1;
   word-break: break-word;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
 }
 
 .patch-diff-inline {
-  background: var(--n-color-embedded);
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 12px;
+  background: var(--ui-surface-subtle);
+  border-radius: var(--ui-radius-sm);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  font-size: var(--ui-text-xs);
 }
 
 .patch-apply-btn {
@@ -1493,17 +1526,22 @@ watch(() => props.show, (visible) => {
 
 .feedback-section {
   margin: 0;
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
 }
 
-.feedback-section :deep(.n-card__header) {
-  padding: 10px 12px 6px;
+.feedback-section :deep(.n-card-header) {
+  padding: 10px var(--ui-space-3) 6px;
 }
 
-.feedback-section :deep(.n-card__content) {
-  padding: 0 12px 12px;
+.feedback-section :deep(.n-card-content) {
+  padding: 0 var(--ui-space-3) var(--ui-space-3);
 }
 
 .feedback-card-title {
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-base);
   font-weight: 600;
 }
 

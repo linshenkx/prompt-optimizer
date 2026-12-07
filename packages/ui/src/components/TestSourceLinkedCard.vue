@@ -77,8 +77,14 @@ const feedbackRenderKey = computed(() =>
 </script>
 
 <style scoped>
-.test-source-linked-card {
+.test-source-linked-card.n-card {
   position: relative;
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-panel);
+}
+
+.test-source-linked-card.n-card--bordered {
+  border: 1px solid var(--ui-border);
 }
 
 .test-source-linked-card__pulse {
@@ -86,65 +92,36 @@ const feedbackRenderKey = computed(() =>
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  border-radius: inherit;
+  border-radius: var(--ui-radius-lg);
   opacity: 0;
-  background: color-mix(in srgb, var(--test-source-linked-color) 12%, transparent);
+  background: color-mix(in srgb, var(--test-source-linked-color) 10%, transparent);
   box-shadow: inset 0 0 0 1px var(--test-source-linked-color);
 }
 
-.test-source-linked-card__pulse--change {
-  animation: test-source-linked-change-pulse 880ms ease-out;
+.test-source-linked-card__pulse--change,
+.test-source-linked-card__pulse--error {
+  animation: test-source-linked-pulse 880ms var(--ui-ease);
 }
 
 .test-source-linked-card__pulse--error {
-  animation: test-source-linked-error-pulse 920ms ease-out;
+  --test-source-linked-color: var(--ui-error);
+  background: var(--ui-error-soft);
 }
 
-@keyframes test-source-linked-change-pulse {
-  0% {
+@keyframes test-source-linked-pulse {
+  from,
+  to {
     opacity: 0;
-    background: color-mix(in srgb, var(--test-source-linked-color) 6%, transparent);
-    box-shadow: inset 0 0 0 1px var(--test-source-linked-color);
   }
-  24% {
-    opacity: 0.82;
-    background: color-mix(in srgb, var(--test-source-linked-color) 16%, transparent);
-    box-shadow:
-      inset 0 0 0 2px var(--test-source-linked-color),
-      0 0 0 5px color-mix(in srgb, var(--test-source-linked-color) 18%, transparent);
-  }
-  66% {
-    opacity: 0.48;
-    background: color-mix(in srgb, var(--test-source-linked-color) 10%, transparent);
-  }
-  100% {
-    opacity: 0;
-    background: color-mix(in srgb, var(--test-source-linked-color) 4%, transparent);
-    box-shadow: inset 0 0 0 1px var(--test-source-linked-color);
+  22% {
+    opacity: 0.85;
   }
 }
 
-@keyframes test-source-linked-error-pulse {
-  0% {
-    opacity: 0;
-    background: color-mix(in srgb, var(--test-source-linked-color) 8%, transparent);
-    box-shadow: inset 0 0 0 1px var(--test-source-linked-color);
-  }
-  24% {
-    opacity: 0.9;
-    background: color-mix(in srgb, var(--test-source-linked-color) 18%, transparent);
-    box-shadow:
-      inset 0 0 0 2px var(--test-source-linked-color),
-      0 0 0 6px color-mix(in srgb, var(--test-source-linked-color) 22%, transparent);
-  }
-  62% {
-    opacity: 0.52;
-    background: color-mix(in srgb, var(--test-source-linked-color) 12%, transparent);
-  }
-  100% {
-    opacity: 0;
-    background: color-mix(in srgb, var(--test-source-linked-color) 5%, transparent);
-    box-shadow: inset 0 0 0 1px var(--test-source-linked-color);
+@media (prefers-reduced-motion: reduce) {
+  .test-source-linked-card__pulse--change,
+  .test-source-linked-card__pulse--error {
+    animation-duration: 360ms;
   }
 }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <NCard class="h-full max-height: 100%" :bordered="false" size="small"
+  <NCard class="h-full max-h-full" :bordered="false" size="small"
   content-style="max-height: 100%">
     <NSpace 
       vertical 

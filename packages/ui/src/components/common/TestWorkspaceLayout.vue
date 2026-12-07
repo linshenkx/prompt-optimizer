@@ -89,6 +89,12 @@ const { t } = useI18n()
 <style scoped>
 .test-workspace-layout { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 12px; overflow: hidden; }
 .test-config-scroll { display: contents; }
+.test-workspace-layout:not(.test-workspace-layout--compact) :deep(.variant-result-card > .n-card-content) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.test-workspace-layout :deep(.ui-column-header > .test-variant-config) { flex: 1; }
 .test-results-scroll { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .test-workspace-layout--compact { color: var(--compact-ink); display: block; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; overflow-anchor: none; }
 .test-workspace-layout--compact .test-config-scroll { display: flex; flex-direction: column; gap: 6px; }

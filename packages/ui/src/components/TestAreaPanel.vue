@@ -1,7 +1,7 @@
 <template>
-    <NFlex vertical :style="{ height: '100%', gap: '12px' }">
+    <NFlex vertical :size="12" class="test-area-panel">
         <!-- 测试输入区域 (仅在系统提示词优化模式下显示) -->
-        <NCard v-if="showTestInput" :style="{ flexShrink: 0 }" size="small">
+        <NCard v-if="showTestInput" class="test-area-panel__section" size="small">
             <TestInputSection
                 v-model="testContentProxy"
                 :label="t('test.content')"
@@ -16,7 +16,7 @@
         </NCard>
 
         <!-- 控制工具栏 -->
-        <NCard :style="{ flexShrink: 0 }" size="small">
+        <NCard class="test-area-panel__section" size="small">
             <TestControlBar
                 :model-label="t('test.model')"
                 :model-name="props.modelName"
@@ -55,7 +55,6 @@
             :secondary-result="secondaryResult"
             :single-result="singleResult"
             :size="adaptiveButtonSize"
-            :style="{ flex: 1, minHeight: 0 }"
             :show-evaluation="showEvaluation"
             :has-primary-result="hasPrimaryResult"
             :has-secondary-result="hasSecondaryResult"
@@ -476,6 +475,22 @@ defineExpose({
 </script>
 
 <style scoped>
+.test-area-panel {
+    height: 100%;
+}
+
+.test-area-panel__section {
+    flex-shrink: 0;
+}
+
+.test-area-panel :deep(.tcb-label),
+.test-area-panel :deep(.tcb-compare-label) {
+    font-size: var(--ui-text-xs);
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--ui-text-2);
+}
+
 .result-container {
     height: 100%;
     display: flex;

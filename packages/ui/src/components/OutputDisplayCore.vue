@@ -2,21 +2,14 @@
   <NCard
     :bordered="false"
     class="output-display-core h-full"
-    :style="{
-      '--output-toolbar-text': themeVars.textColor2,
-      '--output-toolbar-active': themeVars.textColor1,
-      '--output-toolbar-soft': themeVars.hoverColor,
-      '--output-toolbar-paper': themeVars.cardColor,
-      '--output-toolbar-focus': themeVars.primaryColor,
-    }"
     :class="{ 'output-display--flow': fitContent }"
     content-class="output-display-content"
     content-style="padding: 0; height: 100%; max-height: 100%; display: flex; flex-direction: column; overflow: hidden;"
     :data-testid="testId"
   >
-    <NFlex class="output-display-stack" vertical style="height: 100%; min-height: 0; overflow: hidden;">
+    <NFlex class="output-display-stack" vertical>
       <!-- 统一顶层工具栏 -->
-      <NFlex ref="toolbarRef" v-if="hasToolbar && (!fitContent || hasContent || hasReasoning)" class="output-display-toolbar" justify="space-between" align="center" :size="[12, 6]" style="flex: 0 0 auto;">
+      <NFlex ref="toolbarRef" v-if="showToolbar && hasToolbar && (!fitContent || hasContent || hasReasoning)" class="output-display-toolbar" :class="{ 'output-display-toolbar--narrow': foldViewControls }" justify="space-between" align="center" :wrap="!foldViewControls" :size="foldViewControls ? [4, 4] : [8, 6]">
         <!-- 左侧：视图控制按钮组 -->
         <NDropdown v-if="foldViewControls" trigger="click" :options="[
           { key: 'render', label: t('common.preview') },
@@ -25,11 +18,11 @@
         ]" @select="selectCompactView">
           <NButton quaternary size="small" data-testid="output-view-menu" class="output-view-menu">
             {{ t(internalViewMode === 'render' ? 'common.preview' : internalViewMode === 'diff' ? 'common.compare' : 'common.source') }}
-            <NIcon size="14" style="margin-left: 6px"><ChevronDown /></NIcon>
+            <NIcon size="12" style="margin-left: 3px"><ChevronDown /></NIcon>
           </NButton>
         </NDropdown>
-        <NButtonGroup v-else class="output-view-modes">
-          <NButton 
+        <div v-else class="output-view-modes">
+          <NButton
             @click="internalViewMode = 'render'"
             data-testid="output-view-preview"
             :aria-pressed="internalViewMode === 'render'"
@@ -38,7 +31,7 @@
           >
             {{ t('common.preview') }}
           </NButton>
-          <NButton 
+          <NButton
             @click="internalViewMode = 'source'"
             :data-testid="testId ? `${testId}-view-source` : 'output-view-source'"
             :aria-pressed="internalViewMode === 'source'"
@@ -47,7 +40,7 @@
           >
             {{ t('common.source') }}
           </NButton>
-          <NButton 
+          <NButton
             v-if="isActionEnabled('diff') && originalContent"
             @click="internalViewMode = 'diff'"
             :aria-pressed="internalViewMode === 'diff'"
@@ -56,10 +49,10 @@
           >
             {{ t('common.compare') }}
           </NButton>
-        </NButtonGroup>
+        </div>
         
         <!-- 右侧：操作按钮 -->
-        <NFlex align="center" :size="4" class="output-toolbar-actions">
+        <NFlex align="center" :wrap="!foldViewControls" :size="foldViewControls ? 2 : 4" class="output-toolbar-actions">
           <slot name="toolbar-right-extra"></slot>
           <NDropdown v-if="foldActionControls && (isActionEnabled('copy') || isActionEnabled('favorite'))" trigger="click"
             :options="compactActionOptions" @select="handleCompactAction">
@@ -154,15 +147,15 @@
       </NFlex>
 
       <!-- 推理内容区域 -->
-      <NFlex v-if="shouldShowReasoning" style="flex: 0 0 auto;">
-        <NCollapse v-model:expanded-names="reasoningExpandedNames" style="width: 100%;">
+      <NFlex v-if="shouldShowReasoning" class="output-reasoning-section" style="flex: 0 0 auto;">
+        <NCollapse v-model:expanded-names="reasoningExpandedNames" class="output-reasoning-collapse" style="width: 100%;">
           <NCollapseItem name="reasoning">
             <template #header>
               <NFlex justify="space-between" align="center" style="width: 100%;">
-                <NText class="text-sm font-medium">
+                <NText class="output-reasoning-title">
                   {{ t('common.reasoning') }}
                 </NText>
-                <NFlex v-if="isReasoningStreaming" align="center" :size="4">
+                <NFlex v-if="isReasoningStreaming" align="center" :size="4" class="output-reasoning-status">
                   <NSpin :size="12" />
                   <NText class="text-xs">{{ t('common.generating') }}</NText>
                 </NFlex>
@@ -275,11 +268,11 @@
             :streaming="isStreaming"
             style="flex: 1; min-height: 0; overflow: auto;"
           />
-          <NEmpty
+          <StudioEmptyState
             v-else-if="!loading && !isStreaming"
+            :icon="Sparkles"
             :description="placeholder || t('common.noContent')"
-            class="flex items-center justify-center"
-            style="height: 100%;"
+            compact
           />
           <NText  v-else class="ml-2">{{ placeholder || t('common.loading') }}</NText>
         </NFlex>
@@ -310,16 +303,17 @@
 </template>
 
 <script setup lang="ts">
-import { Ellipsis as UiEllipsis, Maximize2 as UiMaximize2, ChevronDown, Copy, Star } from '@lucide/vue'
+import { Ellipsis as UiEllipsis, Maximize2 as UiMaximize2, ChevronDown, Copy, Sparkles, Star } from '@lucide/vue'
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount, inject, h, type Ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 
 import { useI18n } from 'vue-i18n'
 import {
-  NCard, NButton, NButtonGroup, NIcon, NCollapse, NCollapseItem,
-  NInput, NEmpty, NSpin, NScrollbar, NFlex, NText, NSpace, NDropdown,
-  useThemeVars, type DropdownOption
+  NCard, NButton, NIcon, NCollapse, NCollapseItem,
+  NInput, NSpin, NScrollbar, NFlex, NText, NSpace, NDropdown,
+  type DropdownOption
 } from 'naive-ui'
+import StudioEmptyState from './common/StudioEmptyState.vue'
 import ThemedTooltip from './common/ThemedTooltip.vue'
 import { useToast } from '../composables/ui/useToast'
 import { useClipboard } from '../composables/ui/useClipboard'
@@ -354,7 +348,6 @@ import { openExternalUrl } from '../utils/open-external-url'
 type ActionName = 'fullscreen' | 'diff' | 'copy' | 'edit' | 'reasoning' | 'favorite'
 
 const { t } = useI18n()
-const themeVars = useThemeVars()
 const { copyText } = useClipboard()
 
 const message = useToast()
@@ -367,6 +360,7 @@ const services = inject<Ref<AppServices | null>>('services') ?? ref<AppServices 
 // 组件 Props
 interface Props {
   fitContent?: boolean
+  showToolbar?: boolean
   initialViewMode?: 'render' | 'source' | 'diff'
   previewSuspended?: boolean
   expandPreview?: boolean
@@ -401,6 +395,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  showToolbar: true,
   enableStop: true,
   content: '',
   originalContent: '',
@@ -418,10 +413,14 @@ const props = withDefaults(defineProps<Props>(), {
 const testId = computed(() => props.testId || undefined)
 const toolbarRef = ref<HTMLElement>()
 const { width: toolbarWidth } = useElementSize(toolbarRef)
-// The same output can fill a phone or occupy one comparison column.
-// Keep desktop controls unchanged; only flow/mobile rendering uses these budgets.
-const foldViewControls = computed(() => props.fitContent && toolbarWidth.value < 320)
-const foldActionControls = computed(() => props.fitContent && toolbarWidth.value < 400)
+// The same output can fill a phone or occupy one narrow comparison column.
+// Fold gracefully when measured width is narrow (> 0 avoids folding in jsdom tests).
+const foldViewControls = computed(() =>
+  props.fitContent ? toolbarWidth.value < 320 : toolbarWidth.value > 0 && toolbarWidth.value < 235
+)
+const foldActionControls = computed(() =>
+  props.fitContent ? toolbarWidth.value < 400 : toolbarWidth.value > 0 && toolbarWidth.value < 285
+)
 
 // 事件定义
 const emit = defineEmits<{
@@ -889,6 +888,90 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
 </script>
 
 <style scoped>
+.output-display-core.n-card {
+  box-shadow: none;
+}
+
+.output-display-stack {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.output-display-toolbar {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+
+.output-display-toolbar--narrow {
+  padding: 4px 6px;
+}
+
+.output-display-toolbar--narrow .output-view-menu {
+  padding: 0 5px;
+  height: 24px;
+  font-size: var(--ui-text-xs);
+  flex-shrink: 0;
+}
+
+.output-display-toolbar--narrow .output-toolbar-actions > :deep(.n-button:not([data-testid="output-stop"])),
+.output-display-toolbar--narrow .output-toolbar-actions :deep(.output-evaluation-entry > .n-button) {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+}
+
+.output-reasoning-section {
+  background: var(--ui-surface-subtle);
+  border-bottom: 1px solid var(--ui-divider);
+  padding: 4px 10px;
+}
+
+.output-reasoning-collapse :deep(.n-collapse-item__header) {
+  padding: 4px 2px;
+  font-size: var(--ui-text-xs);
+}
+
+.output-reasoning-collapse :deep(.n-collapse-item__content-inner) {
+  padding-top: 6px;
+}
+
+.output-reasoning-title {
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  color: var(--ui-text-2);
+  letter-spacing: 0.01em;
+}
+
+.output-reasoning-status {
+  color: var(--ui-accent);
+}
+
+.output-view-modes {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--ui-surface-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.output-view-modes :deep(.n-button) {
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-text-2);
+}
+
+.output-view-modes :deep(.n-button[aria-pressed="true"]) {
+  background: var(--ui-surface);
+  color: var(--ui-text-1);
+  font-weight: 600;
+  box-shadow: var(--ui-shadow-control);
+}
+
 .output-copy-menu-icon { display: none; }
 .output-source-text {
   margin: 0;
@@ -923,40 +1006,22 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
 
 /* Desktop controls share a 28px row; compact layouts retain their touch targets. */
 @media (min-width: 1024px) {
-  .output-view-modes {
-    flex-shrink: 0;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 6px;
-    background: var(--output-toolbar-soft);
-  }
-
   .output-view-modes :deep(.n-button) {
     height: 24px;
     padding: 0 8px;
-    margin: 0 !important;
-    border-radius: 4px !important;
-    font-size: 12px;
-    color: var(--output-toolbar-text);
-  }
-
-  .output-view-modes :deep(.n-button[aria-pressed="true"]) {
-    color: var(--output-toolbar-active);
-    background: var(--output-toolbar-paper);
-    font-weight: 600;
+    font-size: var(--ui-text-xs);
   }
 
   .output-toolbar-actions > :deep(.n-button:not([data-testid="output-stop"])) {
     width: 28px;
     height: 28px;
     padding: 0;
-    border-radius: 6px;
+    border-radius: var(--ui-radius-sm);
   }
 }
 
 .output-display-toolbar :deep(.n-button:focus-visible) {
-  outline: 2px solid var(--output-toolbar-focus);
+  outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
 
@@ -968,12 +1033,7 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
   overflow: visible;
   color: inherit;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
-}
-
-.output-copy-split-button:not(.is-disabled):hover {
-  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: var(--ui-radius-sm);
 }
 
 .output-copy-split-button.is-disabled {
@@ -983,9 +1043,7 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
 .output-copy-split-button :deep(.n-button.output-copy-split-primary),
 .output-copy-split-button :deep(.n-button.output-copy-split-menu) {
   height: 28px;
-  border: 0 !important;
-  border-radius: 4px !important;
-  background: transparent !important;
+  border-radius: var(--ui-radius-xs);
 }
 
 .output-copy-split-button :deep(.n-button.output-copy-split-primary) {
@@ -1008,11 +1066,7 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
   top: 6px;
   bottom: 6px;
   width: 1px;
-  background: color-mix(in srgb, currentColor 18%, transparent);
-}
-
-.output-copy-split-button:not(.is-disabled) :deep(.n-button:hover) {
-  background: color-mix(in srgb, currentColor 8%, transparent) !important;
+  background: var(--ui-border-strong);
 }
 
 .output-display-token-footer {
@@ -1027,7 +1081,7 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
 .output-token-usage-pill {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: var(--output-toolbar-text);
+  color: var(--ui-text-2);
   opacity: 0.72;
   cursor: default;
   user-select: none;

@@ -36,13 +36,12 @@
       size="small"
       hoverable
       class="model-config-card"
-      :style="{ opacity: model.enabled ? 1 : 0.6 }"
     >
       <template #header>
         <NSpace justify="space-between" align="center">
           <NSpace vertical :size="4" class="model-card-heading">
             <NSpace align="center" :size="8">
-              <NText strong>{{ model.name }}</NText>
+              <NText strong><ModelConnectionStatus :enabled="model.enabled" :configured="model.configured" />{{ model.name }}</NText>
               <NTag v-if="!model.enabled" type="warning" size="small" round :bordered="false">
                 {{ t('modelManager.disabled') }}
               </NTag>
@@ -64,12 +63,12 @@
       </template>
 
       <template #header-extra>
-        <NSpace @click.stop :size="4" class="model-card-actions">
+        <NSpace @click.stop :size="6" class="model-card-actions">
           <NButton
             @click="emit('test', model.id)"
             :aria-label="t('modelManager.testConnection')" :title="testHint"
             size="small"
-            quaternary
+            secondary
             :disabled="isTestingConnectionFor(model.id)"
             :loading="isTestingConnectionFor(model.id)"
           >
@@ -83,7 +82,7 @@
             @click="emit('edit', model.id)"
             :aria-label="t('common.edit')"
             size="small"
-            quaternary
+            secondary
           >
             <template #icon>
               <UiSquarePen />
@@ -145,6 +144,7 @@ export interface ModelConfigListItem {
   model: string
   modelId?: string
   enabled: boolean
+  configured: boolean
   deletable: boolean
   clonable?: boolean
   tags: { label: string; type: 'default' | 'success' | 'info' | 'warning' | 'error' }[]
@@ -156,6 +156,7 @@ import { Link as UiLink, SquarePen as UiSquarePen, Copy as UiCopy, PowerOff as U
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NTag, NText, NSpace, NInput, NEmpty, type DropdownOption } from 'naive-ui'
+import ModelConnectionStatus from './ModelConnectionStatus.vue'
 import MobileModelRow from './MobileModelRow.vue'
 import { useWorkspaceLayout } from '../../composables/ui/useWorkspaceLayout'
 
