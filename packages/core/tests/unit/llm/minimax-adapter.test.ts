@@ -146,13 +146,21 @@ describe('MinimaxAdapter', () => {
       expect(m3?.name).toBe('MiniMax M3');
       expect(m3?.capabilities.supportsReasoning).toBe(true);
       expect(m3?.capabilities.maxContextLength).toBe(1000000);
+
+      const flash = models.find(m => m.id === 'MiniMax-M3.1-Flash');
+      expect(flash).toBeDefined();
+      expect(flash?.name).toBe('MiniMax M3.1 Flash');
+      expect(flash?.providerId).toBe('minimax');
+      expect(flash?.capabilities.supportsTools).toBe(true);
+      expect(flash?.capabilities.supportsReasoning).toBe(true);
+      expect(flash?.capabilities.maxContextLength).toBe(1000000);
     });
 
     it('should include all expected models', () => {
       const models = adapter.getModels();
       const modelIds = models.map(m => m.id);
 
-      expect(modelIds).toEqual(['MiniMax-M4', 'MiniMax-M3']);
+      expect(modelIds).toEqual(['MiniMax-M4', 'MiniMax-M3', 'MiniMax-M3.1-Flash']);
       expect(modelIds).not.toContain('MiniMax-M2.7');
       expect(modelIds).not.toContain('MiniMax-M2.5');
     });
