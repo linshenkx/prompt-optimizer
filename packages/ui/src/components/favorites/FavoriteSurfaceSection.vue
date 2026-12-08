@@ -16,9 +16,18 @@
     <template v-if="$slots.headerExtra || collapsible" #header-extra>
       <div class="favorite-surface-section__extra" :class="{ 'favorite-surface-section__extra--collapsible': collapsible }">
         <slot name="headerExtra" />
-        <NButton v-if="collapsible" text size="small" :aria-expanded="!collapsed" :aria-label="title"
-          @click="collapsed = !collapsed">
-          <NIcon><ChevronDown v-if="collapsed" /><ChevronUp v-else /></NIcon>
+        <NButton
+          v-if="collapsible"
+          quaternary
+          circle
+          size="small"
+          :aria-expanded="!collapsed"
+          :aria-label="title"
+          @click="collapsed = !collapsed"
+        >
+          <template #icon>
+            <NIcon :size="16"><ChevronDown v-if="collapsed" /><ChevronUp v-else /></NIcon>
+          </template>
         </NButton>
       </div>
     </template>
@@ -56,38 +65,30 @@ const segmented = computed(() => (props.title ? { content: true } : false))
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-color: color-mix(in srgb, var(--n-border-color) 76%, transparent);
-  border-radius: 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
   box-shadow: none;
 }
 
-.favorite-surface-section--identity {
-  background: color-mix(in srgb, var(--n-color) 90%, var(--n-primary-color) 10%);
-}
-
-.favorite-surface-section--media {
-  background: var(--n-color);
-}
-
-.favorite-surface-section--content {
-  background: var(--n-color);
-}
-
 .favorite-surface-section--changed {
-  border-color: color-mix(in srgb, var(--n-warning-color) 45%, var(--n-border-color));
-  box-shadow: inset 3px 0 0 var(--n-warning-color);
+  border-color: var(--ui-accent-border);
 }
 
-.favorite-surface-section :deep(.n-card-header) {
-  min-height: 44px;
-  padding: 12px 16px 8px;
+.favorite-surface-section > :deep(.n-card-header) {
+  min-height: 40px;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-base);
 }
 
-.favorite-surface-section :deep(.n-card__content) {
-  padding: 14px 16px 16px;
+.favorite-surface-section > :deep(.n-card-content) {
+  padding: var(--ui-space-3);
+  border-color: var(--ui-divider);
 }
 
-.favorite-surface-section--flush :deep(.n-card__content) {
+.favorite-surface-section--flush > :deep(.n-card-content) {
   padding: 0;
 }
 .favorite-surface-section__extra {
@@ -96,6 +97,6 @@ const segmented = computed(() => (props.title ? { content: true } : false))
 .favorite-surface-section__extra--collapsible {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ui-space-2);
 }
 </style>

@@ -2,7 +2,7 @@
   <div class="favorite-editor-form" :class="{ 'favorite-editor-form--embedded': embedded, 'favorite-editor-form--compact': isCompact }">
     <NScrollbar class="favorite-editor-form__scroll">
       <div class="favorite-editor-form__content">
-        <NSpace vertical :size="isCompact ? 10 : 16">
+        <NSpace vertical :size="isCompact ? 8 : 12">
           <NAlert
             v-if="pendingChangeMessages.length > 0"
             type="info"
@@ -1440,27 +1440,9 @@ onBeforeUnmount(() => {
   padding: var(--ui-space-4) var(--ui-space-4) 96px;
 }
 
-.favorite-editor-form :deep(.n-card:not(.favorite-surface-section--changed)) {
-  border-color: var(--ui-border);
-  box-shadow: none;
-}
-
-.favorite-editor-form :deep(.n-card) {
-  overflow: hidden;
-  border-radius: var(--ui-radius-md);
-}
-
-.favorite-editor-form :deep(.n-card-header) {
-  min-height: 44px;
-  padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-2);
-}
-
-.favorite-editor-form :deep(.n-card__content) {
-  padding: 14px var(--ui-space-4) var(--ui-space-4);
-}
-
 .favorite-editor-form :deep(.n-form-item-label) {
-  font-size: var(--ui-text-xs);
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
   color: var(--ui-text-2);
 }
 
@@ -1488,8 +1470,8 @@ onBeforeUnmount(() => {
   gap: var(--ui-space-3);
   align-items: center;
   justify-content: space-between;
-  padding: 10px var(--ui-space-3);
-  border: 1px dashed var(--ui-border);
+  padding: var(--ui-space-3);
+  border: 1px dashed var(--ui-border-strong);
   border-radius: var(--ui-radius-md);
   background: var(--ui-surface-subtle);
 }
@@ -1497,15 +1479,28 @@ onBeforeUnmount(() => {
 .favorite-editor-form__upload-copy {
   display: flex;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 14rem;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ui-space-1);
+  overflow-wrap: anywhere;
 }
 
-.favorite-editor-form__upload-copy :deep(.n-text) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.favorite-editor-form__upload-copy > :first-child {
+  color: var(--ui-text-1);
+  font-weight: 600;
+}
+
+.favorite-editor-form__upload-copy > :last-child {
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+}
+
+.favorite-editor-form__upload-compact :deep(.n-upload) {
+  width: auto;
+}
+
+.favorite-editor-form__upload-compact:focus-within {
+  border-color: var(--ui-accent);
 }
 
 .favorite-editor-form__media-grid {
@@ -1516,6 +1511,18 @@ onBeforeUnmount(() => {
 
 .favorite-editor-form__media-card {
   overflow: hidden;
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
+}
+
+.favorite-editor-form__media-card > :deep(.n-card-content) {
+  padding: 0;
+}
+
+.favorite-editor-form__media-card > :deep(.n-card__footer) {
+  padding: var(--ui-space-2);
+  border-color: var(--ui-divider);
 }
 
 .favorite-editor-form__media-image {
@@ -1532,7 +1539,7 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   border-top: 1px solid var(--ui-divider);
   background: var(--ui-surface);
-  padding: var(--ui-space-4) var(--ui-space-5);
+  padding: var(--ui-space-3) var(--ui-space-4);
 }
 
 .favorite-editor-form__actions--embedded {
@@ -1575,7 +1582,7 @@ onBeforeUnmount(() => {
   padding: var(--ui-space-2) 10px;
   font-size: var(--ui-text-sm);
 }
-.favorite-editor-form--compact :deep(.n-card-content) {
+.favorite-editor-form--compact :deep(.favorite-surface-section:not(.favorite-surface-section--flush) > .n-card-content) {
   padding: 10px;
 }
 .favorite-editor-form--compact :deep(.n-form-item) {

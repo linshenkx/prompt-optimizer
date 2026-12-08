@@ -81,9 +81,7 @@
             <div class="compare-role-config__slot-header">
               <div class="compare-role-config__slot-title-group">
                 <div class="compare-role-config__slot-title">
-                  <NTag size="small" :bordered="false">
-                    {{ entry.label }}
-                  </NTag>
+                  <span class="ui-index-badge">{{ entry.label }}</span>
                   <NText strong>{{ getSlotTitle(entry) }}</NText>
                 </div>
 
@@ -109,12 +107,7 @@
               </NTag>
             </div>
 
-            <div
-              :class="[
-                'compare-role-config__slot-summary',
-                `compare-role-config__slot-summary--${getDisplayRole(entry) || 'default'}`,
-              ]"
-            >
+            <div class="compare-role-config__slot-summary">
               <div class="compare-role-config__slot-summary-tags">
                 <NTag
                   size="small"
@@ -154,18 +147,17 @@
 
             <div class="compare-role-config__role-picker">
               <div class="compare-role-config__role-segment">
-                <NButton
+                <button
                   v-for="role in primaryRoles"
                   :key="`${entry.id}-${role}`"
-                  size="small"
-                  :type="isRoleActive(entry, role) ? 'primary' : undefined"
-                  quaternary
+                  type="button"
+                  :aria-pressed="isRoleActive(entry, role)"
                   class="compare-role-config__role-segment-button"
                   :data-testid="`compare-role-button-${entry.id}-${role}`"
                   @click="selectRole(entry.id, role)"
                 >
                   {{ roleLabel(role) }}
-                </NButton>
+                </button>
               </div>
 
               <div
@@ -699,19 +691,23 @@ function handleConfirm() {
 .compare-role-config__summary-card,
 .compare-role-config__advanced-card,
 .compare-role-config__slot-card {
-  border-radius: 14px;
+  border-radius: var(--ui-radius-lg);
 }
 
-.compare-role-config__summary-card :deep(.n-card__content),
-.compare-role-config__advanced-card :deep(.n-card__content),
-.compare-role-config__slot-card :deep(.n-card__content) {
-  padding: 12px !important;
+.compare-role-config__summary-card :deep(.n-card-content),
+.compare-role-config__advanced-card :deep(.n-card-content),
+.compare-role-config__slot-card :deep(.n-card-content) {
+  padding: var(--ui-space-3);
 }
 
 .compare-role-config__summary-card,
 .compare-role-config__slot-card {
-  border: 1px solid var(--n-border-color);
-  box-shadow: var(--n-box-shadow-1);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+
+.compare-role-config__summary-card {
+  background: var(--ui-surface-subtle);
 }
 
 .compare-role-config__section-copy {
@@ -741,7 +737,7 @@ function handleConfirm() {
 
 .compare-role-config__card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 12px;
 }
 
@@ -778,26 +774,9 @@ function handleConfirm() {
   flex-direction: column;
   gap: 6px;
   padding: 9px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--n-border-color);
-  background: var(--n-color-embedded);
-}
-
-.compare-role-config__slot-summary--target {
-  border-left: 3px solid var(--n-success-color);
-}
-
-.compare-role-config__slot-summary--baseline {
-  border-left: 3px solid var(--n-warning-color);
-}
-
-.compare-role-config__slot-summary--reference {
-  border-left: 3px solid var(--n-info-color);
-}
-
-.compare-role-config__slot-summary--referenceBaseline,
-.compare-role-config__slot-summary--replica {
-  border-left: 3px solid var(--n-primary-color);
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface-subtle);
 }
 
 .compare-role-config__slot-summary-tags {
@@ -813,12 +792,12 @@ function handleConfirm() {
 .compare-role-config__slot-hint {
   line-height: 1.45;
   min-width: 0;
-  color: var(--n-text-color-3);
+  color: var(--ui-text-2);
   font-size: 12px;
 }
 
 .compare-role-config__slot-alert {
-  border-radius: 10px;
+  border-radius: var(--ui-radius-md);
 }
 
 .compare-role-config__role-picker {
@@ -830,19 +809,42 @@ function handleConfirm() {
 .compare-role-config__role-segment {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding: 3px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 12px;
-  background: var(--n-color-embedded);
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-muted);
 }
 
 .compare-role-config__role-segment-button {
   min-width: 0;
+  padding: var(--ui-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-text-2);
+  background: transparent;
+  font: inherit;
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-.compare-role-config__role-segment :deep(.n-button) {
-  border-radius: 10px;
+.compare-role-config__role-segment-button:hover {
+  background: var(--ui-surface-hover);
+}
+
+.compare-role-config__role-segment-button[aria-pressed="true"] {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-control);
+  color: var(--ui-text-1);
+  font-weight: 600;
+}
+
+.compare-role-config__role-segment-button:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
 }
 
 .compare-role-config__role-picker-actions {
@@ -875,8 +877,7 @@ function handleConfirm() {
 }
 
 @media (max-width: 640px) {
-  .compare-role-config__card-grid,
-  .compare-role-config__role-segment {
+  .compare-role-config__card-grid {
     grid-template-columns: 1fr;
   }
 }

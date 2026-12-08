@@ -203,10 +203,10 @@
         </div>
       </template>
 
-      <template v-else>
-        <NText>{{ t('video.reverse.changed') }}</NText>
+      <div v-else class="video-reverse-result">
+        <NText strong>{{ t('video.reverse.changed') }}</NText>
         <NInput type="textarea" :value="pendingResult" readonly :autosize="{ minRows: 3, maxRows: 8 }" />
-      </template>
+      </div>
 
       <NAlert v-if="error" type="error" role="alert" data-testid="video-reverse-error">{{ error }}</NAlert>
     </NSpace>
@@ -827,7 +827,8 @@ async function generate() {
 
 <style scoped>
 .video-reverse-hint {
-  font-size: 13px;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-sm);
   line-height: 1.5;
 }
 
@@ -836,13 +837,15 @@ async function generate() {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  padding-bottom: var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-divider);
 }
 
 .video-reverse-mode {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ui-space-1);
 }
 
 .video-reverse-mode__row {
@@ -854,18 +857,20 @@ async function generate() {
 }
 
 .video-reverse-mode__label {
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
 }
 
 .video-reverse-mode__hint {
-  font-size: 12px;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
   line-height: 1.45;
 }
 
 .video-drop-surface {
   position: relative;
-  border-radius: 14px;
+  border-radius: var(--ui-radius-lg);
 }
 
 .video-drop-empty {
@@ -877,27 +882,25 @@ async function generate() {
   justify-content: center;
   gap: 8px;
   padding: 20px 16px;
-  border: 1px dashed var(--n-border-color);
-  border-radius: 14px;
-  background: var(--n-color-embedded);
-  color: var(--n-text-color-2);
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: inherit;
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-2);
   cursor: pointer;
   appearance: none;
   font: inherit;
   text-align: center;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+  transition: border-color var(--ui-duration-fast), background-color var(--ui-duration-fast);
 }
 
 .video-drop-empty:hover:not(:disabled) {
-  border-color: var(--n-border-color-hover);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
-  transform: translateY(-1px);
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
 }
 
 .video-drop-empty:focus-visible {
-  outline: none;
-  border-color: var(--n-primary-color);
-  box-shadow: 0 0 0 2px var(--n-primary-color-suppl);
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
 }
 
 .video-drop-empty:disabled {
@@ -906,34 +909,38 @@ async function generate() {
 }
 
 .video-drop-empty__icon {
-  color: var(--n-text-color-3);
+  box-sizing: content-box;
+  padding: var(--ui-space-2);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
 }
 
 .video-drop-empty__title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--n-text-color-1);
+  font-size: var(--ui-text-base);
+  font-weight: 600;
+  color: var(--ui-text-1);
 }
 
 .video-drop-empty__hint {
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
   line-height: 1.45;
-  color: var(--n-text-color-3);
+  color: var(--ui-text-2);
 }
 
 .video-file-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 14px;
-  background: var(--n-color);
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2);
+  border: 1px solid var(--ui-border);
+  border-radius: inherit;
+  background: var(--ui-surface);
 }
 
 .video-file-card__player-wrap {
   width: 100%;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-sm);
   overflow: hidden;
   background: #000;
 }
@@ -967,19 +974,21 @@ async function generate() {
 
 .video-file-card__icon {
   flex: none;
-  color: var(--n-text-color-3);
+  color: var(--ui-text-2);
 }
 
 .video-filename {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-text-1);
 }
 
 .video-file-card__stats {
   flex: none;
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-text-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -995,7 +1004,7 @@ async function generate() {
   flex-direction: column;
   gap: 6px;
   padding-top: 8px;
-  border-top: 1px solid var(--n-divider-color);
+  border-top: 1px solid var(--ui-divider);
 }
 
 .video-clip-range__header {
@@ -1031,10 +1040,10 @@ async function generate() {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 2px dashed var(--n-primary-color);
+  border: 1px dashed var(--ui-accent);
   border-radius: inherit;
-  background: color-mix(in srgb, var(--n-color) 92%, var(--n-primary-color));
-  color: var(--n-primary-color);
+  background: linear-gradient(var(--ui-accent-soft), var(--ui-accent-soft)), var(--ui-surface);
+  color: var(--ui-primary-fg);
   font-size: 14px;
   font-weight: 500;
   pointer-events: none;
@@ -1045,5 +1054,15 @@ async function generate() {
   align-items: center;
   gap: 8px;
   font-size: 13px;
+}
+
+.video-reverse-result {
+  display: grid;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-subtle);
+  color: var(--ui-text-1);
 }
 </style>

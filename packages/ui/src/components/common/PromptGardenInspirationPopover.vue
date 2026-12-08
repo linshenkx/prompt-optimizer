@@ -4,10 +4,10 @@
     ref="popoverInstRef"
     v-model:show="popoverVisible"
     trigger="manual"
-    :placement="viewport.layout.value?.placement || 'bottom-end'"
-    flip
+    :placement="popoverPlacement"
+    :flip="!isNarrowViewport"
     :show-arrow="false"
-    :style="{ padding: '0' }"
+    :style="{ padding: '0', background: 'transparent', border: 'none', boxShadow: 'none' }"
     :content-style="{ padding: '0' }"
     @clickoutside="handleClickOutside"
   >
@@ -38,15 +38,7 @@
       ref="popoverBodyRef"
       class="prompt-garden-inspiration-popover"
       :class="{ 'prompt-garden-inspiration-popover--images': isImageMode }"
-      :style="[
-        viewport.menuStyle.value,
-        {
-          '--garden-border': theme.borderColor,
-          '--garden-surface': theme.actionColor,
-          '--garden-focus': theme.primaryColor,
-          '--garden-title': theme.textColor1,
-        },
-      ]"
+      :style="[viewport.menuStyle.value, popoverBodyShiftStyle]"
       :data-testid="`${rootTestId}-popover`"
       @mouseenter="handlePopoverMouseEnter"
       @mouseleave="handlePopoverMouseLeave"
@@ -325,7 +317,6 @@ import {
   NRadioGroup,
   NRadioButton,
   NScrollbar,
-  useThemeVars,
 } from 'naive-ui'
 import {
   ExternalLink,
@@ -414,15 +405,89 @@ const scrollbarRef = ref<{
 } | null>(null)
 const triggerRef = ref<{ $el: HTMLElement } | null>(null)
 const scrollPositions = { recommended: 0, all: 0 }
-const theme = useThemeVars()
+const isNarrowViewport = ref(
+  typeof window !== 'undefined' ? window.innerWidth < 640 : false,
+)
+const syncNarrowViewport = () => {
+  if (typeof window !== 'undefined') {
+    isNarrowViewport.value = window.innerWidth < 640
+  }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', syncNarrowViewport)
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', syncNarrowViewport)
+  })
+}
 const viewport = useSelectMenuViewport({
   show: popoverVisible,
   isCompact: ref(true),
   maxHeight: 640,
   getTrigger: () => triggerRef.value?.$el ?? null,
   getMenu: () => popoverBodyRef.value,
-  getPlacement: () => 'bottom-end',
+  getPlacement: () => (isNarrowViewport.value ? 'bottom' : 'bottom-end'),
 })
+const horizontalShiftPx = ref(0)
+const popoverPlacement = computed(() => {
+  const layoutPlacement = viewport.layout.value?.placement
+  if (isNarrowViewport.value) {
+    return layoutPlacement?.startsWith('top') ? 'top' : 'bottom'
+  }
+  return layoutPlacement || 'bottom-end'
+})
+const popoverBodyShiftStyle = computed(() =>
+  horizontalShiftPx.value
+    ? { transform: `translateX(${horizontalShiftPx.value}px)` }
+    : undefined,
+)
+const updateHorizontalClamp = () => {
+  syncNarrowViewport()
+  if (!popoverVisible.value || !isNarrowViewport.value || typeof window === 'undefined') {
+    horizontalShiftPx.value = 0
+    return
+  }
+  const el = popoverBodyRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (rect.width <= 0) return
+  const baseLeft = rect.left - horizontalShiftPx.value
+  const baseRight = rect.right - horizontalShiftPx.value
+  const vw = window.innerWidth
+  const targetLeft = Math.max(8, Math.round((vw - rect.width) / 2))
+  if (baseRight > vw - 8 || baseLeft < 8) {
+    horizontalShiftPx.value = Math.round(targetLeft - baseLeft)
+  } else {
+    horizontalShiftPx.value = 0
+  }
+}
+let horizontalClampTimer: ReturnType<typeof setTimeout> | null = null
+const clearHorizontalClampTimer = () => {
+  if (horizontalClampTimer !== null) {
+    clearTimeout(horizontalClampTimer)
+    horizontalClampTimer = null
+  }
+}
+onBeforeUnmount(clearHorizontalClampTimer)
+watch(
+  [popoverVisible, popoverBodyRef, () => viewport.layout.value, isNarrowViewport],
+  async ([visible, bodyEl]) => {
+    clearHorizontalClampTimer()
+    if (!visible || !bodyEl) {
+      horizontalShiftPx.value = 0
+      return
+    }
+    await nextTick()
+    updateHorizontalClamp()
+    if (typeof requestAnimationFrame !== 'undefined') {
+      requestAnimationFrame(() => updateHorizontalClamp())
+    }
+    horizontalClampTimer = setTimeout(() => {
+      horizontalClampTimer = null
+      updateHorizontalClamp()
+    }, 60)
+  },
+  { flush: 'post' },
+)
 const scrollStyle = computed(() => ({
   maxHeight: viewport.layout.value
     ? `${Math.max(40, viewport.layout.value.bodyMaxHeight - 56)}px`
@@ -897,21 +962,31 @@ const handleOpenImport = () => {
 .prompt-garden-inspiration-popover {
   box-sizing: border-box;
   width: min(680px, calc(100vw - 32px));
+  max-width: calc(100vw - 16px);
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  color: var(--ui-text-1);
+  box-shadow: var(--ui-shadow-popover);
 }
 .prompt-garden-inspiration-popover__header,
 .prompt-garden-inspiration-popover__footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ui-space-2);
+  flex-wrap: wrap;
   flex-shrink: 0;
 }
 .prompt-garden-inspiration-popover__count {
-  font-size: 12px;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .prompt-garden-inspiration-popover :deep(.prompt-garden-inspiration-popover__scroll) {
@@ -927,32 +1002,35 @@ const handleOpenImport = () => {
 .prompt-garden-inspiration-list {
   display: flex;
   flex-direction: column;
+  gap: var(--ui-space-2);
+  padding: 2px;
 }
 .prompt-garden-inspiration-item {
-  padding: 10px 2px;
+  min-width: 0;
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
 }
-.prompt-garden-inspiration-item + .prompt-garden-inspiration-item {
-  border-top: 1px solid var(--garden-border);
+.prompt-garden-inspiration-item:hover,
+.prompt-garden-inspiration-item:focus-within {
+  border-color: var(--ui-border-strong);
+  box-shadow: var(--ui-shadow-control);
 }
 .prompt-garden-inspiration-item__row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--ui-space-3);
 }
 .prompt-garden-inspiration-list--images {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
 }
 .prompt-garden-inspiration-item--image {
   padding: 0;
   overflow: hidden;
 }
-.prompt-garden-inspiration-item--image
-  + .prompt-garden-inspiration-item--image {
-  border-top: 1px solid var(--garden-border);
-}
-.prompt-garden-inspiration-item--image :deep(.n-card__content) {
+.prompt-garden-inspiration-item--image :deep(.n-card-content) {
   display: flex;
   flex-direction: column;
 }
@@ -964,13 +1042,13 @@ const handleOpenImport = () => {
 }
 .prompt-garden-inspiration-item__media {
   position: relative;
-  height: 180px;
+  height: clamp(128px, 25vh, 180px);
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--garden-surface);
-  border-bottom: 1px solid var(--garden-border);
+  background: var(--ui-surface-subtle);
+  border-bottom: 1px solid var(--ui-divider);
 }
 .prompt-garden-inspiration-item__thumb {
   position: absolute;
@@ -987,18 +1065,17 @@ const handleOpenImport = () => {
 .prompt-garden-inspiration-item--image .prompt-garden-inspiration-item__body {
   box-sizing: border-box;
   width: 100%;
-  padding: 12px;
-  gap: 6px;
+  padding: var(--ui-space-3);
 }
 .prompt-garden-inspiration-item--image .prompt-garden-inspiration-item__apply {
   align-self: flex-end;
-  margin: 0 12px 12px;
+  margin: auto var(--ui-space-3) var(--ui-space-3);
 }
 .prompt-garden-inspiration-item--image.prompt-garden-inspiration-item--expanded {
   grid-column: 1 / -1;
 }
 .prompt-garden-inspiration-item--image .prompt-garden-inspiration-item__detail {
-  margin: 0 12px 12px;
+  margin: 0 var(--ui-space-3) var(--ui-space-3);
 }
 .prompt-garden-inspiration-item__heading {
   display: flex;
@@ -1024,9 +1101,9 @@ const handleOpenImport = () => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--ui-space-1);
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--ui-radius-xs);
   padding: 0;
   color: inherit;
   background: transparent;
@@ -1040,11 +1117,12 @@ const handleOpenImport = () => {
   text-underline-offset: 3px;
 }
 .prompt-garden-inspiration-item__body:focus-visible {
-  outline: 2px solid var(--garden-focus);
-  outline-offset: 3px;
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
 }
 .prompt-garden-inspiration-item__title {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -1053,9 +1131,12 @@ const handleOpenImport = () => {
   white-space: normal;
   line-height: 1.5;
   font-weight: 600;
-  color: var(--garden-title);
+  color: var(--ui-text-1);
+  overflow-wrap: anywhere;
 }
 .prompt-garden-inspiration-item__summary {
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-sm);
   width: 100%;
   display: -webkit-box;
   overflow: hidden;
@@ -1065,17 +1146,26 @@ const handleOpenImport = () => {
   overflow-wrap: anywhere;
 }
 .prompt-garden-inspiration-item__category {
-  font-size: 12px;
+  box-sizing: border-box;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 1px var(--ui-space-2);
+  border-radius: var(--ui-radius-xs);
+  background: var(--ui-surface-muted);
+  color: var(--ui-text-2);
+  overflow-wrap: anywhere;
+  font-size: var(--ui-text-xs);
   line-height: 1.5;
 }
 .prompt-garden-inspiration-item__apply {
   flex-shrink: 0;
 }
 .prompt-garden-inspiration-item__detail {
-  margin-top: 10px;
-  padding: 10px;
-  background: var(--garden-surface);
-  border-radius: 4px;
+  margin-top: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  background: var(--ui-surface-subtle);
+  border: 1px solid var(--ui-divider);
+  border-radius: var(--ui-radius-sm);
 }
 .prompt-garden-inspiration-item__source {
   margin: 0;
@@ -1091,7 +1181,7 @@ const handleOpenImport = () => {
   padding-top: 8px;
 }
 .prompt-garden-inspiration-popover__footer {
-  border-top: 1px solid var(--garden-border);
-  padding-top: 10px;
+  border-top: 1px solid var(--ui-divider);
+  padding-top: var(--ui-space-2);
 }
 </style>
