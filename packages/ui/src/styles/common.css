@@ -242,3 +242,11 @@ svg.app-icon {
     animation: none;
   }
 }
+
+/* Keep Naive UI single-line input placeholders vertically centered even when
+   browser password-manager extensions inject a sibling node after .n-input__input-el,
+   which breaks Naive UI's adjacent-sibling selector (.n-input__input-el + .n-input__placeholder). */
+.n-input:not(.n-input--textarea) .n-input__input > .n-input__placeholder {
+  display: flex;
+  align-items: center;
+}
