@@ -985,11 +985,14 @@ export class ModelManager implements IModelManager {
             ?? existingTextModelConfig.modelMeta?.id,
           // 确保 enabled 属性存在
           enabled: config.enabled !== undefined ? config.enabled : existingTextModelConfig.enabled,
-          // Deep merge connectionConfig
-          connectionConfig: {
-            ...existingTextModelConfig.connectionConfig,
-            ...(config.connectionConfig || {})
-          },
+          // Deep merge connectionConfig; keys explicitly set to undefined are stripped
+          // so callers that replace the full connection (e.g. official quick setup) can clear stale fields.
+          connectionConfig: Object.fromEntries(
+            Object.entries({
+              ...existingTextModelConfig.connectionConfig,
+              ...(config.connectionConfig || {})
+            }).filter(([, value]) => value !== undefined)
+          ),
           // 处理 paramOverrides：如果明确传入了 paramOverrides，则直接替换而不是合并
           // 这样可以确保用户删除的参数不会被错误地保留
           paramOverrides: config.paramOverrides !== undefined

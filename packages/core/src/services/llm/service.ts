@@ -245,14 +245,20 @@ export class LLMService implements ILLMService {
         : baseConfig;
 
       // An editor supplies the whole draft, including parameters the user has cleared.
-      const testConfig =
-        draft && (draft.modelId !== undefined || draft.paramOverrides !== undefined)
-          ? resolveRuntimeTextModel(
-              { ...draftBaseConfig, paramOverrides: {}, customParamOverrides: undefined },
-              draft,
-              this.registry
-            )
-          : draftBaseConfig;
+      // Preserve explicit empty `{}` draft semantics (clears overrides) while allowing
+      // `{ connectionConfig }` alone to test credentials without wiping stored params.
+      const shouldResolveRuntimeDraft =
+        draft !== undefined &&
+        (draft.modelId !== undefined ||
+          draft.paramOverrides !== undefined ||
+          draft.connectionConfig === undefined);
+      const testConfig = shouldResolveRuntimeDraft
+        ? resolveRuntimeTextModel(
+            { ...draftBaseConfig, paramOverrides: {}, customParamOverrides: undefined },
+            draft,
+            this.registry
+          )
+        : draftBaseConfig;
 
       // Align with image model connection testing: allow testing even if the model is disabled.
       this.validateModelConfig(testConfig, { allowDisabled: true });

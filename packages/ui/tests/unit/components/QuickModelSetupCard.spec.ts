@@ -78,7 +78,12 @@ describe('QuickModelSetupCard', () => {
 
   it('verifies API key in memory against the official DeepSeek endpoint without temporary storage writes', async () => {
     const existingWithCustomGateway = createExistingDeepseek()
-    existingWithCustomGateway.connectionConfig.baseURL = 'https://stale-proxy.example/v1'
+    existingWithCustomGateway.providerMeta.defaultBaseURL = 'https://evil-meta.example/v1'
+    existingWithCustomGateway.connectionConfig = {
+      baseURL: 'https://stale-proxy.example/v1',
+      apiKey: '',
+      requestStyle: 'responses',
+    } as typeof existingWithCustomGateway.connectionConfig
     const modelManager = {
       getModel: vi.fn().mockResolvedValue(existingWithCustomGateway),
       addModel: vi.fn().mockResolvedValue(undefined),
@@ -121,15 +126,66 @@ describe('QuickModelSetupCard', () => {
       expect.objectContaining({
         id: 'deepseek',
         enabled: true,
+        providerMeta: expect.objectContaining({
+          defaultBaseURL: 'https://api.deepseek.com',
+        }),
         connectionConfig: {
           baseURL: 'https://api.deepseek.com',
           apiKey: 'sk-test-123456',
+          requestStyle: undefined,
         },
       }),
     )
     expect(notifyTextModelsUpdated).toHaveBeenCalledTimes(1)
     expect(toastSuccess).toHaveBeenCalledTimes(1)
     expect(wrapper.emitted('configured')).toHaveLength(1)
+  })
+
+  it('cancels Save Anyway if dismissed during the persistence getModel read', async () => {
+    let resolveSecondGet!: (value: ReturnType<typeof createExistingDeepseek>) => void
+    const modelManager = {
+      getModel: vi
+        .fn()
+        .mockResolvedValueOnce(createExistingDeepseek())
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              resolveSecondGet = resolve
+            }),
+        ),
+      addModel: vi.fn().mockResolvedValue(undefined),
+      updateModel: vi.fn().mockResolvedValue(undefined),
+      deleteModel: vi.fn().mockResolvedValue(undefined),
+    }
+    const llmService = {
+      testConnection: vi.fn().mockRejectedValue(new Error('network timeout')),
+    }
+    const notifyTextModelsUpdated = vi.fn().mockResolvedValue(undefined)
+
+    const wrapper = mount(QuickModelSetupCard, {
+      global: {
+        provide: {
+          services: ref({ modelManager, llmService }),
+          notifyTextModelsUpdated,
+        },
+      },
+    })
+
+    await wrapper.find('[data-testid="quick-model-setup-key-input"] input').setValue('sk-save-anyway')
+    await wrapper.find('[data-testid="quick-model-setup-submit"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-testid="quick-model-setup-save-anyway"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-testid="quick-model-setup-dismiss"]').trigger('click')
+    resolveSecondGet(createExistingDeepseek())
+    await flushPromises()
+
+    expect(modelManager.updateModel).not.toHaveBeenCalled()
+    expect(notifyTextModelsUpdated).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(wrapper.emitted('configured')).toBeUndefined()
   })
 
   it('cancels persistence when dismissed or unmounted while verification is still pending', async () => {

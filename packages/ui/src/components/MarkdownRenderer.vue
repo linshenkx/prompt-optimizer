@@ -42,6 +42,7 @@ const previewTargets = shallowRef([]);
 const expandedPreview = ref('');
 const copyStatusMessage = ref('');
 let copyStatusTimer = null;
+let copyStatusSeq = 0;
 let previews = [];
 let client;
 let generation = 0;
@@ -62,6 +63,7 @@ const resetCodeButtons = () => {
   for (const timer of feedbackTimers.values()) clearTimeout(timer);
   feedbackTimers.clear();
   codeBlocks.clear();
+  copyStatusSeq += 1;
   if (copyStatusTimer) {
     clearTimeout(copyStatusTimer);
     copyStatusTimer = null;
@@ -92,12 +94,18 @@ const copyCode = async (event) => {
   clearTimeout(feedbackTimers.get(button));
   button.dataset.copied = String(copied);
   labelCopyButton(button);
-  copyStatusMessage.value = t(copied ? 'common.copied' : 'common.copyFailed');
+  const statusSeq = ++copyStatusSeq;
   if (copyStatusTimer) clearTimeout(copyStatusTimer);
-  copyStatusTimer = setTimeout(() => {
-    copyStatusTimer = null;
-    copyStatusMessage.value = '';
-  }, 1500);
+  copyStatusMessage.value = '';
+  await nextTick();
+  if (statusSeq === copyStatusSeq && !disposed) {
+    copyStatusMessage.value = t(copied ? 'common.copied' : 'common.copyFailed');
+    copyStatusTimer = setTimeout(() => {
+      if (statusSeq !== copyStatusSeq) return;
+      copyStatusTimer = null;
+      copyStatusMessage.value = '';
+    }, 1500);
+  }
   feedbackTimers.set(button, setTimeout(() => {
     feedbackTimers.delete(button);
     delete button.dataset.copied;

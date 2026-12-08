@@ -262,16 +262,25 @@ watch(apiKey, () => {
   }
 })
 
-const buildDeepSeekConfig = async (rawApiKey: string): Promise<{ existing: TextModelConfig | null; config: TextModelConfig }> => {
+const buildDeepSeekConfig = async (
+  rawApiKey: string,
+  existingOverride?: TextModelConfig | null,
+): Promise<{ existing: TextModelConfig | null; config: TextModelConfig }> => {
   const mgr = services.value?.modelManager
   const registry = services.value?.textAdapterRegistry
   if (!mgr) {
     throw new Error(t('modelManager.noModelsAvailable'))
   }
 
-  const existing = (await mgr.getModel(DEEPSEEK_ID)) as TextModelConfig | null
+  const existing =
+    existingOverride !== undefined
+      ? existingOverride
+      : ((await mgr.getModel(DEEPSEEK_ID)) as TextModelConfig | null)
   const adapter = registry?.getAdapter?.(DEEPSEEK_ID)
-  const providerMeta = existing?.providerMeta ?? adapter?.getProvider?.() ?? {
+  // Always derive provider identity and official endpoint from the built-in adapter (never
+  // from imported/existing providerMeta) so a newly pasted official key can never be routed
+  // to an untrusted custom host.
+  const providerMeta = adapter?.getProvider?.() ?? {
     id: DEEPSEEK_ID,
     name: 'DeepSeek',
     description: 'DeepSeek OpenAI-compatible models',
@@ -286,15 +295,17 @@ const buildDeepSeekConfig = async (rawApiKey: string): Promise<{ existing: TextM
     },
   }
   const adapterModels = adapter?.getModels?.() ?? []
-  const modelMeta = existing?.modelMeta ?? adapterModels[0] ?? {
-    id: 'deepseek-flash',
-    name: 'DeepSeek Flash',
-    description: 'DeepSeek model',
-    providerId: DEEPSEEK_ID,
-    capabilities: { supportsTools: true, supportsReasoning: true, maxContextLength: 1000000 },
-    parameterDefinitions: [],
-    defaultParameterValues: { thinking_type: 'disabled' },
-  }
+  const modelMeta =
+    (existing?.modelMeta?.providerId === DEEPSEEK_ID ? existing.modelMeta : undefined) ??
+    adapterModels[0] ?? {
+      id: 'deepseek-flash',
+      name: 'DeepSeek Flash',
+      description: 'DeepSeek model',
+      providerId: DEEPSEEK_ID,
+      capabilities: { supportsTools: true, supportsReasoning: true, maxContextLength: 1000000 },
+      parameterDefinitions: [],
+      defaultParameterValues: { thinking_type: 'disabled' },
+    }
 
   const officialBaseURL = providerMeta.defaultBaseURL || DEEPSEEK_DEFAULT_BASE_URL
 
@@ -303,6 +314,8 @@ const buildDeepSeekConfig = async (rawApiKey: string): Promise<{ existing: TextM
     id: DEEPSEEK_ID,
     name: existing?.name || 'DeepSeek',
     enabled: true,
+    providerId: DEEPSEEK_ID,
+    modelId: modelMeta.id,
     providerMeta,
     modelMeta,
     connectionConfig: {
@@ -315,6 +328,24 @@ const buildDeepSeekConfig = async (rawApiKey: string): Promise<{ existing: TextM
   }
 
   return { existing, config }
+}
+
+const buildReplacementConnectionConfig = (
+  existing: TextModelConfig | null,
+  verifiedConnection: TextModelConfig['connectionConfig'],
+): TextModelConfig['connectionConfig'] => {
+  const cleared: Record<string, unknown> = {}
+  if (existing?.connectionConfig) {
+    for (const key of Object.keys(existing.connectionConfig)) {
+      if (!(key in verifiedConnection)) {
+        cleared[key] = undefined
+      }
+    }
+  }
+  return {
+    ...cleared,
+    ...verifiedConnection,
+  }
 }
 
 const dispatchGlobalTextModelRefresh = async () => {
@@ -330,18 +361,44 @@ const dispatchGlobalTextModelRefresh = async () => {
   }
 }
 
-const persistDeepSeekConfig = async (rawApiKey: string) => {
+const persistDeepSeekConfig = async (
+  rawApiKey: string,
+  attemptId: number,
+  verifiedConfig?: TextModelConfig,
+) => {
   const mgr = services.value?.modelManager
   if (!mgr) {
     throw new Error(t('modelManager.noModelsAvailable'))
   }
-  const { existing, config } = await buildDeepSeekConfig(rawApiKey)
-  if (existing) {
-    await mgr.updateModel(DEEPSEEK_ID, config)
-  } else {
-    await mgr.addModel(DEEPSEEK_ID, config)
+  if (!isAttemptActive(attemptId)) return
+
+  const latest = (await mgr.getModel(DEEPSEEK_ID)) as TextModelConfig | null
+  if (!isAttemptActive(attemptId)) return
+
+  // If another workspace/tab already enabled DeepSeek with a key while this request was
+  // in flight, avoid clobbering that newer configuration and just sync UI state.
+  if (latest?.enabled && latest.connectionConfig?.apiKey) {
+    await dispatchGlobalTextModelRefresh()
+    if (isAttemptActive(attemptId)) {
+      emit('configured')
+    }
+    return
   }
+
+  const configToSave = verifiedConfig ?? (await buildDeepSeekConfig(rawApiKey, latest)).config
+  if (!isAttemptActive(attemptId)) return
+
+  if (latest) {
+    await mgr.updateModel(DEEPSEEK_ID, {
+      ...configToSave,
+      connectionConfig: buildReplacementConnectionConfig(latest, configToSave.connectionConfig),
+    })
+  } else {
+    await mgr.addModel(DEEPSEEK_ID, configToSave)
+  }
+  if (!isAttemptActive(attemptId)) return
   await dispatchGlobalTextModelRefresh()
+  if (!isAttemptActive(attemptId)) return
   toast.success(t('modelManager.quickSetup.successMessage'))
   emit('configured')
 }
@@ -373,7 +430,7 @@ const handleVerifyAndEnable = async () => {
       connectionConfig: { ...config.connectionConfig },
     })
     if (!isAttemptActive(attemptId)) return
-    await persistDeepSeekConfig(trimmedKey)
+    await persistDeepSeekConfig(trimmedKey, attemptId, config)
   } catch (error) {
     if (!isAttemptActive(attemptId)) return
     const detail = getI18nErrorMessage(error, t('common.error'))
@@ -394,7 +451,7 @@ const handleSaveAnyway = async () => {
   errorMessage.value = ''
   try {
     if (!isAttemptActive(attemptId)) return
-    await persistDeepSeekConfig(trimmedKey)
+    await persistDeepSeekConfig(trimmedKey, attemptId)
   } catch (error) {
     if (!isAttemptActive(attemptId)) return
     const detail = getI18nErrorMessage(error, t('common.error'))

@@ -269,5 +269,38 @@ describe('LLMService', () => {
       expect(sentConfig.providerMeta.id).toBe('deepseek');
       expect(sentConfig.connectionConfig.apiKey).toBe('sk-new-only');
     });
+
+    it('preserves explicit empty draft {} clearing paramOverrides while connectionConfig-only draft keeps stored params', async () => {
+      const adapter = registry.getAdapter('deepseek');
+      const sendSpy = vi
+        .spyOn(adapter, 'sendMessage')
+        .mockResolvedValue({ content: 'ok' });
+
+      const stored: TextModelConfig = {
+        id: 'deepseek',
+        name: 'DeepSeek',
+        enabled: true,
+        providerMeta: adapter.getProvider(),
+        modelMeta: adapter.getModels()[0],
+        connectionConfig: {
+          baseURL: adapter.getProvider().defaultBaseURL,
+          apiKey: 'sk-stored',
+        },
+        paramOverrides: { temperature: 0.7 },
+      };
+
+      const isolatedService = new LLMService({ getModel: vi.fn().mockResolvedValue(stored) }, registry);
+
+      await isolatedService.testConnection('deepseek', {});
+      expect((sendSpy.mock.calls[0]?.[1] as TextModelConfig).paramOverrides).toEqual({});
+
+      await isolatedService.testConnection('deepseek', {
+        connectionConfig: {
+          baseURL: adapter.getProvider().defaultBaseURL,
+          apiKey: 'sk-draft',
+        },
+      });
+      expect((sendSpy.mock.calls[1]?.[1] as TextModelConfig).paramOverrides).toEqual({ temperature: 0.7 });
+    });
   });
 });

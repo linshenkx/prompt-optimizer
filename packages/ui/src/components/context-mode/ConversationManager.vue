@@ -259,7 +259,7 @@
 <script setup lang="ts">
 import StudioEmptyState from '../common/StudioEmptyState.vue'
 import { Tags as UiTags, TriangleAlert, Wrench, Settings as RenderSettings, User as RenderUser, Lightbulb as RenderLightbulb, Wrench as RenderWrench, SquarePen as UiSquarePen, MessageSquare as UiMessageSquare, Check as UiCheck, MousePointer2 as UiMousePointer2, ChevronUp as UiChevronUp, ChevronDown as UiChevronDown, Trash2 as UiTrash2, Plus as UiPlus } from '@lucide/vue'
-import { ref, computed, watch, h, onMounted } from 'vue'
+import { ref, computed, watch, h, onMounted, nextTick } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 
 import { useI18n } from "vue-i18n";
@@ -338,8 +338,9 @@ watch(() => props.isMessageOptimizing, busy => {
 });
 const contentRootRef = ref<HTMLElement | null>(null);
 
-const focusPrimaryInput = () => {
+const focusPrimaryInput = async () => {
     isCollapsed.value = false;
+    await nextTick();
     const root = contentRootRef.value;
     if (!root) return;
     const editor = root.querySelector<HTMLElement>('[data-testid="pro-multi-message-card-0"] .cm-content');
