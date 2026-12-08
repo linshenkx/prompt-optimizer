@@ -38,7 +38,7 @@ export default function middleware(request) {
     );
     
     if (accessTokenCookie) {
-      const accessToken = accessTokenCookie.split('=')[1];
+      const accessToken = accessTokenCookie.trim().slice('vercel_access_token='.length);
       authenticated = accessToken === accessPassword;
     }
   }
