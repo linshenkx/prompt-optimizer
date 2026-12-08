@@ -350,5 +350,124 @@ describe('LLMService', () => {
       });
       expect(sentConfig.paramOverrides).toEqual({ temperature: 0.2 });
     });
+
+    it('skips colliding stored config when skipStoredLookup is true (create-mode draft)', async () => {
+      const openaiAdapter = registry.getAdapter('openai');
+      const sendSpy = vi
+        .spyOn(openaiAdapter, 'sendMessage')
+        .mockResolvedValue({ content: 'ok' });
+
+      const getModel = vi.fn().mockResolvedValue({
+        id: 'openai',
+        name: 'OpenAI',
+        enabled: true,
+        providerId: 'openai',
+        modelId: 'gpt-5-mini',
+        providerMeta: openaiAdapter.getProvider(),
+        modelMeta: openaiAdapter.buildDefaultModel('gpt-5-mini'),
+        availableModels: [openaiAdapter.buildDefaultModel('gpt-5-mini')],
+        connectionConfig: {
+          baseURL: 'https://api.openai.com/v1',
+          apiKey: 'sk-stored',
+        },
+        paramOverrides: {},
+      } satisfies TextModelConfig);
+
+      const isolatedService = new LLMService({ getModel }, registry);
+      await isolatedService.testConnection('openai', {
+        providerId: 'openai',
+        modelId: 'custom-unlisted-model',
+        paramOverrides: {},
+        connectionConfig: {
+          baseURL: 'https://api.openai.com/v1',
+          apiKey: 'sk-new-conn',
+        },
+        skipStoredLookup: true,
+      });
+
+      expect(getModel).not.toHaveBeenCalled();
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      const sentConfig = sendSpy.mock.calls[0]?.[1] as TextModelConfig;
+      expect(sentConfig.modelMeta.id).toBe('custom-unlisted-model');
+      expect(sentConfig.connectionConfig.apiKey).toBe('sk-new-conn');
+    });
+
+    it('preserves custom paramOverrides like headers on full API drafts and enforces save-time parameter validation', async () => {
+      const compatibleAdapter = registry.getAdapter('openai-compatible');
+      const sendSpy = vi
+        .spyOn(compatibleAdapter, 'sendMessage')
+        .mockResolvedValue({ content: 'ok' });
+
+      const isolatedService = new LLMService({ getModel: vi.fn().mockResolvedValue(undefined) }, registry);
+
+      // Valid custom body param `headers` must not be stripped by local-parameter sanitization.
+      await isolatedService.testConnection('openai-compatible', {
+        providerId: 'openai-compatible',
+        modelId: 'custom-model',
+        paramOverrides: { headers: { route: 'batch' } },
+        connectionConfig: {
+          baseURL: 'https://gateway.example.com/v1',
+          apiKey: 'sk-gateway',
+        },
+        skipStoredLookup: true,
+      });
+
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      expect((sendSpy.mock.calls[0]?.[1] as TextModelConfig).paramOverrides).toEqual({
+        headers: { route: 'batch' },
+      });
+
+      // Invalid parameter value (e.g. `temperature: []`) must fail validation before calling adapter.
+      sendSpy.mockClear();
+      await expect(
+        isolatedService.testConnection('openai-compatible', {
+          providerId: 'openai-compatible',
+          modelId: 'custom-model',
+          paramOverrides: { temperature: [] },
+          connectionConfig: {
+            baseURL: 'https://gateway.example.com/v1',
+            apiKey: 'sk-gateway',
+          },
+          skipStoredLookup: true,
+        })
+      ).rejects.toThrow(/temperature/i);
+      expect(sendSpy).not.toHaveBeenCalled();
+    });
+
+    it('rejects a providerId switch when connectionConfig is omitted without calling any adapter', async () => {
+      const openaiAdapter = registry.getAdapter('openai');
+      const ollamaAdapter = registry.getAdapter('ollama');
+      const openaiSpy = vi
+        .spyOn(openaiAdapter, 'sendMessage')
+        .mockResolvedValue({ content: 'ok' });
+      const ollamaSpy = vi
+        .spyOn(ollamaAdapter, 'sendMessage')
+        .mockResolvedValue({ content: 'ok' });
+
+      const storedOpenAI: TextModelConfig = {
+        id: 'openai',
+        name: 'OpenAI',
+        enabled: true,
+        providerMeta: openaiAdapter.getProvider(),
+        modelMeta: openaiAdapter.buildDefaultModel('gpt-5-mini'),
+        connectionConfig: {
+          baseURL: 'https://api.openai.com/v1',
+          apiKey: 'sk-old',
+        },
+        paramOverrides: {},
+      };
+
+      const isolatedService = new LLMService({ getModel: vi.fn().mockResolvedValue(storedOpenAI) }, registry);
+
+      await expect(
+        isolatedService.testConnection('openai', {
+          providerId: 'ollama',
+          modelId: 'llama3.2',
+        })
+      ).rejects.toThrow(/connectionConfig/i);
+
+      expect(openaiSpy).not.toHaveBeenCalled();
+      expect(ollamaSpy).not.toHaveBeenCalled();
+    });
   });
 });

@@ -161,6 +161,7 @@ describe('useTextModelManager', () => {
     expect(llmService.testConnection).toHaveBeenCalledWith('openai', expect.objectContaining({
       providerId: 'openai-compatible',
       modelId: 'custom-model',
+      skipStoredLookup: false,
       connectionConfig: expect.objectContaining({
         baseURL: 'https://gateway.example.com/v1',
         apiKey: 'gateway-key',
@@ -272,5 +273,52 @@ describe('useTextModelManager', () => {
     expect(manager.form.value.connectionConfig.baseURL).toBe('https://gateway.example.com/v1')
     expect(manager.form.value.paramOverrides).toEqual({ temperature: 0.2 })
     expect(manager.canSaveForm.value).toBe(true)
+  })
+
+  it('sets skipStoredLookup=true when testing a brand-new draft so colliding built-in keys are bypassed', async () => {
+    const registry = new TextAdapterRegistry()
+    const modelManager = {
+      getAllModels: vi.fn().mockResolvedValue([]),
+      getModel: vi.fn().mockResolvedValue(undefined),
+      addModel: vi.fn().mockResolvedValue(undefined),
+      deleteModel: vi.fn().mockResolvedValue(undefined),
+      updateModel: vi.fn().mockResolvedValue(undefined),
+      enableModel: vi.fn().mockResolvedValue(undefined),
+      disableModel: vi.fn().mockResolvedValue(undefined),
+    }
+    const llmService = {
+      testConnection: vi.fn().mockResolvedValue(undefined),
+      fetchModelList: vi.fn().mockResolvedValue([]),
+    }
+
+    const Harness = defineComponent({
+      setup: () => ({ manager: useTextModelManager() }),
+      template: '<div />',
+    })
+    const wrapper = mount(Harness, {
+      global: {
+        provide: {
+          services: ref({ modelManager, llmService, textAdapterRegistry: registry }),
+        },
+      },
+    })
+
+    const manager = (wrapper.vm as any).manager as ReturnType<typeof useTextModelManager>
+    await manager.prepareForCreate()
+    manager.selectProvider('openai')
+    manager.form.value.name = 'Second OpenAI'
+    manager.form.value.modelId = 'custom-openai-model'
+    manager.form.value.connectionConfig.apiKey = 'sk-second'
+    await nextTick()
+
+    await manager.testFormConnection()
+
+    expect(modelManager.addModel).not.toHaveBeenCalled()
+    expect(llmService.testConnection).toHaveBeenCalledWith('openai', expect.objectContaining({
+      providerId: 'openai',
+      modelId: 'custom-openai-model',
+      skipStoredLookup: true,
+      connectionConfig: expect.objectContaining({ apiKey: 'sk-second' }),
+    }))
   })
 })

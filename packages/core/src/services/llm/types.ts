@@ -225,6 +225,8 @@ export interface ModelOption {
 export type TextConnectionTestDraft = Pick<RuntimeModelSelection, 'modelId' | 'paramOverrides'> & {
   providerId?: string;
   connectionConfig?: ModelTextModelConfig['connectionConfig'];
+  /** Skip reading an existing saved record by `provider` key (for brand-new unsaved drafts). */
+  skipStoredLookup?: boolean;
 };
 
 /**

@@ -1,5 +1,13 @@
 import { advancedParameterDefinitions, AdvancedParameterDefinition } from './advancedParameterDefinitions'
 import type { UnifiedParameterDefinition } from './parameter-schema'
+import type { TextModelConfig } from './types'
+import type { ITextAdapterRegistry } from '../llm/types'
+import { ModelConfigError } from '../llm/errors'
+import {
+  getTextModelConfigIdentity,
+  hasTextModelMetadataIdentityMismatch,
+  resolveTextModelParameterDefinitions
+} from './metadata-resolver'
 import {
   validateOverrides,
   type ParameterValidationError,
@@ -106,5 +114,117 @@ function mapValidationWarning(warning: ParameterValidationWarning): ValidationWa
     parameterName: warning.parameterName,
     parameterValue: warning.parameterValue,
     message: warning.message
+  }
+}
+
+/**
+ * Pure read-only validation of a TextModelConfig (used by both ModelManager persistence
+ * and LLMService in-memory draft connection tests so test-time and save-time rules match).
+ */
+export function validateTextModelConfig(
+  config: TextModelConfig,
+  options?: {
+    previousConfig?: TextModelConfig
+    registry?: ITextAdapterRegistry
+  }
+): void {
+  const previousConfig = options?.previousConfig
+  const registry = options?.registry
+  const errors: string[] = []
+
+  if (!config.id) {
+    errors.push('Missing configuration id')
+  }
+  if (!config.name) {
+    errors.push('Missing model name (name)')
+  }
+  if (!config.providerMeta || !config.providerMeta.id) {
+    errors.push('Missing or invalid provider metadata (providerMeta)')
+  }
+  if (!config.modelMeta || !config.modelMeta.id) {
+    errors.push('Missing or invalid model metadata (modelMeta)')
+  }
+  if (hasTextModelMetadataIdentityMismatch(config.providerMeta, config.modelMeta)) {
+    errors.push(
+      `Provider/model metadata mismatch: providerMeta.id '${config.providerMeta?.id}' does not match modelMeta.providerId '${config.modelMeta?.providerId}'`
+    )
+  }
+  if (config.providerId && config.providerMeta?.id && config.providerId !== config.providerMeta.id) {
+    errors.push(
+      `Provider identity mismatch: providerId '${config.providerId}' does not match providerMeta.id '${config.providerMeta.id}'`
+    )
+  }
+  if (config.modelId && config.modelMeta?.id && config.modelId !== config.modelMeta.id) {
+    errors.push(
+      `Model identity mismatch: modelId '${config.modelId}' does not match modelMeta.id '${config.modelMeta.id}'`
+    )
+  }
+  if (!config.connectionConfig) {
+    errors.push('Missing connection configuration (connectionConfig)')
+  }
+
+  if (
+    config.paramOverrides !== undefined &&
+    (typeof config.paramOverrides !== 'object' ||
+      config.paramOverrides === null ||
+      Array.isArray(config.paramOverrides))
+  ) {
+    errors.push('paramOverrides must be an object')
+  }
+  if (
+    config.customParamOverrides !== undefined &&
+    (typeof config.customParamOverrides !== 'object' ||
+      config.customParamOverrides === null ||
+      Array.isArray(config.customParamOverrides))
+  ) {
+    errors.push('customParamOverrides must be an object')
+  }
+
+  const identity = getTextModelConfigIdentity(config)
+  const previousIdentity = previousConfig && getTextModelConfigIdentity(previousConfig)
+  const sameModel =
+    !!identity &&
+    !!previousIdentity &&
+    identity.providerId === previousIdentity.providerId &&
+    identity.modelId === previousIdentity.modelId
+  const schema =
+    registry && identity
+      ? resolveTextModelParameterDefinitions({
+          ...identity,
+          connectionConfig: config.connectionConfig,
+          savedDefinitions: config.modelMeta?.parameterDefinitions ?? [],
+          registry
+        })
+      : config.modelMeta?.parameterDefinitions ?? []
+  const validation = validateOverrides({
+    schema,
+    overrides: config.paramOverrides,
+    customOverrides: config.customParamOverrides,
+    allowUnknown: true
+  })
+
+  if (validation.errors.length > 0) {
+    validation.errors.forEach((error) => {
+      if (
+        sameModel &&
+        schema.some((definition) => definition.name === error.parameterName) &&
+        Object.prototype.hasOwnProperty.call(previousConfig?.paramOverrides ?? {}, error.parameterName) &&
+        JSON.stringify(previousConfig?.paramOverrides?.[error.parameterName]) ===
+          JSON.stringify(error.parameterValue)
+      ) {
+        return
+      }
+      errors.push(`Parameter ${error.parameterName}: ${error.message}`)
+    })
+  }
+
+  if (validation.warnings.length > 0) {
+    validation.warnings.forEach((warning) => {
+      console.warn(`[ModelManager] ${warning.message}`)
+    })
+  }
+
+  if (errors.length > 0) {
+    throw new ModelConfigError('Invalid TextModelConfig: ' + errors.join(', '))
   }
 }

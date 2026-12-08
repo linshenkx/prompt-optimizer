@@ -6,7 +6,8 @@ import { reconcileConnectionDefaults } from './connection-defaults';
 import { getAllModels, getBuiltinModelIds, getDefaultTextModels } from './defaults';
 import { ModelConfigError } from '../llm/errors';
 import { ChatGPTSubscriptionAdapter, CHATGPT_SUBSCRIPTION_PROVIDER, subscriptionConnectionId, subscriptionModelMetadata, type SubscriptionModel } from '../llm/adapters/chatgpt-subscription-adapter';
-import { compatibleParameterOverrides, validateOverrides } from './parameter-utils';
+import { compatibleParameterOverrides } from './parameter-utils';
+import { validateTextModelConfig as validateTextModelDraftConfig } from './validation';
 import { ElectronConfigManager, isElectronRenderer } from './electron-config';
 import { CORE_SERVICE_KEYS } from '../../constants/storage-keys';
 import { ImportExportError } from '../../interfaces/import-export';
@@ -22,8 +23,7 @@ import {
   getTextModelConfigIdentity,
   hasExplicitTextModelIdentity,
   hasTextModelMetadataIdentityMismatch,
-  resolveTextModelMetadata,
-  resolveTextModelParameterDefinitions
+  resolveTextModelMetadata
 } from './metadata-resolver';
 
 /**
@@ -1213,91 +1213,10 @@ export class ModelManager implements IModelManager {
    * 验证 TextModelConfig 配置
    */
   private validateTextModelConfig(config: TextModelConfig, previousConfig?: TextModelConfig): void {
-    const errors: string[] = [];
-
-    if (!config.id) {
-      errors.push('Missing configuration id');
-    }
-    if (!config.name) {
-      errors.push('Missing model name (name)');
-    }
-    if (!config.providerMeta || !config.providerMeta.id) {
-      errors.push('Missing or invalid provider metadata (providerMeta)');
-    }
-    if (!config.modelMeta || !config.modelMeta.id) {
-      errors.push('Missing or invalid model metadata (modelMeta)');
-    }
-    if (hasTextModelMetadataIdentityMismatch(config.providerMeta, config.modelMeta)) {
-      errors.push(
-        `Provider/model metadata mismatch: providerMeta.id '${config.providerMeta?.id}' does not match modelMeta.providerId '${config.modelMeta?.providerId}'`
-      );
-    }
-    if (config.providerId && config.providerMeta?.id && config.providerId !== config.providerMeta.id) {
-      errors.push(
-        `Provider identity mismatch: providerId '${config.providerId}' does not match providerMeta.id '${config.providerMeta.id}'`
-      );
-    }
-    if (config.modelId && config.modelMeta?.id && config.modelId !== config.modelMeta.id) {
-      errors.push(
-        `Model identity mismatch: modelId '${config.modelId}' does not match modelMeta.id '${config.modelMeta.id}'`
-      );
-    }
-    if (!config.connectionConfig) {
-      errors.push('Missing connection configuration (connectionConfig)');
-    }
-
-    // Validate paramOverrides & customParamOverrides structure
-    if (config.paramOverrides !== undefined && (typeof config.paramOverrides !== 'object' || config.paramOverrides === null || Array.isArray(config.paramOverrides))) {
-      errors.push('paramOverrides must be an object');
-    }
-    if (config.customParamOverrides !== undefined && (typeof config.customParamOverrides !== 'object' || config.customParamOverrides === null || Array.isArray(config.customParamOverrides))) {
-      errors.push('customParamOverrides must be an object');
-    }
-
-    // Validate overrides content using unified schema
-    const identity = getTextModelConfigIdentity(config);
-    const previousIdentity = previousConfig && getTextModelConfigIdentity(previousConfig);
-    const sameModel = !!identity && !!previousIdentity &&
-      identity.providerId === previousIdentity.providerId && identity.modelId === previousIdentity.modelId;
-    const schema = this.registry && identity
-      ? resolveTextModelParameterDefinitions({
-          ...identity,
-          connectionConfig: config.connectionConfig,
-          savedDefinitions: config.modelMeta?.parameterDefinitions ?? [],
-          registry: this.registry
-        })
-      : config.modelMeta?.parameterDefinitions ?? [];
-    const validation = validateOverrides({
-      schema,
-      overrides: config.paramOverrides,
-      customOverrides: config.customParamOverrides,
-      allowUnknown: true
+    validateTextModelDraftConfig(config, {
+      previousConfig,
+      registry: this.registry
     });
-
-    if (validation.errors.length > 0) {
-      validation.errors.forEach((error) => {
-        // An unrelated edit must not invalidate an existing request. Changed
-        // values and identity switches still receive full validation. Unknown
-        // parameter names retain their normal safety checks.
-        if (
-          sameModel && schema.some(definition => definition.name === error.parameterName) &&
-          Object.prototype.hasOwnProperty.call(previousConfig?.paramOverrides ?? {}, error.parameterName) &&
-          JSON.stringify(previousConfig?.paramOverrides?.[error.parameterName]) === JSON.stringify(error.parameterValue)
-        ) return;
-        errors.push(`Parameter ${error.parameterName}: ${error.message}`);
-      });
-    }
-
-    if (validation.warnings.length > 0) {
-      // warnings 不阻止保存，但在控制台提示
-      validation.warnings.forEach((warning) => {
-        console.warn(`[ModelManager] ${warning.message}`);
-      });
-    }
-
-    if (errors.length > 0) {
-      throw new ModelConfigError('Invalid TextModelConfig: ' + errors.join(', '));
-    }
   }
 
 

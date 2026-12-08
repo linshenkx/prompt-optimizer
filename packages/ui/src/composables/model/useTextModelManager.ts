@@ -1118,6 +1118,7 @@ export function useTextModelManager() {
       modelId: modelMeta.id,
       paramOverrides: { ...(form.value.paramOverrides || {}) },
       connectionConfig,
+      skipStoredLookup: !editingModelId.value,
     })
   }
 
