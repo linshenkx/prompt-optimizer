@@ -302,5 +302,53 @@ describe('LLMService', () => {
       });
       expect((sendSpy.mock.calls[1]?.[1] as TextModelConfig).paramOverrides).toEqual({ temperature: 0.7 });
     });
+
+    it('switches adapter in memory when draft.providerId differs from the stored model provider', async () => {
+      const openaiAdapter = registry.getAdapter('openai');
+      const compatibleAdapter = registry.getAdapter('openai-compatible');
+      const openaiSpy = vi
+        .spyOn(openaiAdapter, 'sendMessage')
+        .mockResolvedValue({ content: 'should-not-call' });
+      const compatibleSpy = vi
+        .spyOn(compatibleAdapter, 'sendMessage')
+        .mockResolvedValue({ content: 'ok' });
+
+      const storedOpenAI: TextModelConfig = {
+        id: 'openai',
+        name: 'OpenAI',
+        enabled: true,
+        providerMeta: openaiAdapter.getProvider(),
+        modelMeta: openaiAdapter.buildDefaultModel('gpt-5-mini'),
+        connectionConfig: {
+          baseURL: 'https://api.openai.com/v1',
+          apiKey: 'sk-old',
+        },
+        paramOverrides: {},
+      };
+
+      const isolatedService = new LLMService({ getModel: vi.fn().mockResolvedValue(storedOpenAI) }, registry);
+      await isolatedService.testConnection('openai', {
+        providerId: 'openai-compatible',
+        modelId: 'custom-gateway-model',
+        paramOverrides: { temperature: 0.2 },
+        connectionConfig: {
+          baseURL: 'https://gateway.example.com/v1',
+          apiKey: 'sk-gateway',
+          customHeaders: { 'x-auth-token': 'gateway-token' },
+        },
+      });
+
+      expect(openaiSpy).not.toHaveBeenCalled();
+      expect(compatibleSpy).toHaveBeenCalledTimes(1);
+      const sentConfig = compatibleSpy.mock.calls[0]?.[1] as TextModelConfig;
+      expect(sentConfig.providerMeta.id).toBe('openai-compatible');
+      expect(sentConfig.modelMeta.id).toBe('custom-gateway-model');
+      expect(sentConfig.connectionConfig).toEqual({
+        baseURL: 'https://gateway.example.com/v1',
+        apiKey: 'sk-gateway',
+        customHeaders: { 'x-auth-token': 'gateway-token' },
+      });
+      expect(sentConfig.paramOverrides).toEqual({ temperature: 0.2 });
+    });
   });
 });

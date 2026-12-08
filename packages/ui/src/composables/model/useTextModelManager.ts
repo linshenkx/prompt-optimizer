@@ -1113,28 +1113,12 @@ export function useTextModelManager() {
     }
     normalizeConnectionCustomHeaders(connectionConfig)
 
-    const tempConfig = {
-      id: `temp-test-${editingModelId.value || 'new'}-${Date.now()}`,
-      name: form.value.name || form.value.modelId,
-      enabled: form.value.enabled,
+    await llmService.testConnection(editingModelId.value || providerMeta.id, {
       providerId: providerMeta.id,
       modelId: modelMeta.id,
-      providerMeta,
-      modelMeta,
+      paramOverrides: { ...(form.value.paramOverrides || {}) },
       connectionConfig,
-      paramOverrides: { ...(form.value.paramOverrides || {}) }
-    } as TextModelConfig
-
-    await modelManager.addModel(tempConfig.id, tempConfig)
-    try {
-      await llmService.testConnection(tempConfig.id)
-    } finally {
-      try {
-        await modelManager.deleteModel(tempConfig.id)
-      } catch (cleanupError) {
-        console.warn('Failed to clean up temporary test model:', cleanupError)
-      }
-    }
+    })
   }
 
   const testFormConnection = async () => {

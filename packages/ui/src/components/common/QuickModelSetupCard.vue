@@ -425,6 +425,7 @@ const handleVerifyAndEnable = async () => {
     const { config } = await buildDeepSeekConfig(trimmedKey)
     if (!isAttemptActive(attemptId)) return
     await llm.testConnection(DEEPSEEK_ID, {
+      providerId: DEEPSEEK_ID,
       modelId: config.modelMeta.id,
       paramOverrides: { ...(config.paramOverrides ?? {}) },
       connectionConfig: { ...config.connectionConfig },

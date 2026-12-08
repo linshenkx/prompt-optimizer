@@ -8,6 +8,7 @@ import type {
   ModelOption,
   ToolDefinition,
   TextModel,
+  TextConnectionTestDraft,
   ITextAdapterRegistry
 } from './types';
 import type { TextModelConfig, ModelConfig } from '../model/types';
@@ -204,9 +205,7 @@ export class LLMService implements ILLMService {
    */
   async testConnection(
     provider: string,
-    draft?: Pick<RuntimeModelSelection, 'modelId' | 'paramOverrides'> & {
-      connectionConfig?: TextModelConfig['connectionConfig'];
-    }
+    draft?: TextConnectionTestDraft
   ): Promise<void> {
     try {
       if (!provider) {
@@ -214,19 +213,28 @@ export class LLMService implements ILLMService {
       }
 
       const storedConfig = await this.modelManager.getModel(provider);
+      const draftProviderId = draft?.providerId?.trim() || undefined;
+      const shouldBuildTransientFromAdapter = Boolean(
+        draft?.connectionConfig &&
+        (!storedConfig || (draftProviderId && storedConfig.providerMeta.id !== draftProviderId))
+      );
+
       let baseConfig: TextModelConfig | undefined = storedConfig;
-      if (!baseConfig && draft?.connectionConfig) {
-        const adapter = this.registry.getAdapter(provider);
+      if (shouldBuildTransientFromAdapter && draft?.connectionConfig) {
+        const targetProviderId = draftProviderId || provider;
+        const adapter = this.registry.getAdapter(targetProviderId);
         const providerMeta = adapter.getProvider();
         const adapterModels = adapter.getModels();
-        const matchedModel =
-          (draft.modelId ? adapterModels.find((item) => item.id === draft.modelId) : undefined) ??
-          adapterModels[0] ??
-          adapter.buildDefaultModel(draft.modelId || provider);
+        const requestedModelId = draft.modelId?.trim();
+        const matchedModel = requestedModelId
+          ? adapterModels.find((item) => item.id === requestedModelId) ?? adapter.buildDefaultModel(requestedModelId)
+          : adapterModels[0] ?? adapter.buildDefaultModel(targetProviderId);
         baseConfig = {
           id: provider,
           name: providerMeta.name,
           enabled: false,
+          providerId: providerMeta.id,
+          modelId: matchedModel.id,
           providerMeta,
           modelMeta: matchedModel,
           connectionConfig: { ...draft.connectionConfig },
