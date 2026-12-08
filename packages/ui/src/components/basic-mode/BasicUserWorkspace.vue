@@ -150,13 +150,15 @@
                 </OptimizeWorkspaceLayout>
             </template>
             <template #right>
-                <QuickModelSetupCard
-                    v-if="!isCompact && showQuickModelSetup"
-                    @configured="handleQuickModelConfigured"
-                    @open-model-manager="handleOpenModelManager"
-                />
-                <TestWorkspaceLayout v-show="isCompact || !showQuickModelSetup" ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded" :running="isAnyVariantRunning" :has-results="activeVariantIds.some(id => variantResults[id].requestPrompt !== undefined)"
+                <TestWorkspaceLayout ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded" :running="isAnyVariantRunning" :has-results="activeVariantIds.some(id => variantResults[id].requestPrompt !== undefined)"
                     @scroll="rememberTestScroll">
+                    <template v-if="!isCompact && showQuickModelSetup" #banner>
+                        <QuickModelSetupCard
+                            docked
+                            @configured="handleQuickModelConfigured"
+                            @open-model-manager="handleOpenModelManager"
+                        />
+                    </template>
                     <template #global-controls>
                     <!-- 顶部：列数与全局操作 -->
                     <TestWorkspaceToolbar v-model:count="testColumnCountModel"
@@ -500,7 +502,7 @@ import {
 } from '../../stores/session/useBasicUserSession'
 import { useBasicWorkspaceLogic } from '../../composables/workspaces/useBasicWorkspaceLogic'
 import { useWorkspaceModelSelection } from '../../composables/workspaces/useWorkspaceModelSelection'
-import { quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState'
+import { hasTestVariantOutput, quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState'
 import QuickModelSetupCard from '../common/QuickModelSetupCard.vue'
 import { useWorkspaceTemplateSelection } from '../../composables/workspaces/useWorkspaceTemplateSelection'
 import { useEvaluationHandler } from '../../composables/prompt/useEvaluationHandler'
@@ -587,7 +589,11 @@ const logic = useBasicWorkspaceLogic({
 const modelSelection = useWorkspaceModelSelection(services, session)
 const inputPanelRef = ref<{ focusInput?: () => void } | null>(null)
 const showQuickModelSetup = computed(
-    () => modelSelection.modelsLoaded.value && modelSelection.textModelOptions.value.length === 0 && !quickModelSetupDismissed.value
+    () =>
+        modelSelection.modelsLoaded.value &&
+        modelSelection.textModelOptions.value.length === 0 &&
+        !quickModelSetupDismissed.value &&
+        !hasTestVariantOutput(session.testVariantResults)
 )
 const handleQuickModelConfigured = async () => {
     await modelSelection.refreshTextModels()

@@ -1,6 +1,7 @@
 <template>
   <section ref="layoutRoot" :tabindex="compact ? 0 : undefined" class="test-workspace-layout" :class="{ 'test-workspace-layout--compact test-results-scroll': compact }"
     @scroll.passive="compact && emit('scroll', $event)">
+      <slot v-if="!compact" name="banner" />
       <div v-if="compact" class="test-plan-heading">
         <strong>{{ t('workspace.testPlan') }}</strong>
         <div class="test-plan-actions">

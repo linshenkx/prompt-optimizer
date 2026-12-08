@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import QuickModelSetupCard from '../../../src/components/common/QuickModelSetupCard.vue'
 import {
+  hasTestVariantOutput,
   quickModelSetupDismissed,
   resetQuickModelSetupDismissed,
 } from '../../../src/composables/model/useQuickModelSetupState'
@@ -179,5 +180,24 @@ describe('QuickModelSetupCard', () => {
     await wrapper.find('[data-testid="quick-model-setup-dismiss"]').trigger('click')
     expect(quickModelSetupDismissed.value).toBe(true)
     expect(wrapper.emitted('dismiss')).toHaveLength(1)
+  })
+
+  it('renders single docked setup card without workflow card and detects active test output', () => {
+    const wrapper = mount(QuickModelSetupCard, {
+      props: { docked: true },
+      global: {
+        provide: {
+          services: ref({ modelManager: {}, llmService: {} }),
+          notifyTextModelsUpdated: vi.fn(),
+        },
+      },
+    })
+
+    expect(wrapper.find('.quick-model-setup--docked').exists()).toBe(true)
+    expect(wrapper.find('.quick-model-setup__workflow-card').exists()).toBe(false)
+    expect(hasTestVariantOutput({ a: { result: '', reasoning: '' }, b: { result: '  ' } })).toBe(false)
+    expect(hasTestVariantOutput({ a: { result: '<h1>Preview</h1>' } })).toBe(true)
+    expect(hasTestVariantOutput({ a: { status: 'running' } })).toBe(true)
+    expect(hasTestVariantOutput({ a: { requestPrompt: '' } })).toBe(true)
   })
 })

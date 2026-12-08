@@ -153,14 +153,16 @@
   </OptimizeWorkspaceLayout>
             </template>
             <template #right>
-                <QuickModelSetupCard
-                    v-if="!isCompact && showQuickModelSetup"
-                    @configured="handleQuickModelConfigured"
-                    @open-model-manager="handleOpenModelManager"
-                />
-                <VariantTestWorkspaceLayout v-show="isCompact || !showQuickModelSetup" ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
+                <VariantTestWorkspaceLayout ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
     :variants="mobileVariants" @run-all="runAllVariants"
     @scroll="rememberTestScroll">
+    <template v-if="!isCompact && showQuickModelSetup" #banner>
+      <QuickModelSetupCard
+        docked
+        @configured="handleQuickModelConfigured"
+        @open-model-manager="handleOpenModelManager"
+      />
+    </template>
     <template #input><ConversationTestPanel :compact="isCompact"
                         ref="testAreaPanelRef"
                         mode="variables-only"
@@ -514,7 +516,7 @@ import { useTemporaryVariables } from '../../composables/variable/useTemporaryVa
 import { useCompareRoleConfig, useEvaluationHandler, provideEvaluation, provideProContext, buildCompareEvaluationPayload, useTestSourceAreaFeedback, useTestVariantSourceFeedback } from '../../composables/prompt'
 import { useLocalPromptPreviewPanel } from '../../composables/prompt/useLocalPromptPreviewPanel'
 import { useWorkspaceModelSelection } from '../../composables/workspaces/useWorkspaceModelSelection'
-import { quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState'
+import { hasTestVariantOutput, quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState'
 import QuickModelSetupCard from '../common/QuickModelSetupCard.vue'
 import { useWorkspaceTemplateSelection } from '../../composables/workspaces/useWorkspaceTemplateSelection'
 import { OptionAccessors } from '../../utils/data-transformer'
@@ -820,7 +822,11 @@ const handleOpenPromptPreview = () => {
 // ✨ 新增：直接使用 session store 管理模型和模板选择
 const modelSelection = useWorkspaceModelSelection(servicesRef, proMultiSession)
 const showQuickModelSetup = computed(
-    () => modelSelection.modelsLoaded.value && modelSelection.textModelOptions.value.length === 0 && !quickModelSetupDismissed.value
+    () =>
+        modelSelection.modelsLoaded.value &&
+        modelSelection.textModelOptions.value.length === 0 &&
+        !quickModelSetupDismissed.value &&
+        !hasTestVariantOutput(proMultiSession.testVariantResults)
 )
 const handleQuickModelConfigured = async () => {
     await modelSelection.refreshTextModels()

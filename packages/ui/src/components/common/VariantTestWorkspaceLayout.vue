@@ -1,6 +1,7 @@
 <template>
   <TestWorkspaceLayout ref="layoutRef" :compact="compact" :config-expanded="configExpanded" :running="running" :has-results="variants.some(item => item.hasPromptSnapshot)" @update:config-expanded="$emit('update:configExpanded', $event)"
     @scroll="$emit('scroll', $event)">
+    <template v-if="$slots.banner" #banner><slot name="banner" /></template>
     <template #input><slot name="input" /></template>
     <template #global-controls><slot name="global-controls" /></template>
     <template #variant-controls><slot name="variant-controls" /></template>

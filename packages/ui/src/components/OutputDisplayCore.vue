@@ -10,7 +10,7 @@
     <NFlex class="output-display-stack" vertical>
       <div v-if="isStreaming || loading" class="ui-stream-bar output-streaming-bar" aria-hidden="true" />
       <!-- 统一顶层工具栏 -->
-      <NFlex ref="toolbarRef" v-if="showToolbar && hasToolbar && (!fitContent || hasContent || hasReasoning)" class="output-display-toolbar" :class="{ 'output-display-toolbar--narrow': foldViewControls }" justify="space-between" align="center" :wrap="!foldViewControls" :size="foldViewControls ? [4, 4] : [8, 6]">
+      <NFlex ref="toolbarRef" v-if="showToolbar && hasToolbar && (!fitContent || hasContent || hasReasoning)" class="output-display-toolbar" :class="{ 'output-display-toolbar--narrow': foldViewControls }" justify="space-between" align="center" :wrap="true" :size="foldViewControls ? [4, 4] : [8, 6]">
         <!-- 左侧：视图控制按钮组 -->
         <NDropdown v-if="foldViewControls" trigger="click" :options="[
           { key: 'render', label: t('common.preview') },
@@ -53,7 +53,7 @@
         </div>
         
         <!-- 右侧：操作按钮 -->
-        <NFlex align="center" :wrap="!foldViewControls" :size="foldViewControls ? 2 : 4" class="output-toolbar-actions">
+        <NFlex align="center" :wrap="true" :size="foldViewControls ? 2 : 4" class="output-toolbar-actions">
           <slot name="toolbar-right-extra"></slot>
           <NDropdown v-if="foldActionControls && (isActionEnabled('copy') || isActionEnabled('favorite'))" trigger="click"
             :options="compactActionOptions" @select="handleCompactAction">
@@ -428,13 +428,11 @@ const testId = computed(() => props.testId || undefined)
 const toolbarRef = ref<HTMLElement>()
 const { width: toolbarWidth } = useElementSize(toolbarRef)
 // The same output can fill a phone or occupy one narrow comparison column.
-// Fold gracefully when measured width is narrow (> 0 avoids folding in jsdom tests).
+// Keep desktop copy/action buttons directly accessible; only flow/mobile mode folds actions into a menu.
 const foldViewControls = computed(() =>
   props.fitContent ? toolbarWidth.value < 320 : toolbarWidth.value > 0 && toolbarWidth.value < 235
 )
-const foldActionControls = computed(() =>
-  props.fitContent ? toolbarWidth.value < 400 : toolbarWidth.value > 0 && toolbarWidth.value < 285
-)
+const foldActionControls = computed(() => props.fitContent && toolbarWidth.value < 400)
 
 // 事件定义
 const emit = defineEmits<{
@@ -955,6 +953,24 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
   height: 24px;
   min-width: 24px;
   padding: 0;
+}
+
+.output-display-toolbar--narrow .output-copy-split-button {
+  height: 24px;
+}
+
+.output-display-toolbar--narrow .output-copy-split-button :deep(.n-button.output-copy-split-primary) {
+  height: 24px;
+  width: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+}
+
+.output-display-toolbar--narrow .output-copy-split-button :deep(.n-button.output-copy-split-menu) {
+  height: 24px;
+  width: 18px;
+  min-width: 18px;
+  padding: 0 2px;
 }
 
 .output-reasoning-section {

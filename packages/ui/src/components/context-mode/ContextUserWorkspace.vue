@@ -176,14 +176,16 @@
   </OptimizeWorkspaceLayout>
             </template>
             <template #right>
-                <QuickModelSetupCard
-                    v-if="!isCompact && showQuickModelSetup"
-                    @configured="handleQuickModelConfigured"
-                    @open-model-manager="handleOpenModelManager"
-                />
-                <VariantTestWorkspaceLayout v-show="isCompact || !showQuickModelSetup" ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
+                <VariantTestWorkspaceLayout ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
     :variants="mobileVariants" @run-all="runAllVariants"
     @scroll="rememberTestScroll">
+    <template v-if="!isCompact && showQuickModelSetup" #banner>
+      <QuickModelSetupCard
+        docked
+        @configured="handleQuickModelConfigured"
+        @open-model-manager="handleOpenModelManager"
+      />
+    </template>
     <template #input><ContextUserTestPanel :compact="isCompact"
                         ref="testAreaPanelRef"
                         mode="variables-only"
@@ -563,7 +565,7 @@ import {
     type TestVariantId,
 } from '../../stores/session/useProVariableSession';
 import { useWorkspaceModelSelection } from '../../composables/workspaces/useWorkspaceModelSelection';
-import { quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState';
+import { hasTestVariantOutput, quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState';
 import QuickModelSetupCard from '../common/QuickModelSetupCard.vue';
 import { useWorkspaceTemplateSelection } from '../../composables/workspaces/useWorkspaceTemplateSelection';
 import { OptionAccessors } from '../../utils/data-transformer';
@@ -829,7 +831,11 @@ onUnmounted(() => {
 const modelSelection = useWorkspaceModelSelection(servicesRef, proVariableSession)
 const inputPanelRef = ref<{ focusInput?: () => void } | null>(null)
 const showQuickModelSetup = computed(
-    () => modelSelection.modelsLoaded.value && modelSelection.textModelOptions.value.length === 0 && !quickModelSetupDismissed.value
+    () =>
+        modelSelection.modelsLoaded.value &&
+        modelSelection.textModelOptions.value.length === 0 &&
+        !quickModelSetupDismissed.value &&
+        !hasTestVariantOutput(proVariableSession.testVariantResults)
 )
 const handleQuickModelConfigured = async () => {
     await modelSelection.refreshTextModels()

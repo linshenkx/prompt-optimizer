@@ -33,10 +33,11 @@
       <QuickModelSetupCard
         v-if="showQuickModelSetup"
         :compact="isCompact"
+        :docked="!isCompact"
         @configured="handleQuickModelConfigured"
         @open-model-manager="openModelManager('text')"
       />
-      <div v-show="!showQuickModelSetup" class="arena-scrollbar-shell">
+      <div class="arena-scrollbar-shell">
       <NScrollbar
         ref="columnsScrollbar"
         class="arena-scrollbar"
@@ -133,12 +134,26 @@ const { t } = useI18n()
 const toast = useToast()
 const { isCompact } = useWorkspaceLayout()
 const configsLoaded = ref(false)
+const hasArenaOutput = computed(() =>
+  session.state.contestants.some((c) => {
+    const result = session.state.results[c.id]
+    return Boolean(
+      session.busy(c.id) ||
+        result?.output.result?.trim() ||
+        result?.output.reasoning?.trim() ||
+        result?.images.length ||
+        result?.error,
+    )
+  }),
+)
 const showQuickModelSetup = computed(
   () =>
     configsLoaded.value &&
     models.textOptions.value.length === 0 &&
     session.configurations.image.length === 0 &&
-    !quickModelSetupDismissed.value,
+    !quickModelSetupDismissed.value &&
+    !session.running &&
+    !hasArenaOutput.value,
 )
 const router = inject(routerKey, null)
 const showGardenImport = ref(false)
@@ -233,8 +248,8 @@ defineExpose({ isUpdateBusy: () => session.running || uploading.value })
 .input-images { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; overflow-x: auto; }
 .input-image { flex-shrink: 0; }
 .image-actions { display: flex; justify-content: space-between; }
-.arena-comparison { display: flex; flex: 1; min-height: 260px; min-width: 0; }
-.arena-scrollbar-shell { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+.arena-comparison { display: flex; flex-direction: column; gap: var(--ui-space-3); flex: 1; min-height: 260px; min-width: 0; }
+.arena-scrollbar-shell { display: flex; flex: 1; min-width: 0; min-height: 200px; }
 .arena-comparison :deep(.arena-scrollbar) { flex: 1; min-width: 0; min-height: 0; height: 100%; }
 .arena-comparison :deep(.arena-scroll-container) { overflow-y: hidden; }
 .arena-comparison :deep(.arena-scroll-content) {

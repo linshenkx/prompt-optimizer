@@ -1,7 +1,10 @@
 <template>
   <section
     class="quick-model-setup"
-    :class="{ 'quick-model-setup--compact': compact }"
+    :class="{
+      'quick-model-setup--compact': compact,
+      'quick-model-setup--docked': docked && !compact,
+    }"
     data-testid="quick-model-setup-card"
     :aria-label="t('modelManager.quickSetup.title')"
   >
@@ -74,7 +77,7 @@
           <NInput
             v-model:value="apiKey"
             class="quick-model-setup__key-input"
-            :size="compact ? 'medium' : 'large'"
+            :size="compact || docked ? 'medium' : 'large'"
             :input-props="apiKeyInputProps"
             type="password"
             show-password-on="click"
@@ -87,7 +90,7 @@
           <NButton
             type="primary"
             class="quick-model-setup__submit"
-            :size="compact ? 'medium' : 'large'"
+            :size="compact || docked ? 'medium' : 'large'"
             :block="compact"
             :loading="verifying"
             :disabled="!canSubmit || submitting"
@@ -139,8 +142,8 @@
       </footer>
     </div>
 
-    <!-- Bottom Studio Card (desktop): mirrors left workspace rhythm and explains what unlocks -->
-    <div v-if="!compact" class="quick-model-setup__card quick-model-setup__workflow-card">
+    <!-- Bottom Studio Card (full standalone desktop mode only) -->
+    <div v-if="!compact && !docked" class="quick-model-setup__card quick-model-setup__workflow-card">
       <div class="quick-model-setup__workflow-head">
         <span class="quick-model-setup__workflow-title">
           {{ t('modelManager.quickSetup.workflowTitle') }}
@@ -204,10 +207,12 @@ const DEEPSEEK_DEFAULT_BASE_URL = 'https://api.deepseek.com'
 
 interface Props {
   compact?: boolean
+  docked?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
   compact: false,
+  docked: false,
 })
 
 const emit = defineEmits<{
@@ -426,6 +431,42 @@ const handleKeydown = (event: KeyboardEvent) => {
   height: auto;
   margin-bottom: var(--ui-space-2);
   container-type: normal;
+}
+
+.quick-model-setup--docked {
+  height: auto;
+  flex: none;
+}
+
+.quick-model-setup--docked .quick-model-setup__setup-card {
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4);
+}
+
+.quick-model-setup--docked .quick-model-setup__title {
+  font-size: var(--ui-text-md);
+}
+
+.quick-model-setup--docked .quick-model-setup__reasons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-2) var(--ui-space-4);
+}
+
+@container (max-width: 560px) {
+  .quick-model-setup--docked .quick-model-setup__reasons {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}
+
+.quick-model-setup--docked .quick-model-setup__desc {
+  font-size: var(--ui-text-xs);
+  line-height: 1.45;
+}
+
+.quick-model-setup--docked .quick-model-setup__footer {
+  padding-top: var(--ui-space-2);
 }
 
 .quick-model-setup__card {
