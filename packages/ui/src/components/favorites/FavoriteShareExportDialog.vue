@@ -7,44 +7,41 @@
     :mask-closable="!exporting"
     @update:show="handleShowUpdate"
   >
-    <NSpace vertical :size="16">
+    <div class="favorite-share-export-dialog">
       <NAlert type="info" :show-icon="false">
         {{ t('favorites.share.hint') }}
       </NAlert>
 
       <div class="favorite-share-export-dialog__body">
-        <div class="favorite-share-export-dialog__controls">
-          <NCard size="small" :title="t('favorites.share.sectionsTitle')" :segmented="{ content: true }">
-            <NSpace vertical :size="12">
-              <div class="favorite-share-export-dialog__fixed-list">
-                <NTag
-                  v-for="section in fixedSectionLabels"
-                  :key="section"
-                  size="small"
-                  round
-                  :bordered="false"
-                >
-                  {{ section }}
-                </NTag>
-              </div>
-              <NText depth="3">
-                {{ t('favorites.share.fixedSectionsHint') }}
-              </NText>
-              <div class="favorite-share-export-dialog__section-grid">
-                <NCheckbox v-model:checked="sections.examples">
-                  {{ t('favorites.share.sections.examples') }}
-                </NCheckbox>
-                <NCheckbox v-model:checked="sections.versions">
-                  {{ t('favorites.share.sections.versions') }}
-                </NCheckbox>
-              </div>
-            </NSpace>
-          </NCard>
-
-        </div>
+        <NCard class="favorite-share-export-dialog__card" size="small" :title="t('favorites.share.sectionsTitle')" :segmented="{ content: true }">
+          <NSpace vertical :size="12">
+            <div class="favorite-share-export-dialog__fixed-list">
+              <NTag
+                v-for="section in fixedSectionLabels"
+                :key="section"
+                size="small"
+                round
+                :bordered="false"
+              >
+                {{ section }}
+              </NTag>
+            </div>
+            <NText depth="3">
+              {{ t('favorites.share.fixedSectionsHint') }}
+            </NText>
+            <div class="favorite-share-export-dialog__section-grid">
+              <NCheckbox v-model:checked="sections.examples">
+                {{ t('favorites.share.sections.examples') }}
+              </NCheckbox>
+              <NCheckbox v-model:checked="sections.versions">
+                {{ t('favorites.share.sections.versions') }}
+              </NCheckbox>
+            </div>
+          </NSpace>
+        </NCard>
 
         <NCard
-          class="favorite-share-export-dialog__preview-card"
+          class="favorite-share-export-dialog__card favorite-share-export-dialog__preview-card"
           size="small"
           :segmented="{ content: true }"
         >
@@ -86,6 +83,7 @@
               v-else-if="previewFormat === 'html' && previewHtml"
               class="favorite-share-export-dialog__preview-frame"
               data-testid="favorite-share-preview-html"
+              :title="t('favorites.share.previewTitle')"
               sandbox="allow-scripts"
               :srcdoc="previewHtml"
             />
@@ -104,9 +102,9 @@
         </NCard>
       </div>
 
-      <NSpace justify="space-between" align="center" wrap>
+      <div class="favorite-share-export-dialog__footer">
         <NText depth="3">{{ t('favorites.share.originalFileHint') }}</NText>
-        <NSpace :size="8">
+        <div class="favorite-share-export-dialog__actions">
           <NButton :disabled="exporting" @click="handleShowUpdate(false)">
             {{ t('favorites.share.cancel') }}
           </NButton>
@@ -128,9 +126,9 @@
           >
             {{ t('favorites.share.exportHtml') }}
           </NButton>
-        </NSpace>
-      </NSpace>
-    </NSpace>
+        </div>
+      </div>
+    </div>
   </NModal>
 </template>
 
@@ -446,87 +444,110 @@ const handleExport = async (format: 'html' | 'png') => {
 </script>
 
 <style scoped>
+.favorite-share-export-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-4);
+  overflow-wrap: anywhere;
+}
+
 .favorite-share-export-dialog__body {
   display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ui-space-4);
 }
 
-.favorite-share-export-dialog__controls {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.favorite-share-export-dialog__card {
+  min-width: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
 }
 
-.favorite-share-export-dialog__fixed-list {
+.favorite-share-export-dialog__fixed-list,
+.favorite-share-export-dialog__actions,
+.favorite-share-export-dialog__footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: var(--ui-space-2);
 }
 
 .favorite-share-export-dialog__section-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
-}
-
-.favorite-share-export-dialog__preview-card {
-  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-subtle);
 }
 
 .favorite-share-export-dialog__preview-stage {
-  min-height: 520px;
-  max-height: min(68vh, 680px);
+  height: clamp(18rem, 62vh, 42rem);
   overflow: auto;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background:
-    linear-gradient(45deg, rgba(148, 163, 184, 0.12) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(148, 163, 184, 0.12) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.12) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.12) 75%);
-  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
-  background-size: 20px 20px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-muted);
 }
 
-.favorite-share-export-dialog__preview-state {
-  min-height: 520px;
+.favorite-share-export-dialog__preview-state,
+.favorite-share-export-dialog__preview-stage > :deep(.n-empty) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  height: 100%;
+  gap: var(--ui-space-2);
 }
 
 .favorite-share-export-dialog__preview-frame {
   display: block;
   width: 100%;
-  height: min(68vh, 680px);
-  min-height: 520px;
+  height: 100%;
   border: 0;
-  background: #fff;
+  background: var(--ui-surface);
 }
 
 .favorite-share-export-dialog__preview-image {
   display: block;
   width: min(100%, 860px);
-  margin: 0 auto;
+  margin-inline: auto;
 }
 
 .favorite-share-export-dialog__preview-hint {
   display: block;
-  margin-top: 10px;
+  margin-top: var(--ui-space-2);
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-sm);
+}
+
+.favorite-share-export-dialog__footer {
+  justify-content: space-between;
+  padding-top: var(--ui-space-3);
+  border-top: 1px solid var(--ui-divider);
+}
+
+.favorite-share-export-dialog__actions {
+  justify-content: flex-end;
+  margin-inline-start: auto;
 }
 
 @media (max-width: 900px) {
   .favorite-share-export-dialog__body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-space-3);
+  }
+}
+
+@media (max-width: 600px) {
+  .favorite-share-export-dialog__preview-card :deep(.n-card-header) {
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
   }
 
-  .favorite-share-export-dialog__preview-stage,
-  .favorite-share-export-dialog__preview-state,
-  .favorite-share-export-dialog__preview-frame {
-    min-height: 360px;
+  .favorite-share-export-dialog__preview-stage {
+    height: clamp(14rem, 48vh, 26rem);
   }
 }
 </style>

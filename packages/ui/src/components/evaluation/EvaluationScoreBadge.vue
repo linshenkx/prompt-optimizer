@@ -351,16 +351,16 @@ const handleApplyPatch = (payload: { operation: PatchOperation }) => {
 
 .evaluation-score-badge-btn--interactive:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--ui-shadow-control);
 }
 
 .evaluation-score-badge-btn--interactive:not(:disabled):active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+  box-shadow: none;
 }
 
 .evaluation-score-badge-btn--interactive:not(:disabled):focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
 

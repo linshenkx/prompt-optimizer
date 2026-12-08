@@ -393,11 +393,11 @@ const handleApplyPatch = (operation: PatchOperation) => {
 }
 
 .score-header-button:hover {
-  background: rgba(128, 128, 128, 0.06);
+  background: var(--ui-surface-hover);
 }
 
 .score-header-button:focus-visible {
-  outline: 2px solid var(--n-primary-color);
+  outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
 
@@ -457,7 +457,7 @@ const handleApplyPatch = (operation: PatchOperation) => {
   font-size: 12px;
   font-weight: 500;
   word-break: break-word;
-  color: var(--n-text-color);
+  color: var(--ui-text-1);
 }
 
 .patch-diff-inline {
@@ -489,11 +489,11 @@ const handleApplyPatch = (operation: PatchOperation) => {
   text-align: left;
 }
 
-.feedback-editor-card :deep(.n-card__header) {
+.feedback-editor-card :deep(.n-card-header) {
   padding: 8px 10px 6px;
 }
 
-.feedback-editor-card :deep(.n-card__content) {
+.feedback-editor-card :deep(.n-card-content) {
   padding: 0 10px 10px;
 }
 

@@ -11,7 +11,7 @@
   >
     <template #empty>
       <NSpace vertical align="center" class="py-4">
-        <NText class="text-center text-gray-500">{{ t('template.noAvailableTemplates') }}</NText>
+        <NText depth="3" class="text-center">{{ t('template.noAvailableTemplates') }}</NText>
         <NButton 
           type="tertiary" 
           size="small" 

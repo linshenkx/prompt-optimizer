@@ -193,8 +193,8 @@
                 wrap-lines
                 class="prose-sm max-w-none px-3 py-2"
               />
-              <NSpace v-else-if="isStreaming" class="text-gray-500 text-sm italic px-3 py-2">
-                <NText>{{ t('common.generatingReasoning') }}</NText>
+              <NSpace v-else-if="isStreaming" class="text-sm italic px-3 py-2">
+                <NText depth="3">{{ t('common.generatingReasoning') }}</NText>
               </NSpace>
             </NScrollbar>
           </NCollapseItem>

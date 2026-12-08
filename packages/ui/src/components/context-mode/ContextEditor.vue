@@ -336,13 +336,11 @@
                     @keydown.enter="saveVariable"
                 />
                 <NText
-                    depth="3"
-                    class="text-xs mt-1"
+                    type="error"
+                    class="block text-xs mt-1"
                     v-if="isPredefinedVariable(variableEditState.name)"
                 >
-                    <span class="text-red-500">{{
-                        t("contextEditor.predefinedVariableWarning")
-                    }}</span>
+                    {{ t("contextEditor.predefinedVariableWarning") }}
                 </NText>
             </div>
 

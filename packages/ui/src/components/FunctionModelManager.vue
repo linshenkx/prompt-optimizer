@@ -1,52 +1,41 @@
 <template>
   <div class="function-model-manager" :class="{ 'function-model-manager--compact': isCompact }">
-    <NSpace vertical :size="12">
-      <NText depth="3" class="section-hint">
-        {{ t('functionModel.introHint') }}
-      </NText>
-      <NCard v-for="role in roles" :key="role.key" embedded size="small" :bordered="false" class="function-config-card">
-        <template #header>
-          <NSpace justify="space-between" align="center" :size="8" class="section-header">
-            <NText strong>{{ t('functionModel.' + role.key) }}</NText>
-            <NTag v-if="!isCompact" size="small" type="default" round :bordered="false">
-              {{ t('modelManager.textModels') }}
-            </NTag>
-          </NSpace>
-        </template>
-
-        <NSpace vertical :size="12" class="config-section">
-          <NText depth="3" class="section-hint">
-            {{ t('functionModel.' + role.key + 'Hint') }}
-          </NText>
-          <NText v-if="!role.available" type="warning" class="section-hint">
-            {{ t('functionModel.' + role.key + 'Unavailable') }}
-          </NText>
-
-          <div class="model-select-row">
-            <TextModelSelector
-              :data-testid="'function-' + role.key"
-              :model-value="role.model"
-              :options="modelOptions"
-              :placeholder="role.key === 'evaluationModel' ? t('functionModel.evaluationModelPlaceholder') : t('model.select.placeholder')"
-              size="medium"
-              :clearable="role.key === 'evaluationModel'"
-              :clear-label="t('model.selector.followDefault')"
-              @focus="refreshModels"
-              @config="handleOpenModelManager"
-              @update:model-value="value => saveSelection(role.save, value)"
-            />
-          </div>
-        </NSpace>
-      </NCard>
-
-    </NSpace>
+    <p class="section-hint">{{ t('functionModel.introHint') }}</p>
+    <section v-for="role in roles" :key="role.key" class="function-config-card">
+      <div class="config-copy">
+        <div class="config-heading">
+          <h3>{{ t('functionModel.' + role.key) }}</h3>
+          <NTag v-if="!isCompact" size="small" :bordered="false">
+            {{ t('modelManager.textModels') }}
+          </NTag>
+        </div>
+        <p class="section-hint">{{ t('functionModel.' + role.key + 'Hint') }}</p>
+        <p v-if="!role.available" class="section-hint section-warning">
+          {{ t('functionModel.' + role.key + 'Unavailable') }}
+        </p>
+      </div>
+      <div class="model-select-row">
+        <TextModelSelector
+          :data-testid="'function-' + role.key"
+          :model-value="role.model"
+          :options="modelOptions"
+          :placeholder="role.key === 'evaluationModel' ? t('functionModel.evaluationModelPlaceholder') : t('model.select.placeholder')"
+          size="medium"
+          :clearable="role.key === 'evaluationModel'"
+          :clear-label="t('model.selector.followDefault')"
+          @focus="refreshModels"
+          @config="handleOpenModelManager"
+          @update:model-value="value => saveSelection(role.save, value)"
+        />
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NCard, NSpace, NTag, NText } from 'naive-ui'
+import { NTag } from 'naive-ui'
 import TextModelSelector from './TextModelSelector.vue'
 import { useFunctionModelManager } from '../composables/model/useFunctionModelManager'
 import { DataTransformer } from '../utils/data-transformer'
@@ -188,35 +177,65 @@ defineExpose({ refresh })
 
 <style scoped>
 .function-model-manager {
-  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-3);
+  container-type: inline-size;
 }
 
 .function-config-card {
-  border-radius: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
 }
 
-.config-section {
+.config-copy {
+  display: grid;
+  gap: var(--ui-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.config-heading {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
 }
 
-.section-header {
-  width: 100%;
+.config-heading h3 {
+  margin: 0;
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-base);
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 .section-hint {
-  font-size: 12px;
+  margin: 0;
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-sm);
+  line-height: 1.5;
+}
+
+.section-warning {
+  color: var(--ui-warning);
 }
 
 .model-select-row {
-  width: 100%;
   min-width: 0;
-  max-width: 300px;
 }
-.function-model-manager--compact .function-config-card { border-radius: 12px; }
-.function-model-manager--compact .function-config-card :deep(> .n-card-header) { padding: 12px 12px 0; }
-.function-model-manager--compact .function-config-card :deep(> .n-card-content) { padding: 8px 12px 12px; }
-.function-model-manager--compact .section-hint { line-height: 1.6; }
-.function-model-manager--compact .model-select-row { max-width: none; }
+
+@container (min-width: 36rem) {
+  .function-model-manager:not(.function-model-manager--compact) .function-config-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+    gap: var(--ui-space-4);
+    padding: var(--ui-space-4);
+  }
+}
 </style>

@@ -31,12 +31,12 @@
                         {{ format.name }}
                     </NButton>
                 </NSpace>
-                <p class="text-xs text-gray-500 mt-2">
+                <NText depth="3" class="block text-xs mt-2">
                     {{
                         importFormats.find((f) => f.id === selectedImportFormat)
                             ?.description
                     }}
-                </p>
+                </NText>
             </div>
 
             <!-- 文件上传 -->
@@ -74,9 +74,9 @@
                 class="font-mono text-sm"
             />
 
-            <div v-if="importError" class="text-sm text-red-500 mt-2">
+            <NText v-if="importError" type="error" class="block text-sm mt-2">
                 {{ importError }}
-            </div>
+            </NText>
         </template>
 
         <template #action>
@@ -129,12 +129,12 @@
                         {{ format.name }}
                     </NButton>
                 </NSpace>
-                <p class="text-xs text-gray-500 mt-2">
+                <NText depth="3" class="block text-xs mt-2">
                     {{
                         exportFormats.find((f) => f.id === selectedExportFormat)
                             ?.description
                     }}
-                </p>
+                </NText>
             </div>
 
             <!-- 导出预览 -->
@@ -149,9 +149,9 @@
                     :autosize="{ minRows: 8, maxRows: 12 }"
                     class="font-mono text-sm"
                 />
-                <div v-if="exportError" class="text-sm text-red-500 mt-2">
+                <NText v-if="exportError" type="error" class="block text-sm mt-2">
                     {{ exportError }}
-                </div>
+                </NText>
             </div>
         </template>
 

@@ -1,6 +1,6 @@
 <template>
   <section
-    class="task-stack"
+    class="storage-settings task-stack"
     data-testid="data-storage-panel"
     :aria-label="t('dataManager.tasks.manageConnection')"
     tabindex="-1"
@@ -29,7 +29,6 @@
             {{ currentRemoteConnectionLabel }}
           </NTag>
         </div>
-
       </div>
 
       <template v-if="remoteSettings.provider.kind === 'google-drive'">
@@ -63,7 +62,7 @@
             :key="field"
             class="remote-field"
           >
-            <NText>{{
+            <NText class="remote-field-label">{{
               t(
                 'dataManager.remote.' +
                   {
@@ -93,7 +92,7 @@
               @update:value="markRemoteSettingsDirty"
             />
           </div>
-          <NText depth="3">{{
+          <NText depth="3" class="remote-field-help">{{
             t('dataManager.remote.cloudflareObjectPrefix', {
               prefix: '/' + CLOUDFLARE_R2_DEFAULT_BACKUP_PREFIX,
             })
@@ -307,6 +306,8 @@
     <NText
       v-if="showRemoteListStatus"
       data-testid="remote-settings-status"
+      class="storage-status"
+      :class="{ 'storage-status--error': remoteListState === 'error' }"
       role="status"
       :type="remoteListState === 'error' ? 'error' : 'default'"
       >{{ remoteListMessage }}</NText
@@ -363,3 +364,56 @@ const {
   GOOGLE_DRIVE_DEFAULT_BACKUP_FOLDER_NAME,
 } = toRefs(useDataManagerContext())
 </script>
+
+<style scoped>
+.storage-settings {
+  gap: var(--ui-space-4);
+  overflow-wrap: anywhere;
+}
+
+.remote-connection-card,
+.cloud-maintenance,
+.storage-status {
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-subtle);
+}
+
+.remote-connection-card--failed,
+.storage-status--error {
+  background: var(--ui-error-soft);
+}
+
+.storage-status--error {
+  color: var(--ui-error);
+}
+
+.remote-field-label {
+  color: var(--ui-text-1);
+  font-weight: 500;
+}
+
+.remote-field-help {
+  color: var(--ui-text-2);
+}
+
+.remote-connection-actions {
+  padding-top: var(--ui-space-3);
+  border-top: 1px solid var(--ui-divider);
+}
+
+.storage-settings :deep(.n-button) {
+  max-width: 100%;
+  min-height: 34px;
+  height: auto;
+  white-space: normal;
+}
+
+@media (max-width: 480px) {
+  .remote-connection-main {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+</style>

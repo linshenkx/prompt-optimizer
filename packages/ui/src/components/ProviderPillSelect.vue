@@ -236,31 +236,33 @@ const toggleOverflow = () => {
   max-width: 100%;
   min-height: 32px;
   padding: 5px 13px;
-  border: 1px solid var(--n-border-color);
-  border-radius: 999px;
-  background: var(--n-color);
-  color: var(--n-text-color);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface);
+  color: var(--ui-text-2);
   cursor: pointer;
   font: inherit;
+  font-size: var(--ui-text-sm);
   line-height: 1.4;
   transition:
-    color 0.2s ease,
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    color var(--ui-duration-fast) var(--ui-ease),
+    background-color var(--ui-duration-fast) var(--ui-ease),
+    border-color var(--ui-duration-fast) var(--ui-ease),
+    box-shadow var(--ui-duration-fast) var(--ui-ease);
 }
 
-.provider-pill-select__pill:hover:not(:disabled) {
-  border-color: var(--n-border-hover-color);
-  color: var(--n-text-color-hover);
+.provider-pill-select__pill:hover:not(:disabled):not(.provider-pill-select__pill--selected) {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-surface-hover);
+  color: var(--ui-text-1);
 }
 
-.provider-pill-select__pill--icon { display: inline-flex; align-items: center; gap: 4px; }
+.provider-pill-select__pill--icon { display: inline-flex; align-items: center; gap: 5px; }
 .provider-pill-select__icon { width: 16px; height: 16px; flex: none; }
 
 .provider-pill-select__pill:focus-visible {
-  outline: none;
-  box-shadow: var(--n-box-shadow-focus);
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
 }
 
 .provider-pill-select__pill:disabled {
@@ -269,9 +271,10 @@ const toggleOverflow = () => {
 }
 
 .provider-pill-select__pill--selected {
-  border-color: var(--n-border-pressed-color);
-  background: var(--n-color-pressed);
-  color: var(--n-text-color-pressed);
+  border-color: var(--ui-primary-border);
+  background: var(--ui-primary);
+  color: var(--ui-primary-fg);
+  font-weight: 600;
 }
 
 .provider-pill-select__pill--more {
@@ -279,7 +282,7 @@ const toggleOverflow = () => {
 }
 
 .provider-pill-select__pill--overflow {
-  background: transparent;
+  background: var(--ui-surface-subtle);
 }
 
 .provider-pill-select__pill--custom .provider-pill-select__label {
@@ -297,7 +300,7 @@ const toggleOverflow = () => {
 .provider-pill-select__skeleton {
   width: 92px;
   height: 32px;
-  border-radius: 999px;
-  background: var(--n-color-disabled);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface-muted);
 }
 </style>
