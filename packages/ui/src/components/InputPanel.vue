@@ -2,22 +2,31 @@
 <template>
     <NSpace vertical :size="12" class="input-panel-stack" :class="{ 'input-panel--compact': compact }">
         <!-- 标题区域 -->
-        <NFlex class="input-panel-heading" justify="space-between" align="center" :wrap="false">
-            <NFlex class="input-panel-heading-group" align="center" :size="8">
+        <NFlex class="input-panel-heading" justify="space-between" align="center" :wrap="false" :size="8">
+            <NFlex class="input-panel-heading-group" align="center" :wrap="false" :size="6">
                 <span class="input-panel-title ui-panel-title">{{ label }}</span>
                 <!-- 🆕 帮助提示图标 -->
                 <NPopover
                     v-if="helpText"
-                    trigger="hover"
+                    :show="helpPopoverOpen"
+                    trigger="manual"
                     placement="right"
                     :show-arrow="true"
+                    @clickoutside="closeHelpPopover"
                 >
                     <template #trigger>
                         <NButton
                             text
                             size="tiny"
-                            :focusable="false"
-                            style="cursor: help; opacity: 0.6"
+                            class="input-panel-help-trigger"
+                            :aria-label="helpText"
+                            :aria-expanded="helpPopoverOpen"
+                            @mouseenter="helpPopoverOpen = true"
+                            @mouseleave="handleHelpMouseLeave"
+                            @focus="helpPopoverOpen = true"
+                            @blur="closeHelpPopover"
+                            @click="toggleHelpPopover"
+                            @keydown.esc.stop="closeHelpPopover"
                         >
                             <template #icon>
                                 <NIcon :size="16">
@@ -26,12 +35,16 @@
                             </template>
                         </NButton>
                     </template>
-                    <div style="max-width: 320px; line-height: 1.6">
+                    <div
+                        class="input-panel-help-content"
+                        @mouseenter="helpPopoverOpen = true"
+                        @mouseleave="handleHelpMouseLeave"
+                    >
                         {{ helpText }}
                     </div>
                 </NPopover>
             </NFlex>
-            <NFlex class="input-panel-heading-group input-panel-heading-actions" align="center" :size="12">
+            <NFlex class="input-panel-heading-group input-panel-heading-actions" align="center" :wrap="false" :size="4">
                 <!-- 🆕 AI提取变量按钮（带文字） -->
                 <NButton
                     v-if="enableVariableExtraction && showExtractButton"
@@ -177,7 +190,7 @@
 <script setup lang="ts">
 import OptimizationControls from './OptimizationControls.vue'
 import { CircleHelp as UiCircleHelp, MessageSquareText as UiMessageSquareText, Eye as UiEye, Maximize2 as UiMaximize2 } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useWorkspaceLayout } from '../composables/ui/useWorkspaceLayout'
 const { compactInputRows } = useWorkspaceLayout()
 
@@ -318,8 +331,64 @@ const handleVariableExtracted = (data: {
     emit("variable-extracted", data);
 };
 
+const helpPopoverOpen = ref(false)
+const helpPopoverPinned = ref(false)
+
+const toggleHelpPopover = () => {
+    helpPopoverPinned.value = !helpPopoverPinned.value
+    helpPopoverOpen.value = helpPopoverPinned.value
+}
+
+const closeHelpPopover = () => {
+    helpPopoverPinned.value = false
+    helpPopoverOpen.value = false
+}
+
+const handleHelpMouseLeave = () => {
+    if (!helpPopoverPinned.value) {
+        helpPopoverOpen.value = false
+    }
+}
+
 // 处理添加缺失变量事件
 const handleAddMissingVariable = (varName: string) => {
     emit("add-missing-variable", varName);
 };
 </script>
+
+<style scoped>
+.input-panel-heading-group {
+    min-width: 0;
+}
+
+.input-panel-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.input-panel-heading-actions {
+    flex-shrink: 0;
+}
+
+.input-panel-help-trigger {
+    cursor: help;
+    color: var(--ui-text-2);
+    border-radius: var(--ui-radius-xs);
+    flex-shrink: 0;
+}
+
+.input-panel-help-trigger:hover,
+.input-panel-help-trigger:focus-visible {
+    color: var(--ui-text-1);
+}
+
+.input-panel-help-trigger:focus-visible {
+    box-shadow: var(--ui-focus-ring);
+}
+
+.input-panel-help-content {
+    max-width: 320px;
+    line-height: 1.6;
+}
+</style>

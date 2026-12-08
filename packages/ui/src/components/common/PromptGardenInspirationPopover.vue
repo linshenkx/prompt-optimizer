@@ -7,7 +7,7 @@
     :placement="popoverPlacement"
     :flip="!isNarrowViewport"
     :show-arrow="false"
-    :style="{ padding: '0', background: 'transparent', border: 'none', boxShadow: 'none' }"
+    :style="popoverOuterStyle"
     :content-style="{ padding: '0' }"
     @clickoutside="handleClickOutside"
   >
@@ -38,7 +38,7 @@
       ref="popoverBodyRef"
       class="prompt-garden-inspiration-popover"
       :class="{ 'prompt-garden-inspiration-popover--images': isImageMode }"
-      :style="[viewport.menuStyle.value, popoverBodyShiftStyle]"
+      :style="viewport.menuStyle.value"
       :data-testid="`${rootTestId}-popover`"
       @mouseenter="handlePopoverMouseEnter"
       @mouseleave="handlePopoverMouseLeave"
@@ -425,21 +425,23 @@ const viewport = useSelectMenuViewport({
   maxHeight: 640,
   getTrigger: () => triggerRef.value?.$el ?? null,
   getMenu: () => popoverBodyRef.value,
-  getPlacement: () => (isNarrowViewport.value ? 'bottom' : 'bottom-end'),
+  getPlacement: () => (isNarrowViewport.value ? 'bottom-start' : 'bottom-end'),
 })
 const horizontalShiftPx = ref(0)
 const popoverPlacement = computed(() => {
   const layoutPlacement = viewport.layout.value?.placement
   if (isNarrowViewport.value) {
-    return layoutPlacement?.startsWith('top') ? 'top' : 'bottom'
+    return layoutPlacement?.startsWith('top') ? 'top-start' : 'bottom-start'
   }
   return layoutPlacement || 'bottom-end'
 })
-const popoverBodyShiftStyle = computed(() =>
-  horizontalShiftPx.value
-    ? { transform: `translateX(${horizontalShiftPx.value}px)` }
-    : undefined,
-)
+const popoverOuterStyle = computed(() => ({
+  padding: '0',
+  background: 'transparent',
+  border: 'none',
+  boxShadow: 'none',
+  marginLeft: horizontalShiftPx.value ? `${horizontalShiftPx.value}px` : undefined,
+}))
 const updateHorizontalClamp = () => {
   syncNarrowViewport()
   if (!popoverVisible.value || !isNarrowViewport.value || typeof window === 'undefined') {
@@ -447,18 +449,14 @@ const updateHorizontalClamp = () => {
     return
   }
   const el = popoverBodyRef.value
-  if (!el) return
-  const rect = el.getBoundingClientRect()
-  if (rect.width <= 0) return
-  const baseLeft = rect.left - horizontalShiftPx.value
-  const baseRight = rect.right - horizontalShiftPx.value
+  const triggerEl = triggerRef.value?.$el
+  if (!el || !triggerEl) return
+  const width = el.getBoundingClientRect().width
+  if (width <= 0) return
   const vw = window.innerWidth
-  const targetLeft = Math.max(8, Math.round((vw - rect.width) / 2))
-  if (baseRight > vw - 8 || baseLeft < 8) {
-    horizontalShiftPx.value = Math.round(targetLeft - baseLeft)
-  } else {
-    horizontalShiftPx.value = 0
-  }
+  const triggerLeft = triggerEl.getBoundingClientRect().left
+  const targetLeft = Math.max(8, Math.round((vw - width) / 2))
+  horizontalShiftPx.value = Math.round(targetLeft - triggerLeft)
 }
 let horizontalClampTimer: ReturnType<typeof setTimeout> | null = null
 const clearHorizontalClampTimer = () => {

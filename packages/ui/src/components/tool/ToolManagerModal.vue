@@ -121,6 +121,7 @@
                     :placeholder="defaultParametersJson"
                     class="tool-schema"
                     :status="jsonError ? 'error' : undefined"
+                    @blur="validateParametersJson"
                 />
                 <NText v-if="jsonError" type="error" class="schema-error">
                     {{ t('contextEditor.invalidJson') }}: {{ jsonError }}
@@ -277,19 +278,46 @@ const createEmptyToolTemplate = (): ToolDefinition => ({
     },
 })
 
+const parseParametersJson = (raw: string): { valid: boolean; parsed?: unknown; error: string } => {
+    if (!raw.trim()) {
+        return { valid: true, parsed: defaultParametersObject, error: '' }
+    }
+    try {
+        const parsed = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return { valid: false, error: t('contextEditor.invalidJson') }
+        }
+        return { valid: true, parsed, error: '' }
+    } catch (e) {
+        return {
+            valid: false,
+            error: e instanceof Error ? e.message : t('contextEditor.invalidJson'),
+        }
+    }
+}
+
+const validateParametersJson = () => {
+    if (!showEditor.value) {
+        jsonError.value = ''
+        return true
+    }
+    const result = parseParametersJson(parametersJson.value)
+    jsonError.value = result.valid ? '' : result.error
+    return result.valid
+}
+
+watch(parametersJson, () => {
+    if (showEditor.value) {
+        validateParametersJson()
+    }
+})
+
 // 工具验证
 const isValidTool = computed(() => {
     if (!editingTool.value) return false
     const name = editingTool.value.function?.name?.trim()
     if (!name) return false
-    try {
-        const parsed = parametersJson.value
-            ? JSON.parse(parametersJson.value)
-            : defaultParametersObject
-        return parsed && typeof parsed === 'object'
-    } catch {
-        return false
-    }
+    return parseParametersJson(parametersJson.value).valid
 })
 
 // 初始化本地副本

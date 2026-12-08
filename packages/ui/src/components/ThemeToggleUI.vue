@@ -34,12 +34,12 @@ const { themeId, availableThemes, changeTheme } = useNaiveTheme()
 
 // Theme choices share Lucide geometry and retain their identifying colors.
 const themeIcons = {
-  light: { icon: Sun, color: '#eab308' },
+  light: { icon: Sun, color: '#a16207' },
   dark: { icon: Moon, color: '#60a5fa' },
   blue: { icon: Snowflake, color: '#2563eb' },
-  classic: { icon: Palette, color: '#b08968' },
+  classic: { icon: Palette, color: '#8c5a32' },
   green: { icon: Leaf, color: '#16a34a' },
-  purple: { icon: Bot, color: '#9333ea' },
+  purple: { icon: Bot, color: '#a855f7' },
 }
 const createThemeIcon = (id: string, isColored = false) => {
   const theme = themeIcons[id as keyof typeof themeIcons]

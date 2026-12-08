@@ -253,10 +253,40 @@ const openBrandWebsite = async () => {
 }
 
 /* Long English mode names need the brand's text space at the desktop minimum.
-   The logo keeps its name/tooltip; mode selectors can use their existing wrap. */
+   The logo keeps its name/tooltip; compact spacing keeps the header single-row at 1024px. */
 @media (max-width: 1280px) {
   .nav-content:lang(en) .theme-title {
     display: none;
+  }
+}
+
+@media (max-width: 1180px) {
+  .theme-header.nav-header-enhanced {
+    padding: var(--ui-space-2) var(--ui-space-3);
+  }
+
+  .nav-primary {
+    max-width: calc(100% - 304px);
+  }
+
+  .core-navigation {
+    margin-left: var(--ui-space-2);
+    padding-left: var(--ui-space-2);
+  }
+
+  .nav-header-enhanced .nav-actions,
+  .nav-header-enhanced .nav-actions .n-flex {
+    gap: 2px !important;
+  }
+
+  .nav-header-enhanced .nav-actions .n-divider--vertical {
+    margin: 0 2px;
+  }
+
+  .nav-header-enhanced .nav-actions:lang(en) .nav-config-action,
+  .nav-header-enhanced .nav-actions:lang(en) .modal-action-group,
+  .nav-header-enhanced .nav-actions:lang(en) .page-destination-group {
+    --nav-action-width: 28px;
   }
 }
 

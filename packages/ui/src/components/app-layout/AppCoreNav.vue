@@ -182,4 +182,15 @@ const handleImageSubModeChange = (mode: ImageSubMode) => {
     background-color: var(--ui-surface-hover);
     color: var(--ui-text-1);
 }
+
+@media (max-width: 1180px) {
+    .app-core-nav {
+        gap: 4px;
+    }
+
+    .app-core-nav :deep(.nav-mode-selector .n-radio-button) {
+        padding-inline: 5px;
+        font-size: 12px;
+    }
+}
 </style>
