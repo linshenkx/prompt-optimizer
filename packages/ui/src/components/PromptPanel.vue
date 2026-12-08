@@ -262,6 +262,7 @@
                     :rows="3"
                     :autosize="{ minRows: 3, maxRows: 6 }"
                     data-testid="prompt-panel-iterate-input"
+                    @keydown="handleIterateKeydown"
                 />
             </div>
         </div>
@@ -272,6 +273,7 @@
             </NButton>
             <NButton
                 @click="submitIterate"
+                :title="iterateSubmitTitle"
                 :disabled="!iterateInput.trim() || isIterating"
                 :loading="isIterating"
                 type="primary"
@@ -293,6 +295,7 @@ import { Eye as UiEye, Check as UiCheck, RefreshCw as UiRefreshCw } from '@lucid
 import OutputPlainText from './OutputPlainText.vue'
 import { ref, computed, nextTick, watch, type PropType } from "vue";
 import { useI18n } from "vue-i18n";
+import { formatShortcutTitle, handleSubmitShortcut } from "../utils/keyboard-shortcuts";
 import { NButton, NText, NInput, NFlex, NSpace, NIcon, NSelect } from "naive-ui";
 import { useConfirmDialog } from '../composables/ui/useConfirmDialog';
 import { useToast } from '../composables/ui/useToast';
@@ -820,6 +823,16 @@ const dispatchIterate = (input: string): boolean => {
     });
 
     return true;
+};
+
+const iterateSubmitTitle = computed(() =>
+    formatShortcutTitle(t("prompt.confirmOptimize"), "submit"),
+);
+
+const handleIterateKeydown = (event: KeyboardEvent) => {
+    handleSubmitShortcut(event, submitIterate, {
+        disabled: !iterateInput.value.trim() || props.isIterating,
+    });
 };
 
 const submitIterate = () => {

@@ -23,6 +23,12 @@
             <template #left>
                 <OptimizeWorkspaceLayout ref="optimizeLayoutRef" :compact="isCompact" @scroll="rememberOptimizeScroll">
     <template #original>
+            <QuickModelSetupCard
+                v-if="isCompact && showQuickModelSetup"
+                compact
+                @configured="modelSelection.refreshTextModels"
+                @open-model-manager="handleOpenModelManager"
+            />
             <!-- 提示词输入面板 (可折叠) -->
             <CollapsibleSourceCard
                 v-model:collapsed="isInputPanelCollapsed"
@@ -170,7 +176,12 @@
   </OptimizeWorkspaceLayout>
             </template>
             <template #right>
-                <VariantTestWorkspaceLayout ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
+                <QuickModelSetupCard
+                    v-if="!isCompact && showQuickModelSetup"
+                    @configured="modelSelection.refreshTextModels"
+                    @open-model-manager="handleOpenModelManager"
+                />
+                <VariantTestWorkspaceLayout v-show="isCompact || !showQuickModelSetup" ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
     :variants="mobileVariants" @run-all="runAllVariants"
     @scroll="rememberTestScroll">
     <template #input><ContextUserTestPanel :compact="isCompact"
@@ -552,6 +563,8 @@ import {
     type TestVariantId,
 } from '../../stores/session/useProVariableSession';
 import { useWorkspaceModelSelection } from '../../composables/workspaces/useWorkspaceModelSelection';
+import { quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState';
+import QuickModelSetupCard from '../common/QuickModelSetupCard.vue';
 import { useWorkspaceTemplateSelection } from '../../composables/workspaces/useWorkspaceTemplateSelection';
 import { OptionAccessors } from '../../utils/data-transformer';
 import { useElementSize } from '@vueuse/core'
@@ -814,6 +827,9 @@ onUnmounted(() => {
 
 // ✨ 新增：直接使用 session store 管理模型和模板选择
 const modelSelection = useWorkspaceModelSelection(servicesRef, proVariableSession)
+const showQuickModelSetup = computed(
+    () => modelSelection.modelsLoaded.value && modelSelection.textModelOptions.value.length === 0 && !quickModelSetupDismissed.value
+)
 const templateSelection = useWorkspaceTemplateSelection(
     servicesRef,
     proVariableSession,

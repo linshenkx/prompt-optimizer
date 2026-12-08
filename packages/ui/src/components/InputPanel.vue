@@ -116,6 +116,7 @@
             :predefined-variable-values="predefinedVariableValues"
             @variable-extracted="handleVariableExtracted"
             @add-missing-variable="handleAddMissingVariable"
+            @submit="handleShortcutSubmit"
         />
 
         <!-- 原生输入框 (不支持变量提取) -->
@@ -124,6 +125,7 @@
             class="input-panel-primary-editor"
             :value="modelValue"
             @update:value="$emit('update:modelValue', $event)"
+            @keydown="handleInputKeydown"
             type="textarea"
             :placeholder="placeholder"
             :rows="4"
@@ -160,12 +162,13 @@
                     <NButton
                         type="primary"
                         size="medium"
+                        :title="submitShortcutTitle"
                         :data-testid="`${testIdPrefix}-optimize-button`"
                         :aria-label="compact ? buttonText : undefined"
                         :aria-busy="compact ? loading : undefined"
                         @click="$emit('submit')"
                         :loading="loading"
-                        :disabled="analyzeLoading || loading || disabled || !modelValue.trim()"
+                        :disabled="!canSubmit"
                     >
                         {{ compact ? (compactButtonText || buttonText) : loading ? loadingText : buttonText }}
                     </NButton>
@@ -203,6 +206,7 @@ import {
     NPopover,
 } from "naive-ui";
 import { useFullscreen } from '../composables/ui/useFullscreen';
+import { formatShortcutTitle, handleSubmitShortcut } from '../utils/keyboard-shortcuts';
 import FullscreenDialog from "./FullscreenDialog.vue";
 import { VariableAwareInput } from "./variable-extraction";
 
@@ -321,6 +325,25 @@ const { isFullscreen, fullscreenValue, openFullscreen } = useFullscreen(
     computed(() => props.modelValue),
     (value) => emit("update:modelValue", value),
 );
+
+const canSubmit = computed(
+    () => !props.analyzeLoading && !props.loading && !props.disabled && Boolean(props.modelValue.trim()),
+);
+
+const submitShortcutTitle = computed(() =>
+    formatShortcutTitle(props.buttonText, 'submit'),
+);
+
+const handleShortcutSubmit = () => {
+    if (!canSubmit.value) return;
+    emit('submit');
+};
+
+const handleInputKeydown = (event: KeyboardEvent) => {
+    handleSubmitShortcut(event, () => emit('submit'), {
+        disabled: !canSubmit.value,
+    });
+};
 
 // 处理变量提取事件
 const handleVariableExtracted = (data: {

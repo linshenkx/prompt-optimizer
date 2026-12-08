@@ -72,10 +72,10 @@ import { X as UiX } from '@lucide/vue'
 import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue'
 
 import { EditorView, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
-import { EditorState, Compartment } from "@codemirror/state";
+import { EditorState, Compartment, Prec } from "@codemirror/state";
 import { history, historyKeymap, defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { foldGutter, foldKeymap, indentOnInput, bracketMatching, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { closeBrackets, completionKeymap } from "@codemirror/autocomplete";
+import { closeBrackets, completionKeymap, completionStatus } from "@codemirror/autocomplete";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { lintKeymap } from "@codemirror/lint";
 
@@ -165,6 +165,8 @@ interface Emits {
     ): void;
     /** 添加缺失变量事件 */
     (e: "add-missing-variable", varName: string): void;
+    /** Submit shortcut triggered (Ctrl/Cmd+Enter) */
+    (e: "submit"): void;
 }
 
 const emit = defineEmits<Emits>();
@@ -612,6 +614,30 @@ onMounted(() => {
             rectangularSelection(),
             crosshairCursor(),
             highlightSelectionMatches(),
+            Prec.highest(
+                keymap.of([
+                    {
+                        key: "Mod-Enter",
+                        run: (view) => {
+                            if (props.readonly || view.composing || completionStatus(view.state) !== null) {
+                                return false;
+                            }
+                            emit("submit");
+                            return true;
+                        },
+                    },
+                    {
+                        key: "Ctrl-Enter",
+                        run: (view) => {
+                            if (props.readonly || view.composing || completionStatus(view.state) !== null) {
+                                return false;
+                            }
+                            emit("submit");
+                            return true;
+                        },
+                    },
+                ]),
+            ),
             keymap.of([
                 ...defaultKeymap,
                 ...searchKeymap,

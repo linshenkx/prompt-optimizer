@@ -2080,6 +2080,7 @@ const handleTextModelsUpdated = async () => {
     await refreshTextModels();
     dispatchTextModelRefreshEvents();
 };
+provide("notifyTextModelsUpdated", handleTextModelsUpdated);
 
 // 模型管理器关闭回调
 const handleModelManagerClosed = async () => {

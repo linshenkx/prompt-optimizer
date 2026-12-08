@@ -17,6 +17,12 @@
                 <OptimizeWorkspaceLayout ref="optimizeLayoutRef" :compact="isCompact"
                     @scroll="rememberOptimizeScroll">
                 <template #original>
+                <QuickModelSetupCard
+                    v-if="isCompact && showQuickModelSetup"
+                    compact
+                    @configured="modelSelection.refreshTextModels"
+                    @open-model-manager="handleOpenModelManager"
+                />
                 <!-- 输入控制区域（可折叠） -->
                 <CollapsibleSourceCard
                     v-model:collapsed="isInputPanelCollapsed"
@@ -143,7 +149,12 @@
                 </OptimizeWorkspaceLayout>
             </template>
             <template #right>
-                <TestWorkspaceLayout ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded" :running="isAnyVariantRunning" :has-results="activeVariantIds.some(id => variantResults[id].requestPrompt !== undefined)"
+                <QuickModelSetupCard
+                    v-if="!isCompact && showQuickModelSetup"
+                    @configured="modelSelection.refreshTextModels"
+                    @open-model-manager="handleOpenModelManager"
+                />
+                <TestWorkspaceLayout v-show="isCompact || !showQuickModelSetup" ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded" :running="isAnyVariantRunning" :has-results="activeVariantIds.some(id => variantResults[id].requestPrompt !== undefined)"
                     @scroll="rememberTestScroll">
                     <template #global-controls>
                     <!-- 顶部：列数与全局操作 -->
@@ -488,6 +499,8 @@ import {
 } from '../../stores/session/useBasicUserSession'
 import { useBasicWorkspaceLogic } from '../../composables/workspaces/useBasicWorkspaceLogic'
 import { useWorkspaceModelSelection } from '../../composables/workspaces/useWorkspaceModelSelection'
+import { quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState'
+import QuickModelSetupCard from '../common/QuickModelSetupCard.vue'
 import { useWorkspaceTemplateSelection } from '../../composables/workspaces/useWorkspaceTemplateSelection'
 import { useEvaluationHandler } from '../../composables/prompt/useEvaluationHandler'
 import { useCompareRoleConfig, useTestSourceAreaFeedback, useTestVariantSourceFeedback } from '../../composables/prompt'
@@ -571,6 +584,9 @@ const logic = useBasicWorkspaceLogic({
 
 // 模型选择
 const modelSelection = useWorkspaceModelSelection(services, session)
+const showQuickModelSetup = computed(
+    () => modelSelection.modelsLoaded.value && modelSelection.textModelOptions.value.length === 0 && !quickModelSetupDismissed.value
+)
 
 // 模板选择（templateType: 'userOptimize', iterateTemplateType: 'iterate'）
 const templateSelection = useWorkspaceTemplateSelection(

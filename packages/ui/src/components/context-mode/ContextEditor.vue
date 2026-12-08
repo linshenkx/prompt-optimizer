@@ -382,7 +382,7 @@
                     type="textarea"
                     :placeholder="t('contextEditor.variableValuePlaceholder')"
                     :autosize="{ minRows: 3, maxRows: 8 }"
-                    @keydown.ctrl.enter="saveVariable"
+                    @keydown="handleVariableValueKeydown"
                 />
             </div>
         </NSpace>
@@ -470,6 +470,7 @@ import { usePerformanceMonitor } from "../../composables/performance/usePerforma
 import { useDebounceThrottle } from '../../composables/performance/useDebounceThrottle';
 import { useAccessibility } from "../../composables/accessibility/useAccessibility";
 import { useToast } from "../../composables/ui/useToast";
+import { handleSubmitShortcut } from "../../utils/keyboard-shortcuts";
 import { useTemporaryVariables } from '../../composables/variable/useTemporaryVariables';
 import { VariableAwareInput } from "../variable-extraction";
 import ImportExportDialog from './ImportExportDialog.vue';
@@ -883,6 +884,13 @@ const variableEditState = ref<{
     value: "",
     type: "temporary",
 });
+
+const handleVariableValueKeydown = (event: KeyboardEvent) => {
+    const disabled =
+        !variableEditState.value.name.trim() ||
+        isPredefinedVariable(variableEditState.value.name);
+    handleSubmitShortcut(event, saveVariable, { disabled });
+};
 
 const saveVariable = () => {
     const { isEditing, editingName, name, value, type, originalType } = variableEditState.value;

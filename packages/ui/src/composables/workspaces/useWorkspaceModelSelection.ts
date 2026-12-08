@@ -32,6 +32,7 @@ export function useWorkspaceModelSelection<T extends WorkspaceModelSessionStore>
 ) {
   const { t } = useI18n()
   const textModelOptions = ref<ModelSelectOption[]>([])
+  const modelsLoaded = ref(false)
 
   // 优化模型（双向绑定）
   const selectedOptimizeModelKey = computed<string>({
@@ -97,6 +98,7 @@ export function useWorkspaceModelSelection<T extends WorkspaceModelSessionStore>
         getProviderName: (model) => getProviderDisplayName(model.providerMeta, t),
         getModelName: (model) => getTextModelConfigDisplayName(model, t)
       })
+      modelsLoaded.value = true
 
       // 自动 fallback：如果当前选中模型不在列表中，使用第一个
       const fallback = textModelOptions.value[0]?.value || ''
@@ -123,6 +125,7 @@ export function useWorkspaceModelSelection<T extends WorkspaceModelSessionStore>
       if (token !== refreshModelToken) return
       console.error('[useWorkspaceModelSelection] refreshTextModels failed:', error instanceof Error ? error.message : String(error), error)
       textModelOptions.value = []
+      modelsLoaded.value = true
     }
   }
 
@@ -137,6 +140,7 @@ export function useWorkspaceModelSelection<T extends WorkspaceModelSessionStore>
 
   return {
     textModelOptions,
+    modelsLoaded,
     selectedOptimizeModelKey,
     selectedTestModelKey,
     selectedOptimizeModelInfo,

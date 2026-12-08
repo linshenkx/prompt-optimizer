@@ -1,0 +1,183 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { ref } from 'vue'
+import QuickModelSetupCard from '../../../src/components/common/QuickModelSetupCard.vue'
+import {
+  quickModelSetupDismissed,
+  resetQuickModelSetupDismissed,
+} from '../../../src/composables/model/useQuickModelSetupState'
+
+const toastSuccess = vi.fn()
+const toastError = vi.fn()
+
+vi.mock('vue-i18n', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-i18n')>()
+  return {
+    ...actual,
+    useI18n: () => ({
+      t: (key: string, params?: Record<string, unknown>) =>
+        params?.error ? `${key}:${String(params.error)}` : key,
+    }),
+  }
+})
+
+vi.mock('../../../src/composables/ui/useToast', () => ({
+  useToast: () => ({
+    success: toastSuccess,
+    error: toastError,
+    warning: vi.fn(),
+    info: vi.fn(),
+  }),
+}))
+
+vi.mock('../../../src/utils/open-external-url', () => ({
+  openExternalUrl: vi.fn(),
+}))
+
+const createExistingDeepseek = () => ({
+  id: 'deepseek',
+  name: 'DeepSeek',
+  enabled: false,
+  providerMeta: {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    description: 'DeepSeek',
+    requiresApiKey: true,
+    defaultBaseURL: 'https://api.deepseek.com',
+    supportsDynamicModels: true,
+    apiKeyUrl: 'https://platform.deepseek.com/api_keys',
+    connectionSchema: {
+      required: ['apiKey'],
+      optional: ['baseURL'],
+      fieldTypes: { apiKey: 'string', baseURL: 'string' },
+    },
+  },
+  modelMeta: {
+    id: 'deepseek-flash',
+    name: 'DeepSeek Flash',
+    description: 'DeepSeek Flash',
+    providerId: 'deepseek',
+    capabilities: { supportsTools: true, supportsReasoning: true, maxContextLength: 1000000 },
+    parameterDefinitions: [],
+    defaultParameterValues: { thinking_type: 'disabled' },
+  },
+  connectionConfig: {
+    baseURL: 'https://api.deepseek.com',
+    apiKey: '',
+  },
+  paramOverrides: {},
+})
+
+describe('QuickModelSetupCard', () => {
+  beforeEach(() => {
+    resetQuickModelSetupDismissed()
+    toastSuccess.mockReset()
+    toastError.mockReset()
+  })
+
+  it('verifies API key via temporary record, updates built-in deepseek in place, and notifies refresh', async () => {
+    const modelManager = {
+      getModel: vi.fn().mockResolvedValue(createExistingDeepseek()),
+      addModel: vi.fn().mockResolvedValue(undefined),
+      updateModel: vi.fn().mockResolvedValue(undefined),
+      deleteModel: vi.fn().mockResolvedValue(undefined),
+    }
+    const llmService = {
+      testConnection: vi.fn().mockResolvedValue(undefined),
+    }
+    const notifyTextModelsUpdated = vi.fn().mockResolvedValue(undefined)
+
+    const wrapper = mount(QuickModelSetupCard, {
+      global: {
+        provide: {
+          services: ref({ modelManager, llmService }),
+          notifyTextModelsUpdated,
+        },
+      },
+    })
+
+    const input = wrapper.find('[data-testid="quick-model-setup-key-input"] input')
+    await input.setValue('sk-test-123456')
+    await wrapper.find('[data-testid="quick-model-setup-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(modelManager.addModel).toHaveBeenCalledTimes(1)
+    const tempId = modelManager.addModel.mock.calls[0][0] as string
+    expect(tempId).toMatch(/^__quick_setup_deepseek_/)
+    expect(llmService.testConnection).toHaveBeenCalledWith(tempId)
+    expect(modelManager.deleteModel).toHaveBeenCalledWith(tempId)
+    expect(modelManager.updateModel).toHaveBeenCalledWith(
+      'deepseek',
+      expect.objectContaining({
+        id: 'deepseek',
+        enabled: true,
+        connectionConfig: expect.objectContaining({ apiKey: 'sk-test-123456' }),
+      }),
+    )
+    expect(notifyTextModelsUpdated).toHaveBeenCalledTimes(1)
+    expect(toastSuccess).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('configured')).toHaveLength(1)
+  })
+
+  it('shows inline error and fallback Save Anyway action when connection verification fails', async () => {
+    const modelManager = {
+      getModel: vi.fn().mockResolvedValue(createExistingDeepseek()),
+      addModel: vi.fn().mockResolvedValue(undefined),
+      updateModel: vi.fn().mockResolvedValue(undefined),
+      deleteModel: vi.fn().mockResolvedValue(undefined),
+    }
+    const llmService = {
+      testConnection: vi.fn().mockRejectedValue(new Error('401 Unauthorized')),
+    }
+    const notifyTextModelsUpdated = vi.fn().mockResolvedValue(undefined)
+
+    const wrapper = mount(QuickModelSetupCard, {
+      global: {
+        provide: {
+          services: ref({ modelManager, llmService }),
+          notifyTextModelsUpdated,
+        },
+      },
+    })
+
+    const input = wrapper.find('[data-testid="quick-model-setup-key-input"] input')
+    await input.setValue('sk-bad-key')
+    await wrapper.find('[data-testid="quick-model-setup-submit"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="quick-model-setup-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="quick-model-setup-save-anyway"]').exists()).toBe(true)
+    expect(modelManager.updateModel).not.toHaveBeenCalled()
+
+    await wrapper.find('[data-testid="quick-model-setup-save-anyway"]').trigger('click')
+    await flushPromises()
+
+    expect(modelManager.updateModel).toHaveBeenCalledWith(
+      'deepseek',
+      expect.objectContaining({
+        id: 'deepseek',
+        enabled: true,
+        connectionConfig: expect.objectContaining({ apiKey: 'sk-bad-key' }),
+      }),
+    )
+    expect(wrapper.emitted('configured')).toHaveLength(1)
+  })
+
+  it('dismisses for session and opens full model manager on secondary actions', async () => {
+    const wrapper = mount(QuickModelSetupCard, {
+      global: {
+        provide: {
+          services: ref({ modelManager: {}, llmService: {} }),
+          notifyTextModelsUpdated: vi.fn(),
+        },
+      },
+    })
+
+    await wrapper.find('[data-testid="quick-model-setup-other-models"]').trigger('click')
+    expect(wrapper.emitted('open-model-manager')).toHaveLength(1)
+
+    await wrapper.find('[data-testid="quick-model-setup-dismiss"]').trigger('click')
+    expect(quickModelSetupDismissed.value).toBe(true)
+    expect(wrapper.emitted('dismiss')).toHaveLength(1)
+  })
+})
