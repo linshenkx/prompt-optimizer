@@ -8,6 +8,7 @@
     :data-testid="testId"
   >
     <NFlex class="output-display-stack" vertical>
+      <div v-if="isStreaming || loading" class="ui-stream-bar output-streaming-bar" aria-hidden="true" />
       <!-- 统一顶层工具栏 -->
       <NFlex ref="toolbarRef" v-if="showToolbar && hasToolbar && (!fitContent || hasContent || hasReasoning)" class="output-display-toolbar" :class="{ 'output-display-toolbar--narrow': foldViewControls }" justify="space-between" align="center" :wrap="!foldViewControls" :size="foldViewControls ? [4, 4] : [8, 6]">
         <!-- 左侧：视图控制按钮组 -->
@@ -126,9 +127,20 @@
           <NButton
             v-if="enableStop !== false && liveDocument && documentPhase === 'streaming'"
             size="small"
+            quaternary
+            circle
+            class="output-stop-button"
+            :title="t('common.outputStop')"
+            :aria-label="t('common.outputStop')"
             data-testid="output-stop"
             @click="liveDocument.interrupt()"
-          >{{ t('common.outputStop') }}</NButton>
+          >
+            <template #icon>
+              <NIcon :size="12">
+                <Square fill="currentColor" />
+              </NIcon>
+            </template>
+          </NButton>
           <NButton
             v-if="isActionEnabled('fullscreen')"
             :aria-label="t('common.expand')"
@@ -147,7 +159,7 @@
       </NFlex>
 
       <!-- 推理内容区域 -->
-      <NFlex v-if="shouldShowReasoning" class="output-reasoning-section" style="flex: 0 0 auto;">
+      <NFlex v-if="shouldShowReasoning" class="output-reasoning-section" :class="{ 'output-reasoning-section--streaming': isReasoningStreaming }" style="flex: 0 0 auto;">
         <NCollapse v-model:expanded-names="reasoningExpandedNames" class="output-reasoning-collapse" style="width: 100%;">
           <NCollapseItem name="reasoning">
             <template #header>
@@ -155,10 +167,12 @@
                 <NText class="output-reasoning-title">
                   {{ t('common.reasoning') }}
                 </NText>
-                <NFlex v-if="isReasoningStreaming" align="center" :size="4" class="output-reasoning-status">
-                  <NSpin :size="12" />
-                  <NText class="text-xs">{{ t('common.generating') }}</NText>
-                </NFlex>
+                <span
+                  v-if="isReasoningStreaming"
+                  class="ui-live-dot"
+                  role="status"
+                  :aria-label="t('common.generating')"
+                />
               </NFlex>
             </template>
             
@@ -303,14 +317,14 @@
 </template>
 
 <script setup lang="ts">
-import { Ellipsis as UiEllipsis, Maximize2 as UiMaximize2, ChevronDown, Copy, Sparkles, Star } from '@lucide/vue'
+import { Ellipsis as UiEllipsis, Maximize2 as UiMaximize2, ChevronDown, Copy, Sparkles, Square, Star } from '@lucide/vue'
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount, inject, h, type Ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 
 import { useI18n } from 'vue-i18n'
 import {
   NCard, NButton, NIcon, NCollapse, NCollapseItem,
-  NInput, NSpin, NScrollbar, NFlex, NText, NSpace, NDropdown,
+  NInput, NScrollbar, NFlex, NText, NSpace, NDropdown,
   type DropdownOption
 } from 'naive-ui'
 import StudioEmptyState from './common/StudioEmptyState.vue'
@@ -896,6 +910,26 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  gap: 0 !important;
+}
+
+.output-streaming-bar {
+  margin: 0;
+}
+
+.output-stop-button {
+  flex-shrink: 0;
+  color: var(--ui-text-2);
+}
+
+.output-stop-button:hover,
+.output-stop-button:focus-visible {
+  color: var(--ui-error);
+  background: var(--ui-error-soft);
+}
+
+.output-reasoning-section--streaming {
+  border-bottom-color: var(--ui-accent-border);
 }
 
 .output-display-toolbar {
@@ -915,7 +949,7 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
   flex-shrink: 0;
 }
 
-.output-display-toolbar--narrow .output-toolbar-actions > :deep(.n-button:not([data-testid="output-stop"])),
+.output-display-toolbar--narrow .output-toolbar-actions > :deep(.n-button),
 .output-display-toolbar--narrow .output-toolbar-actions :deep(.output-evaluation-entry > .n-button) {
   width: 24px;
   height: 24px;
@@ -943,10 +977,6 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
   font-weight: 600;
   color: var(--ui-text-2);
   letter-spacing: 0.01em;
-}
-
-.output-reasoning-status {
-  color: var(--ui-accent);
 }
 
 .output-view-modes {
@@ -1012,7 +1042,7 @@ defineExpose({ resetReasoningState, forceRefreshContent, forceExitEditing, getVi
     font-size: var(--ui-text-xs);
   }
 
-  .output-toolbar-actions > :deep(.n-button:not([data-testid="output-stop"])) {
+  .output-toolbar-actions > :deep(.n-button) {
     width: 28px;
     height: 28px;
     padding: 0;

@@ -1,5 +1,5 @@
 <template>
-  <div class="test-variant-config" :data-feedback-tone="feedbackTone || undefined">
+  <div class="test-variant-config" :class="{ 'test-variant-config--running': running }" :data-feedback-tone="feedbackTone || undefined">
     <div class="test-variant-config__source">
       <span :key="feedbackKey" class="test-variant-config__letter ui-index-badge">{{ label }}</span>
       <TestPanelVersionSelect
@@ -95,8 +95,21 @@ const sourceOptions = computed(() => props.versionOptions.map(option => {
 .test-variant-config__select { min-width: 0; }
 .test-variant-config[data-feedback-tone='error'] { outline: 1px solid var(--ui-error); outline-offset: 3px; border-radius: var(--ui-radius-xs); }
 .test-variant-config[data-feedback-tone='change'] .test-variant-config__letter { animation: test-source-change 780ms var(--ui-ease); }
+.test-variant-config--running .test-variant-config__letter {
+  box-shadow: 0 0 0 2px var(--ui-accent-soft);
+  animation: test-variant-running-pulse 1.5s ease-in-out infinite;
+}
+.test-variant-config--running .test-variant-config__run {
+  color: var(--ui-accent);
+  background-color: var(--ui-accent-soft);
+}
+@keyframes test-variant-running-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px var(--ui-accent-soft); }
+  50% { box-shadow: 0 0 0 4px transparent; }
+}
 @keyframes test-source-change { 30% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
-  .test-variant-config[data-feedback-tone='change'] .test-variant-config__letter { animation: none; }
+  .test-variant-config[data-feedback-tone='change'] .test-variant-config__letter,
+  .test-variant-config--running .test-variant-config__letter { animation: none; }
 }
 </style>

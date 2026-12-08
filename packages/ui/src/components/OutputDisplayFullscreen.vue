@@ -157,4 +157,12 @@ const handleCopy = (content: string, type: 'content' | 'reasoning' | 'all') => {
   emit('copy', content, type)
 }
 
-</script> 
+</script>
+
+<style scoped>
+.output-fullscreen-layout :deep(.markdown-content) {
+  max-width: min(86ch, 100%);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 48px);
+}
+</style>
