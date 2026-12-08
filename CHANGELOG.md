@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.19.0] - 2026-12-08
+
+- EN: Redesign the entire UI around the Precision Studio 6-theme token system, add one-step zero-model DeepSeek quick setup across Basic, Context, Image, and Arena workspaces, unify `Ctrl/⌘ + Enter` submission shortcuts, move all text model connection tests to zero-persistence in-memory drafts with save-time validation, fix Chrome 88+ and password-manager input alignment edge cases, and upgrade `vue-i18n` (`11.4.27`) and `dompurify` (`3.5.1`). [Release notes](releases/v2.19.0.en.md)
+- 中文：全面升级 Precision Studio 6 套主题设计体系，新增覆盖基础、上下文、图像与竞技场的零模型一键 DeepSeek 快速配置引导，全站统一 `Ctrl/⌘ + Enter` 提交快捷键，将全部文本模型测连重构为带保存同源校验的纯内存草稿零落盘方案，修复 Chrome 88+ 与密码管理器占位偏移等细节，并升级 `vue-i18n`（`11.4.27`）与 `dompurify`（`3.5.1`）。[版本说明](releases/v2.19.0.zh-CN.md)
+
 ## [2.18.1] - 2026-12-07
 
 - EN: Fix Windows NSIS false "cannot be closed" upgrade loops and `/S` silent failures with native Win32 process checks, preserve existing installations with actionable locked-file diagnostics, refresh built-in text and image model presets (including `MiniMax-M3.1-Flash`) with legacy migrations, harden SQLite cold-start concurrency, and add native MCP server instructions. [Release notes](releases/v2.18.1.en.md)
