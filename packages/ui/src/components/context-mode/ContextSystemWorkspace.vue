@@ -14,7 +14,7 @@
                     <QuickModelSetupCard
                         v-if="isCompact && showQuickModelSetup"
                         compact
-                        @configured="modelSelection.refreshTextModels"
+                        @configured="handleQuickModelConfigured"
                         @open-model-manager="handleOpenModelManager"
                     />
                     <!-- 会话管理器 (系统模式专属，也是消息输入界面) -->
@@ -155,7 +155,7 @@
             <template #right>
                 <QuickModelSetupCard
                     v-if="!isCompact && showQuickModelSetup"
-                    @configured="modelSelection.refreshTextModels"
+                    @configured="handleQuickModelConfigured"
                     @open-model-manager="handleOpenModelManager"
                 />
                 <VariantTestWorkspaceLayout v-show="isCompact || !showQuickModelSetup" ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
@@ -466,6 +466,7 @@ import {
     watch,
     onMounted,
     onUnmounted,
+    nextTick,
     type Ref,
 } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -821,6 +822,12 @@ const modelSelection = useWorkspaceModelSelection(servicesRef, proMultiSession)
 const showQuickModelSetup = computed(
     () => modelSelection.modelsLoaded.value && modelSelection.textModelOptions.value.length === 0 && !quickModelSetupDismissed.value
 )
+const handleQuickModelConfigured = async () => {
+    await modelSelection.refreshTextModels()
+    await nextTick()
+    const editor = document.querySelector<HTMLElement>('[data-testid="pro-multi-message-card-0"] .cm-content')
+    editor?.focus({ preventScroll: true })
+}
 const templateSelection = useWorkspaceTemplateSelection(
     servicesRef,
     proMultiSession,

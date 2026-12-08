@@ -104,7 +104,10 @@ const messages = {
       "textOutput": "文本输出",
       "noOriginalResult": "暂无原始结果",
       "noOptimizedResult": "暂无优化结果",
-      "noGenerationResult": "暂无生成结果"
+      "noGenerationResult": "暂无生成结果",
+      "noImageModelTitle": "尚未配置图像模型",
+      "noImageModelDescription": "图像生成需单独配置生图模型（与文本模型分开管理）。",
+      "configureImageModel": "配置图像模型"
     },
     "upload": {
       "title": "上传参考图片",

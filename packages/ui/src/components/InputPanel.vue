@@ -101,6 +101,7 @@
         <!-- 输入框 - 使用变量感知输入框 (支持变量提取) -->
         <VariableAwareInput
             v-if="enableVariableExtraction"
+            ref="variableInputRef"
             :model-value="modelValue"
             @update:model-value="$emit('update:modelValue', $event)"
             :placeholder="placeholder"
@@ -122,6 +123,7 @@
         <!-- 原生输入框 (不支持变量提取) -->
         <NInput
             v-else
+            ref="nativeInputRef"
             class="input-panel-primary-editor"
             :value="modelValue"
             @update:value="$emit('update:modelValue', $event)"
@@ -372,6 +374,21 @@ const handleHelpMouseLeave = () => {
         helpPopoverOpen.value = false
     }
 }
+
+const variableInputRef = ref<{ focus?: () => void } | null>(null)
+const nativeInputRef = ref<{ focus?: () => void } | null>(null)
+
+const focusInput = () => {
+    if (props.enableVariableExtraction) {
+        variableInputRef.value?.focus?.();
+    } else {
+        nativeInputRef.value?.focus?.();
+    }
+};
+
+defineExpose({
+    focusInput,
+});
 
 // 处理添加缺失变量事件
 const handleAddMissingVariable = (varName: string) => {

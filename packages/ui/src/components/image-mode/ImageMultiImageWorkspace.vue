@@ -395,10 +395,22 @@
                   <StudioEmptyState
                       v-else
                       :icon="ImageIcon"
-                      :title="t('imageWorkspace.results.noGenerationResult')"
+                      :title="isImageModelListReady && imageModelOptions.length === 0 ? t('imageWorkspace.results.noImageModelTitle') : t('imageWorkspace.results.noGenerationResult')"
+                      :description="isImageModelListReady && imageModelOptions.length === 0 ? t('imageWorkspace.results.noImageModelDescription') : undefined"
                       :compact="isCompact"
                       surface="canvas"
-                  />
+                  >
+                      <template v-if="isImageModelListReady && imageModelOptions.length === 0 && appOpenModelManager" #extra>
+                          <NButton
+                              size="small"
+                              type="primary"
+                              data-testid="image-empty-configure-model"
+                              @click="appOpenModelManager('image')"
+                          >
+                              {{ t('imageWorkspace.results.configureImageModel') }}
+                          </NButton>
+                      </template>
+                  </StudioEmptyState>
                   </div>
                 </div>
               </NCard>

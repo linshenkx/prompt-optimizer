@@ -104,7 +104,10 @@ const messages = {
       "textOutput": "Text output",
       "noOriginalResult": "No original result",
       "noOptimizedResult": "No optimized result",
-      "noGenerationResult": "No generation result"
+      "noGenerationResult": "No generation result",
+      "noImageModelTitle": "No image model configured",
+      "noImageModelDescription": "Image generation requires an image model configured separately from text models.",
+      "configureImageModel": "Configure Image Model"
     },
     "upload": {
       "title": "Upload Reference Image",

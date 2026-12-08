@@ -30,6 +30,13 @@
     </NCard>
 
     <section class="arena-comparison" :aria-label="t('arena.columns')">
+      <QuickModelSetupCard
+        v-if="showQuickModelSetup"
+        :compact="isCompact"
+        @configured="handleQuickModelConfigured"
+        @open-model-manager="openModelManager('text')"
+      />
+      <div v-show="!showQuickModelSetup" class="arena-scrollbar-shell">
       <NScrollbar
         ref="columnsScrollbar"
         class="arena-scrollbar"
@@ -71,6 +78,7 @@
         </article>
       </div>
       </NScrollbar>
+      </div>
     </section>
 
     <PromptGardenImportDialog v-model:show="showGardenImport" @confirm="importGarden" />
@@ -98,8 +106,11 @@ import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import AppPreviewImageGroup from '../media/AppPreviewImageGroup.vue'
 import PromptGardenInspirationPopover from '../common/PromptGardenInspirationPopover.vue'
 import PromptGardenImportDialog from '../common/PromptGardenImportDialog.vue'
+import QuickModelSetupCard from '../common/QuickModelSetupCard.vue'
 import type { PromptGardenImportRequest } from '../../utils/prompt-garden-import'
 import { useToast } from '../../composables/ui/useToast'
+import { useWorkspaceLayout } from '../../composables/ui/useWorkspaceLayout'
+import { quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState'
 
 const session = useArenaSession()
 const models = useArenaModels()
@@ -120,6 +131,15 @@ const inheritedParameters = (c: ArenaContestant) => {
 
 const { t } = useI18n()
 const toast = useToast()
+const { isCompact } = useWorkspaceLayout()
+const configsLoaded = ref(false)
+const showQuickModelSetup = computed(
+  () =>
+    configsLoaded.value &&
+    models.textOptions.value.length === 0 &&
+    session.configurations.image.length === 0 &&
+    !quickModelSetupDismissed.value,
+)
 const router = inject(routerKey, null)
 const showGardenImport = ref(false)
 const importGarden = (request: PromptGardenImportRequest) => {
@@ -178,8 +198,23 @@ const loadImages = async () => {
     if (version === imageLoadVersion) imageCatalog.value = Object.fromEntries(entries)
   })
 }
-const refresh = () => { imageLoadVersion++; imageCatalog.value = {}; void perform(session.refreshConfigs) }
-onMounted(() => { refresh(); window.addEventListener('basic-workspace-refresh-text-models', refresh); window.addEventListener('image-workspace-refresh-image-models', refresh) })
+const refresh = async () => {
+  imageLoadVersion++
+  imageCatalog.value = {}
+  try {
+    await session.refreshConfigs()
+    configsLoaded.value = true
+  } catch (e) {
+    toast.error(translateError(e instanceof Error ? e.message : String(e)))
+  }
+}
+const handleQuickModelConfigured = async () => {
+  await refresh()
+  await nextTick()
+  const textarea = document.querySelector<HTMLTextAreaElement>('[data-testid="arena-prompt"] textarea')
+  textarea?.focus({ preventScroll: true })
+}
+onMounted(() => { void refresh(); window.addEventListener('basic-workspace-refresh-text-models', refresh); window.addEventListener('image-workspace-refresh-image-models', refresh) })
 onUnmounted(() => { imageLoadVersion++; window.removeEventListener('basic-workspace-refresh-text-models', refresh); window.removeEventListener('image-workspace-refresh-image-models', refresh) })
 
 defineExpose({ isUpdateBusy: () => session.running || uploading.value })
@@ -199,6 +234,7 @@ defineExpose({ isUpdateBusy: () => session.running || uploading.value })
 .input-image { flex-shrink: 0; }
 .image-actions { display: flex; justify-content: space-between; }
 .arena-comparison { display: flex; flex: 1; min-height: 260px; min-width: 0; }
+.arena-scrollbar-shell { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
 .arena-comparison :deep(.arena-scrollbar) { flex: 1; min-width: 0; min-height: 0; height: 100%; }
 .arena-comparison :deep(.arena-scroll-container) { overflow-y: hidden; }
 .arena-comparison :deep(.arena-scroll-content) {

@@ -305,7 +305,7 @@ const messages = {
       "otherModels": "設定其他模型",
       "otherModelsHint": "OpenAI / Gemini / 本機 Ollama 等",
       "later": "稍後設定",
-      "workflowTitle": "設定完成後，右側自動展開對比工作台",
+      "workflowTitle": "設定完成後，自動展開對比工作台",
       "step1Title": "1. 自動重寫",
       "step1Desc": "輸入一句想法，AI 補全結構與約束",
       "step2Title": "2. A/B 對比",

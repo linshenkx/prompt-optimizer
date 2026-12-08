@@ -20,7 +20,7 @@
                 <QuickModelSetupCard
                     v-if="isCompact && showQuickModelSetup"
                     compact
-                    @configured="modelSelection.refreshTextModels"
+                    @configured="handleQuickModelConfigured"
                     @open-model-manager="handleOpenModelManager"
                 />
                 <!-- 输入控制区域（可折叠） -->
@@ -33,6 +33,7 @@
                     :source-tone="sourceAreaFeedback.original.sourceTone"
                 >
                     <InputPanelUI
+                        ref="inputPanelRef"
                         :compact="isCompact"
                         v-model="promptModel"
                         :selected-model="selectedOptimizeModelKeyModel"
@@ -151,7 +152,7 @@
             <template #right>
                 <QuickModelSetupCard
                     v-if="!isCompact && showQuickModelSetup"
-                    @configured="modelSelection.refreshTextModels"
+                    @configured="handleQuickModelConfigured"
                     @open-model-manager="handleOpenModelManager"
                 />
                 <TestWorkspaceLayout v-show="isCompact || !showQuickModelSetup" ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded" :running="isAnyVariantRunning" :has-results="activeVariantIds.some(id => variantResults[id].requestPrompt !== undefined)"
@@ -584,9 +585,16 @@ const logic = useBasicWorkspaceLogic({
 
 // 模型选择
 const modelSelection = useWorkspaceModelSelection(services, session)
+const inputPanelRef = ref<{ focusInput?: () => void } | null>(null)
 const showQuickModelSetup = computed(
     () => modelSelection.modelsLoaded.value && modelSelection.textModelOptions.value.length === 0 && !quickModelSetupDismissed.value
 )
+const handleQuickModelConfigured = async () => {
+    await modelSelection.refreshTextModels()
+    isInputPanelCollapsed.value = false
+    await nextTick()
+    inputPanelRef.value?.focusInput?.()
+}
 
 // 模板选择（templateType: 'optimize', iterateTemplateType: 'iterate'）
 const templateSelection = useWorkspaceTemplateSelection(

@@ -26,7 +26,7 @@
             <QuickModelSetupCard
                 v-if="isCompact && showQuickModelSetup"
                 compact
-                @configured="modelSelection.refreshTextModels"
+                @configured="handleQuickModelConfigured"
                 @open-model-manager="handleOpenModelManager"
             />
             <!-- 提示词输入面板 (可折叠) -->
@@ -38,7 +38,7 @@
                 :feedback-tone="sourceAreaFeedback.original.tone"
                 :source-tone="sourceAreaFeedback.original.sourceTone"
             >
-                <InputPanelUI :compact="isCompact"
+                <InputPanelUI ref="inputPanelRef" :compact="isCompact"
 
                     test-id-prefix="pro-variable"
                     v-model="contextUserOptimization.prompt"
@@ -178,7 +178,7 @@
             <template #right>
                 <QuickModelSetupCard
                     v-if="!isCompact && showQuickModelSetup"
-                    @configured="modelSelection.refreshTextModels"
+                    @configured="handleQuickModelConfigured"
                     @open-model-manager="handleOpenModelManager"
                 />
                 <VariantTestWorkspaceLayout v-show="isCompact || !showQuickModelSetup" ref="testLayoutRef" :compact="isCompact" v-model:config-expanded="testConfigExpanded"
@@ -827,9 +827,16 @@ onUnmounted(() => {
 
 // ✨ 新增：直接使用 session store 管理模型和模板选择
 const modelSelection = useWorkspaceModelSelection(servicesRef, proVariableSession)
+const inputPanelRef = ref<{ focusInput?: () => void } | null>(null)
 const showQuickModelSetup = computed(
     () => modelSelection.modelsLoaded.value && modelSelection.textModelOptions.value.length === 0 && !quickModelSetupDismissed.value
 )
+const handleQuickModelConfigured = async () => {
+    await modelSelection.refreshTextModels()
+    isInputPanelCollapsed.value = false
+    await nextTick()
+    inputPanelRef.value?.focusInput?.()
+}
 const templateSelection = useWorkspaceTemplateSelection(
     servicesRef,
     proVariableSession,
