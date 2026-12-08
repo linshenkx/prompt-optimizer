@@ -534,4 +534,40 @@ describe('VariableAwareInput', () => {
       expect(wrapper.find('.codemirror-container').exists()).toBe(true)
     })
   })
+
+  describe('Mod+Enter submit shortcut opt-in', () => {
+    it('does not intercept Ctrl/Cmd+Enter when submitOnModEnter is false (default)', () => {
+      const wrapper = mount(VariableAwareInput, {
+        props: {
+          modelValue: 'hello'
+        }
+      })
+
+      const content = wrapper.find('.cm-content').element
+      const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })
+      content.dispatchEvent(event)
+
+      expect(wrapper.emitted('submit')).toBeUndefined()
+    })
+
+    it('emits submit once on Ctrl+Enter and ignores held-key repeats when submitOnModEnter is true', () => {
+      const wrapper = mount(VariableAwareInput, {
+        props: {
+          modelValue: 'hello',
+          submitOnModEnter: true
+        }
+      })
+
+      const content = wrapper.find('.cm-content').element
+      const first = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, repeat: false, bubbles: true, cancelable: true })
+      content.dispatchEvent(first)
+      expect(first.defaultPrevented).toBe(true)
+      expect(wrapper.emitted('submit')).toHaveLength(1)
+
+      const repeated = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, repeat: true, bubbles: true, cancelable: true })
+      content.dispatchEvent(repeated)
+      expect(repeated.defaultPrevented).toBe(true)
+      expect(wrapper.emitted('submit')).toHaveLength(1)
+    })
+  })
 })

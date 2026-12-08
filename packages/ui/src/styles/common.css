@@ -143,9 +143,17 @@ svg.app-icon {
   opacity: 0.55;
 }
 
-.n-radio-group.n-radio-group--button-group .n-radio-button:has(:focus-visible) {
+.n-radio-group.n-radio-group--button-group .n-radio-button.n-radio-button--focus,
+.n-radio-group.n-radio-group--button-group .n-radio-button:focus-within {
   outline: 2px solid var(--ui-accent);
   outline-offset: 1px;
+}
+
+@supports selector(:has(*)) {
+  .n-radio-group.n-radio-group--button-group .n-radio-button.n-radio-button--focus:not(:has(:focus-visible)),
+  .n-radio-group.n-radio-group--button-group .n-radio-button:focus-within:not(:has(:focus-visible)) {
+    outline: none;
+  }
 }
 
 /* Clean focus visibility across interactive Naive buttons */
@@ -158,13 +166,24 @@ svg.app-icon {
 }
 
 /* Naive UI derives secondary/tertiary/quaternary primary button text color from Button.colorPrimary;
-   override non-bordered primary variants to use the high-contrast foreground token across all 6 themes. */
-.n-button.n-button--primary-type:not(:has(> .n-button__border)) {
+   apply the high-contrast foreground token directly without requiring :has() (Chrome 88-104 support). */
+.n-button.n-button--primary-type.n-button--secondary,
+.n-button.n-button--primary-type.ui-primary-soft-text {
   --n-text-color: var(--ui-primary-fg) !important;
   --n-text-color-hover: var(--ui-primary-fg) !important;
   --n-text-color-pressed: var(--ui-primary-fg) !important;
   --n-text-color-focus: var(--ui-primary-fg) !important;
   --n-text-color-disabled: var(--ui-text-disabled) !important;
+}
+
+@supports selector(:has(*)) {
+  .n-button.n-button--primary-type:not(:has(> .n-button__border)) {
+    --n-text-color: var(--ui-primary-fg) !important;
+    --n-text-color-hover: var(--ui-primary-fg) !important;
+    --n-text-color-pressed: var(--ui-primary-fg) !important;
+    --n-text-color-focus: var(--ui-primary-fg) !important;
+    --n-text-color-disabled: var(--ui-text-disabled) !important;
+  }
 }
 
 .n-button.n-button--primary-type.n-button--secondary {
@@ -245,8 +264,9 @@ svg.app-icon {
 
 /* Keep Naive UI single-line input placeholders vertically centered even when
    browser password-manager extensions inject a sibling node after .n-input__input-el,
-   which breaks Naive UI's adjacent-sibling selector (.n-input__input-el + .n-input__placeholder). */
-.n-input:not(.n-input--textarea) .n-input__input > .n-input__placeholder {
+   which breaks Naive UI's adjacent-sibling selector (.n-input__input-el + .n-input__placeholder).
+   Wrapped in :where() so Naive UI's :-webkit-autofill ~ .n-input__placeholder hiding rule still wins. */
+:where(.n-input:not(.n-input--textarea) .n-input__input > .n-input__placeholder) {
   display: flex;
   align-items: center;
 }

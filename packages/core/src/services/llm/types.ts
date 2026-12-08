@@ -268,9 +268,14 @@ export interface ILLMService {
   ): Promise<void>;
 
   /**
-   * 测试连接
+   * 测试连接（支持传入内存草稿，无需提前落盘）
    */
-  testConnection(provider: string, draft?: Pick<RuntimeModelSelection, 'modelId' | 'paramOverrides'>): Promise<void>;
+  testConnection(
+    provider: string,
+    draft?: Pick<RuntimeModelSelection, 'modelId' | 'paramOverrides'> & {
+      connectionConfig?: ModelTextModelConfig['connectionConfig'];
+    }
+  ): Promise<void>;
 
   /**
    * 获取模型列表，以下拉选项格式返回

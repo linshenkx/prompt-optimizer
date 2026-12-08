@@ -13,6 +13,7 @@
     <Teleport v-for="preview in previewTargets" :key="preview.id" :to="preview.target">
       <HtmlPreview :html="preview.html" />
     </Teleport>
+    <span class="markdown-sr-status" role="status" aria-live="polite">{{ copyStatusMessage }}</span>
   </div>
 </template>
 
@@ -39,6 +40,8 @@ const markdownContainer = ref(null);
 const sourceMode = ref(false);
 const previewTargets = shallowRef([]);
 const expandedPreview = ref('');
+const copyStatusMessage = ref('');
+let copyStatusTimer = null;
 let previews = [];
 let client;
 let generation = 0;
@@ -59,6 +62,11 @@ const resetCodeButtons = () => {
   for (const timer of feedbackTimers.values()) clearTimeout(timer);
   feedbackTimers.clear();
   codeBlocks.clear();
+  if (copyStatusTimer) {
+    clearTimeout(copyStatusTimer);
+    copyStatusTimer = null;
+  }
+  copyStatusMessage.value = '';
 };
 
 const labelCopyButton = (button) => {
@@ -84,6 +92,12 @@ const copyCode = async (event) => {
   clearTimeout(feedbackTimers.get(button));
   button.dataset.copied = String(copied);
   labelCopyButton(button);
+  copyStatusMessage.value = t(copied ? 'common.copied' : 'common.copyFailed');
+  if (copyStatusTimer) clearTimeout(copyStatusTimer);
+  copyStatusTimer = setTimeout(() => {
+    copyStatusTimer = null;
+    copyStatusMessage.value = '';
+  }, 1500);
   feedbackTimers.set(button, setTimeout(() => {
     feedbackTimers.delete(button);
     delete button.dataset.copied;
@@ -175,6 +189,7 @@ onBeforeUnmount(() => { resetCodeButtons(); disposed = true; generation++; clien
 
 <style>
 .markdown-renderer {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -182,6 +197,18 @@ onBeforeUnmount(() => { resetCodeButtons(); disposed = true; generation++; clien
   min-height: 0;
   height: 100%;
   overflow: hidden;
+}
+
+.markdown-sr-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .markdown-renderer > .output-source-notice {

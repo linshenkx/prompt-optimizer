@@ -391,34 +391,32 @@ const deleteTool = async (index: number) => {
 
 const saveTool = () => {
     if (!editingTool.value) return
-    try {
-        const parsed = parametersJson.value
-            ? JSON.parse(parametersJson.value)
-            : defaultParametersObject
-        editingTool.value.function.parameters = parsed
-
-        if (editingIndex.value !== null) {
-            localTools.value[editingIndex.value] = editingTool.value
-            emit(
-                'toolChange',
-                [...localTools.value],
-                'update',
-                editingIndex.value
-            )
-        } else {
-            localTools.value.push(editingTool.value)
-            emit(
-                'toolChange',
-                [...localTools.value],
-                'add',
-                localTools.value.length - 1
-            )
-        }
-        closeToolEditor()
-    } catch (e) {
-        jsonError.value =
-            e instanceof Error ? e.message : t('contextEditor.invalidJson')
+    const result = parseParametersJson(parametersJson.value)
+    if (!result.valid) {
+        jsonError.value = result.error
+        return
     }
+    jsonError.value = ''
+    editingTool.value.function.parameters = result.parsed as Record<string, unknown>
+
+    if (editingIndex.value !== null) {
+        localTools.value[editingIndex.value] = editingTool.value
+        emit(
+            'toolChange',
+            [...localTools.value],
+            'update',
+            editingIndex.value
+        )
+    } else {
+        localTools.value.push(editingTool.value)
+        emit(
+            'toolChange',
+            [...localTools.value],
+            'add',
+            localTools.value.length - 1
+        )
+    }
+    closeToolEditor()
 }
 
 const closeToolEditor = () => {

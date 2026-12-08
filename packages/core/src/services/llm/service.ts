@@ -200,21 +200,62 @@ export class LLMService implements ILLMService {
 
 
   /**
-   * 测试连接
+   * 测试连接（支持传入内存草稿，无需提前落盘）
    */
-  async testConnection(provider: string, draft?: Pick<RuntimeModelSelection, 'modelId' | 'paramOverrides'>): Promise<void> {
+  async testConnection(
+    provider: string,
+    draft?: Pick<RuntimeModelSelection, 'modelId' | 'paramOverrides'> & {
+      connectionConfig?: TextModelConfig['connectionConfig'];
+    }
+  ): Promise<void> {
     try {
       if (!provider) {
         throw new RequestConfigError('Model provider cannot be empty');
       }
 
-      const modelConfig = await this.modelManager.getModel(provider);
-      if (!modelConfig) {
+      const storedConfig = await this.modelManager.getModel(provider);
+      let baseConfig: TextModelConfig | undefined = storedConfig;
+      if (!baseConfig && draft?.connectionConfig) {
+        const adapter = this.registry.getAdapter(provider);
+        const providerMeta = adapter.getProvider();
+        const adapterModels = adapter.getModels();
+        const matchedModel =
+          (draft.modelId ? adapterModels.find((item) => item.id === draft.modelId) : undefined) ??
+          adapterModels[0] ??
+          adapter.buildDefaultModel(draft.modelId || provider);
+        baseConfig = {
+          id: provider,
+          name: providerMeta.name,
+          enabled: false,
+          providerMeta,
+          modelMeta: matchedModel,
+          connectionConfig: { ...draft.connectionConfig },
+          paramOverrides: draft.paramOverrides ? { ...draft.paramOverrides } : {},
+        };
+      }
+      if (!baseConfig) {
         throw new RequestConfigError(`Model ${provider} not found`);
       }
 
+      const draftBaseConfig: TextModelConfig = draft?.connectionConfig
+        ? {
+            ...baseConfig,
+            connectionConfig: { ...draft.connectionConfig },
+          }
+        : baseConfig;
+
+      // An editor supplies the whole draft, including parameters the user has cleared.
+      const testConfig =
+        draft && (draft.modelId !== undefined || draft.paramOverrides !== undefined)
+          ? resolveRuntimeTextModel(
+              { ...draftBaseConfig, paramOverrides: {}, customParamOverrides: undefined },
+              draft,
+              this.registry
+            )
+          : draftBaseConfig;
+
       // Align with image model connection testing: allow testing even if the model is disabled.
-      this.validateModelConfig(modelConfig, { allowDisabled: true });
+      this.validateModelConfig(testConfig, { allowDisabled: true });
 
       // 发送一个简单的测试消息
       const testMessages: Message[] = [
@@ -227,11 +268,7 @@ export class LLMService implements ILLMService {
       this.validateMessages(testMessages);
 
       // Send directly through the adapter to avoid the normal "enabled" constraint.
-      const adapter = this.registry.getAdapter(modelConfig.providerMeta.id);
-      // An editor supplies the whole draft, including parameters the user has cleared.
-      const testConfig = draft
-        ? resolveRuntimeTextModel({ ...modelConfig, paramOverrides: {}, customParamOverrides: undefined }, draft, this.registry)
-        : modelConfig;
+      const adapter = this.registry.getAdapter(testConfig.providerMeta.id);
       const runtimeConfig = this.prepareRuntimeConfig(testConfig);
       await adapter.sendMessage(testMessages, runtimeConfig);
 

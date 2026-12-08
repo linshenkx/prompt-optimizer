@@ -82,6 +82,7 @@ import { lintKeymap } from "@codemirror/lint";
 import { NPopover, NButton, useThemeVars } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import { useToast } from "../../composables/ui/useToast";
+import { isSubmitShortcut } from "../../utils/keyboard-shortcuts";
 import { useVariableDetection } from "./useVariableDetection";
 import VariableExtractionDialog from "./VariableExtractionDialog.vue";
 import { TEXT_SELECTION_ERRORS } from "./useTextSelection";
@@ -121,6 +122,8 @@ interface Props {
     showCount?: boolean;
     /** 最大输入长度 (对齐 NInput maxLength/maxlength) */
     maxLength?: number;
+    /** Opt-in: emit `submit` on Ctrl/Cmd+Enter instead of CodeMirror's default blank-line command */
+    submitOnModEnter?: boolean;
 
     /** 已存在的全局变量名列表 */
     existingGlobalVariables?: string[];
@@ -142,6 +145,7 @@ const props = withDefaults(defineProps<Props>(), {
     autosize: () => ({ minRows: 4, maxRows: 12 }),
     clearable: false,
     showCount: false,
+    submitOnModEnter: false,
     existingGlobalVariables: () => [],
     existingTemporaryVariables: () => [],
     predefinedVariables: () => [],
@@ -615,28 +619,36 @@ onMounted(() => {
             crosshairCursor(),
             highlightSelectionMatches(),
             Prec.highest(
-                keymap.of([
-                    {
-                        key: "Mod-Enter",
-                        run: (view) => {
-                            if (props.readonly || view.composing || completionStatus(view.state) !== null) {
-                                return false;
+                EditorView.domEventHandlers({
+                    keydown: (event, view) => {
+                        if (!props.submitOnModEnter) {
+                            return false;
+                        }
+                        if (
+                            props.readonly ||
+                            view.composing ||
+                            completionStatus(view.state) !== null
+                        ) {
+                            return false;
+                        }
+                        if (!isSubmitShortcut(event)) {
+                            if (
+                                event.repeat &&
+                                event.key === "Enter" &&
+                                (event.ctrlKey || event.metaKey) &&
+                                !event.altKey &&
+                                !event.shiftKey
+                            ) {
+                                event.preventDefault();
+                                return true;
                             }
-                            emit("submit");
-                            return true;
-                        },
+                            return false;
+                        }
+                        event.preventDefault();
+                        emit("submit");
+                        return true;
                     },
-                    {
-                        key: "Ctrl-Enter",
-                        run: (view) => {
-                            if (props.readonly || view.composing || completionStatus(view.state) !== null) {
-                                return false;
-                            }
-                            emit("submit");
-                            return true;
-                        },
-                    },
-                ]),
+                }),
             ),
             keymap.of([
                 ...defaultKeymap,

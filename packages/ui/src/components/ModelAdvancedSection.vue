@@ -37,7 +37,7 @@
         :to="embedded ? false : undefined"
         @select="handleAddOption"
       >
-        <NButton size="small" :type="embedded ? 'default' : 'primary'" quaternary>
+        <NButton size="small" :type="embedded ? 'default' : 'primary'" :class="{ 'ui-primary-soft-text': !embedded }" quaternary>
           <template #icon><UiPlus :size="14" /></template>
           {{ t('modelManager.advancedParameters.add') }}
         </NButton>

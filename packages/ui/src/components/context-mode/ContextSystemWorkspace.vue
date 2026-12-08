@@ -831,8 +831,7 @@ const showQuickModelSetup = computed(
 const handleQuickModelConfigured = async () => {
     await modelSelection.refreshTextModels()
     await nextTick()
-    const editor = document.querySelector<HTMLElement>('[data-testid="pro-multi-message-card-0"] .cm-content')
-    editor?.focus({ preventScroll: true })
+    conversationManagerRef.value?.focusPrimaryInput?.()
 }
 const templateSelection = useWorkspaceTemplateSelection(
     servicesRef,
@@ -2056,7 +2055,7 @@ const mobileVariants = computed(() => activeVariantIds.value.map(id => {
 
   }
 }))
-const conversationManagerRef = ref<{ expand: () => void } | null>(null)
+const conversationManagerRef = ref<{ expand: () => void; focusPrimaryInput?: () => void } | null>(null)
 const {
   show: showMobileSource, content: mobileSourceContent, editable: mobileSourceEditable,
   preview: previewMobileSource, edit: editMobileSource,

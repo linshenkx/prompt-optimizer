@@ -117,6 +117,7 @@
             :predefined-variable-values="predefinedVariableValues"
             @variable-extracted="handleVariableExtracted"
             @add-missing-variable="handleAddMissingVariable"
+            submit-on-mod-enter
             @submit="handleShortcutSubmit"
         />
 

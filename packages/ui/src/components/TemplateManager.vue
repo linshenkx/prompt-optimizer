@@ -91,6 +91,16 @@
 
               <template #header-extra>
                 <NSpace @click.stop>
+                  <!-- 键盘可达的选用按钮 -->
+                  <NButton
+                    v-if="getSelectedTemplateId() !== template.id"
+                    size="small"
+                    type="primary"
+                    secondary
+                    @click="selectTemplate(template)"
+                  >
+                    {{ t('templateManager.useTemplate') }}
+                  </NButton>
                   <!-- 查看按钮 -->
                   <NButton
                     v-if="template.isBuiltin"
@@ -1570,7 +1580,7 @@ const mobileFilteredTemplates = computed(() => {
   }
 }
 
-.desktop-template-list :deep(.desktop-template-card .n-card__content) {
+.desktop-template-list :deep(.desktop-template-card .n-card-content) {
   padding: 0 var(--ui-space-3) var(--ui-space-2);
 }
 

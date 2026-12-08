@@ -68,7 +68,7 @@
 
         <!-- 消息列表内容 -->
         <p v-if="isCompact && isCollapsed" class="conversation-collapsed-preview">{{ messages.find(message => message.id === selectedMessageId)?.content || messages[0]?.content }}</p>
-        <div v-show="!isCompact || !isCollapsed" class="conversation-content" :style="contentHeightStyle">
+        <div ref="contentRootRef" v-show="!isCompact || !isCollapsed" class="conversation-content" :style="contentHeightStyle">
             <!-- 空状态 -->
             <StudioEmptyState
                 v-if="messages.length === 0"
@@ -336,7 +336,25 @@ const isCollapsed = ref(false);
 watch(() => props.isMessageOptimizing, busy => {
     if (isCompact.value && props.collapsible && busy) isCollapsed.value = true;
 });
-defineExpose({ expand: () => { isCollapsed.value = false } });
+const contentRootRef = ref<HTMLElement | null>(null);
+
+const focusPrimaryInput = () => {
+    isCollapsed.value = false;
+    const root = contentRootRef.value;
+    if (!root) return;
+    const editor = root.querySelector<HTMLElement>('[data-testid="pro-multi-message-card-0"] .cm-content');
+    if (editor) {
+        editor.focus({ preventScroll: true });
+        return;
+    }
+    const addFirstButton = root.querySelector<HTMLElement>('[data-testid="pro-multi-add-first-message"]');
+    addFirstButton?.focus({ preventScroll: true });
+};
+
+defineExpose({
+    expand: () => { isCollapsed.value = false },
+    focusPrimaryInput,
+});
 
 // 批处理状态更新优化
 const batchStateUpdate = batchExecute((updates: Array<() => void>) => {

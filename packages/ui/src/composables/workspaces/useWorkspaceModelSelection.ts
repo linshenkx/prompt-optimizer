@@ -124,8 +124,6 @@ export function useWorkspaceModelSelection<T extends WorkspaceModelSessionStore>
     } catch (error) {
       if (token !== refreshModelToken) return
       console.error('[useWorkspaceModelSelection] refreshTextModels failed:', error instanceof Error ? error.message : String(error), error)
-      textModelOptions.value = []
-      modelsLoaded.value = true
     }
   }
 

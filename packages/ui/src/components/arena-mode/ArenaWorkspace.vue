@@ -225,6 +225,16 @@ const refresh = async () => {
 }
 const handleQuickModelConfigured = async () => {
   await refresh()
+  const preferred =
+    models.textOptions.value.find((option) => option.value === 'deepseek') ??
+    models.textOptions.value[0]
+  if (preferred) {
+    for (const contestant of session.state.contestants) {
+      if (contestant.kind === 'text' && !contestant.configKey && !contestant.modelId) {
+        models.select(contestant, preferred.value)
+      }
+    }
+  }
   await nextTick()
   const textarea = document.querySelector<HTMLTextAreaElement>('[data-testid="arena-prompt"] textarea')
   textarea?.focus({ preventScroll: true })

@@ -180,7 +180,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, watch, type InputHTMLAttributes, type Ref } from 'vue'
+import { computed, inject, onUnmounted, ref, watch, type InputHTMLAttributes, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NInput, NText } from 'naive-ui'
 import {
@@ -199,7 +199,7 @@ import { useToast } from '../../composables/ui/useToast'
 import { getI18nErrorMessage } from '../../utils/error'
 import { openExternalUrl } from '../../utils/open-external-url'
 import { isComposingKeyEvent, isSubmitShortcut } from '../../utils/keyboard-shortcuts'
-import { dismissQuickModelSetup } from '../../composables/model/useQuickModelSetupState'
+import { dismissQuickModelSetup, quickModelSetupDismissed } from '../../composables/model/useQuickModelSetupState'
 
 const DEEPSEEK_ID = 'deepseek'
 const DEEPSEEK_API_KEY_URL = 'https://platform.deepseek.com/api_keys'
@@ -241,6 +241,16 @@ const verifying = ref(false)
 const savingAnyway = ref(false)
 const verificationFailed = ref(false)
 const errorMessage = ref('')
+let activeAttemptId = 0
+let isUnmounted = false
+
+onUnmounted(() => {
+  isUnmounted = true
+  activeAttemptId += 1
+})
+
+const isAttemptActive = (attemptId: number): boolean =>
+  attemptId === activeAttemptId && !isUnmounted && !quickModelSetupDismissed.value
 
 const submitting = computed(() => verifying.value || savingAnyway.value)
 const canSubmit = computed(() => apiKey.value.trim().length > 0)
@@ -286,6 +296,8 @@ const buildDeepSeekConfig = async (rawApiKey: string): Promise<{ existing: TextM
     defaultParameterValues: { thinking_type: 'disabled' },
   }
 
+  const officialBaseURL = providerMeta.defaultBaseURL || DEEPSEEK_DEFAULT_BASE_URL
+
   const config: TextModelConfig = {
     ...(existing ?? {}),
     id: DEEPSEEK_ID,
@@ -294,8 +306,7 @@ const buildDeepSeekConfig = async (rawApiKey: string): Promise<{ existing: TextM
     providerMeta,
     modelMeta,
     connectionConfig: {
-      ...(existing?.connectionConfig ?? {}),
-      baseURL: existing?.connectionConfig?.baseURL || providerMeta.defaultBaseURL || DEEPSEEK_DEFAULT_BASE_URL,
+      baseURL: officialBaseURL,
       apiKey: rawApiKey,
     },
     paramOverrides: {
@@ -348,46 +359,50 @@ const handleVerifyAndEnable = async () => {
     return
   }
 
+  const attemptId = ++activeAttemptId
   verifying.value = true
   errorMessage.value = ''
   verificationFailed.value = false
 
-  const tempId = `__quick_setup_deepseek_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
   try {
     const { config } = await buildDeepSeekConfig(trimmedKey)
-    const tempConfig: TextModelConfig = { ...config, id: tempId }
-    await mgr.addModel(tempId, tempConfig)
-    try {
-      await llm.testConnection(tempId)
-    } finally {
-      try {
-        await mgr.deleteModel(tempId)
-      } catch {
-        // Ignore cleanup errors for temporary connection-check record
-      }
-    }
+    if (!isAttemptActive(attemptId)) return
+    await llm.testConnection(DEEPSEEK_ID, {
+      modelId: config.modelMeta.id,
+      paramOverrides: { ...(config.paramOverrides ?? {}) },
+      connectionConfig: { ...config.connectionConfig },
+    })
+    if (!isAttemptActive(attemptId)) return
     await persistDeepSeekConfig(trimmedKey)
   } catch (error) {
+    if (!isAttemptActive(attemptId)) return
     const detail = getI18nErrorMessage(error, t('common.error'))
     errorMessage.value = t('modelManager.quickSetup.verifyFailed', { error: detail })
     verificationFailed.value = true
   } finally {
-    verifying.value = false
+    if (attemptId === activeAttemptId && !isUnmounted) {
+      verifying.value = false
+    }
   }
 }
 
 const handleSaveAnyway = async () => {
   const trimmedKey = apiKey.value.trim()
   if (!trimmedKey || submitting.value) return
+  const attemptId = ++activeAttemptId
   savingAnyway.value = true
   errorMessage.value = ''
   try {
+    if (!isAttemptActive(attemptId)) return
     await persistDeepSeekConfig(trimmedKey)
   } catch (error) {
+    if (!isAttemptActive(attemptId)) return
     const detail = getI18nErrorMessage(error, t('common.error'))
     errorMessage.value = t('modelManager.updateFailed', { error: detail })
   } finally {
-    savingAnyway.value = false
+    if (attemptId === activeAttemptId && !isUnmounted) {
+      savingAnyway.value = false
+    }
   }
 }
 
@@ -398,6 +413,9 @@ const handleOpenApiKeyPage = () => {
 }
 
 const handleDismiss = () => {
+  activeAttemptId += 1
+  verifying.value = false
+  savingAnyway.value = false
   dismissQuickModelSetup()
   emit('dismiss')
 }
@@ -436,6 +454,9 @@ const handleKeydown = (event: KeyboardEvent) => {
 .quick-model-setup--docked {
   height: auto;
   flex: none;
+  max-height: min(46vh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .quick-model-setup--docked .quick-model-setup__setup-card {
@@ -476,7 +497,7 @@ const handleKeydown = (event: KeyboardEvent) => {
   border-radius: var(--ui-radius-lg);
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
-  box-shadow: var(--ui-shadow-xs);
+  box-shadow: var(--ui-shadow-panel);
   box-sizing: border-box;
 }
 
@@ -669,6 +690,8 @@ const handleKeydown = (event: KeyboardEvent) => {
   font-size: var(--ui-text-xs);
   line-height: 1.5;
   word-break: break-word;
+  max-height: 96px;
+  overflow-y: auto;
 }
 
 .quick-model-setup__fallback-actions {

@@ -1,4 +1,5 @@
 import type { RuntimeModelSelection } from '../model/runtime-selection';
+import type { TextModelConfig } from '../model/types';
 import type { VideoUnderstandingRequest } from './types';
 import { runIpcStream } from '../../utils/ipc-stream';
 import { ILLMService, Message, StreamHandlers, LLMResponse, ModelOption, ToolDefinition } from './types';
@@ -20,7 +21,12 @@ export class ElectronLLMProxy implements ILLMService {
     this.electronAPI = window.electronAPI;
   }
 
-  async testConnection(provider: string, draft?: Pick<RuntimeModelSelection, 'modelId' | 'paramOverrides'>): Promise<void> {
+  async testConnection(
+    provider: string,
+    draft?: Pick<RuntimeModelSelection, 'modelId' | 'paramOverrides'> & {
+      connectionConfig?: TextModelConfig['connectionConfig'];
+    }
+  ): Promise<void> {
     await this.electronAPI.llm.testConnection(provider, draft && safeSerializeForIPC(draft));
   }
 

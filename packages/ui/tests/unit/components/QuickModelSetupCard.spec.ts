@@ -76,9 +76,11 @@ describe('QuickModelSetupCard', () => {
     toastError.mockReset()
   })
 
-  it('verifies API key via temporary record, updates built-in deepseek in place, and notifies refresh', async () => {
+  it('verifies API key in memory against the official DeepSeek endpoint without temporary storage writes', async () => {
+    const existingWithCustomGateway = createExistingDeepseek()
+    existingWithCustomGateway.connectionConfig.baseURL = 'https://stale-proxy.example/v1'
     const modelManager = {
-      getModel: vi.fn().mockResolvedValue(createExistingDeepseek()),
+      getModel: vi.fn().mockResolvedValue(existingWithCustomGateway),
       addModel: vi.fn().mockResolvedValue(undefined),
       updateModel: vi.fn().mockResolvedValue(undefined),
       deleteModel: vi.fn().mockResolvedValue(undefined),
@@ -102,22 +104,75 @@ describe('QuickModelSetupCard', () => {
     await wrapper.find('[data-testid="quick-model-setup-submit"]').trigger('click')
     await flushPromises()
 
-    expect(modelManager.addModel).toHaveBeenCalledTimes(1)
-    const tempId = modelManager.addModel.mock.calls[0][0] as string
-    expect(tempId).toMatch(/^__quick_setup_deepseek_/)
-    expect(llmService.testConnection).toHaveBeenCalledWith(tempId)
-    expect(modelManager.deleteModel).toHaveBeenCalledWith(tempId)
+    expect(modelManager.addModel).not.toHaveBeenCalled()
+    expect(modelManager.deleteModel).not.toHaveBeenCalled()
+    expect(llmService.testConnection).toHaveBeenCalledWith(
+      'deepseek',
+      expect.objectContaining({
+        modelId: 'deepseek-flash',
+        connectionConfig: {
+          baseURL: 'https://api.deepseek.com',
+          apiKey: 'sk-test-123456',
+        },
+      }),
+    )
     expect(modelManager.updateModel).toHaveBeenCalledWith(
       'deepseek',
       expect.objectContaining({
         id: 'deepseek',
         enabled: true,
-        connectionConfig: expect.objectContaining({ apiKey: 'sk-test-123456' }),
+        connectionConfig: {
+          baseURL: 'https://api.deepseek.com',
+          apiKey: 'sk-test-123456',
+        },
       }),
     )
     expect(notifyTextModelsUpdated).toHaveBeenCalledTimes(1)
     expect(toastSuccess).toHaveBeenCalledTimes(1)
     expect(wrapper.emitted('configured')).toHaveLength(1)
+  })
+
+  it('cancels persistence when dismissed or unmounted while verification is still pending', async () => {
+    let resolveVerification!: () => void
+    const pendingVerification = new Promise<void>((resolve) => {
+      resolveVerification = resolve
+    })
+    const modelManager = {
+      getModel: vi.fn().mockResolvedValue(createExistingDeepseek()),
+      addModel: vi.fn().mockResolvedValue(undefined),
+      updateModel: vi.fn().mockResolvedValue(undefined),
+      deleteModel: vi.fn().mockResolvedValue(undefined),
+    }
+    const llmService = {
+      testConnection: vi.fn().mockReturnValue(pendingVerification),
+    }
+    const notifyTextModelsUpdated = vi.fn().mockResolvedValue(undefined)
+
+    const wrapper = mount(QuickModelSetupCard, {
+      global: {
+        provide: {
+          services: ref({ modelManager, llmService }),
+          notifyTextModelsUpdated,
+        },
+      },
+    })
+
+    const input = wrapper.find('[data-testid="quick-model-setup-key-input"] input')
+    await input.setValue('sk-pending-key')
+    await wrapper.find('[data-testid="quick-model-setup-submit"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-testid="quick-model-setup-dismiss"]').trigger('click')
+    wrapper.unmount()
+
+    resolveVerification()
+    await flushPromises()
+
+    expect(modelManager.updateModel).not.toHaveBeenCalled()
+    expect(modelManager.addModel).not.toHaveBeenCalled()
+    expect(notifyTextModelsUpdated).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(wrapper.emitted('configured')).toBeUndefined()
   })
 
   it('shows inline error and fallback Save Anyway action when connection verification fails', async () => {

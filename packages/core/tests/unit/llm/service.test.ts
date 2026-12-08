@@ -209,4 +209,65 @@ describe('LLMService', () => {
       });
     });
   });
-}); 
+
+  describe('testConnection with in-memory draft connectionConfig', () => {
+    it('tests a draft connectionConfig without writing to ModelManager and overrides stale baseURL', async () => {
+      const adapter = registry.getAdapter('deepseek');
+      const sendSpy = vi
+        .spyOn(adapter, 'sendMessage')
+        .mockResolvedValue({ content: 'ok' });
+
+      const officialUrl = adapter.getProvider().defaultBaseURL;
+      const customGetModel = vi.fn().mockResolvedValue({
+        id: 'deepseek',
+        name: 'DeepSeek',
+        enabled: false,
+        providerMeta: adapter.getProvider(),
+        modelMeta: adapter.getModels()[0],
+        connectionConfig: {
+          baseURL: 'https://stale-proxy.example/v1',
+          apiKey: '',
+        },
+        paramOverrides: {},
+      } satisfies TextModelConfig);
+
+      const isolatedService = new LLMService({ getModel: customGetModel }, registry);
+      await isolatedService.testConnection('deepseek', {
+        modelId: adapter.getModels()[0].id,
+        connectionConfig: {
+          baseURL: officialUrl,
+          apiKey: 'sk-draft-only',
+        },
+      });
+
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      const sentConfig = sendSpy.mock.calls[0]?.[1] as TextModelConfig;
+      expect(sentConfig.connectionConfig).toEqual({
+        baseURL: officialUrl,
+        apiKey: 'sk-draft-only',
+      });
+    });
+
+    it('tests an unstored provider draft in memory when getModel returns undefined', async () => {
+      const adapter = registry.getAdapter('deepseek');
+      const sendSpy = vi
+        .spyOn(adapter, 'sendMessage')
+        .mockResolvedValue({ content: 'ok' });
+
+      const officialUrl = adapter.getProvider().defaultBaseURL;
+      const emptyService = new LLMService({ getModel: vi.fn().mockResolvedValue(undefined) }, registry);
+
+      await emptyService.testConnection('deepseek', {
+        connectionConfig: {
+          baseURL: officialUrl,
+          apiKey: 'sk-new-only',
+        },
+      });
+
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      const sentConfig = sendSpy.mock.calls[0]?.[1] as TextModelConfig;
+      expect(sentConfig.providerMeta.id).toBe('deepseek');
+      expect(sentConfig.connectionConfig.apiKey).toBe('sk-new-only');
+    });
+  });
+});
