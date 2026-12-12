@@ -1478,8 +1478,10 @@ class WebDavRemoteObjectStore extends BaseRemoteObjectStore {
 
   private authHeaders(): Record<string, string> {
     if (!this.config.username && !this.config.password) return {}
+    // btoa only accepts Latin-1, so encode the credentials as UTF-8 bytes first.
+    const credentials = textEncoder.encode(`${this.config.username}:${this.config.password}`)
     return {
-      Authorization: `Basic ${btoa(`${this.config.username}:${this.config.password}`)}`,
+      Authorization: `Basic ${btoa(String.fromCharCode(...credentials))}`,
     }
   }
 
