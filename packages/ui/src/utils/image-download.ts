@@ -127,11 +127,28 @@ const decodeBase64Payload = (payload: string): ArrayBuffer => {
   return buffer
 }
 
+const decodePlainDataUrlPayload = (payload: string): ArrayBuffer => {
+  let text = payload
+  try {
+    text = decodeURIComponent(payload)
+  } catch {
+    // Keep the literal payload when it contains malformed percent escapes.
+  }
+  const bytes = new TextEncoder().encode(text)
+  const buffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(buffer).set(bytes)
+  return buffer
+}
+
 export const dataUrlToBlob = (dataUrl: string): Blob => {
-  const [, payload = ''] = dataUrl.split(',', 2)
-  const mimeTypeMatch = dataUrl.match(DATA_URL_PATTERN)
-  const mimeType = mimeTypeMatch?.[1] || 'application/octet-stream'
-  const bytes = decodeBase64Payload(payload)
+  const commaIndex = dataUrl.indexOf(',')
+  const metadata = commaIndex >= 0 ? dataUrl.slice('data:'.length, commaIndex) : ''
+  const payload = commaIndex >= 0 ? dataUrl.slice(commaIndex + 1) : ''
+  const mimeType = metadata.split(';')[0] || 'application/octet-stream'
+  const isBase64 = /(?:^|;)base64(?:;|$)/i.test(metadata)
+  const bytes = isBase64
+    ? decodeBase64Payload(payload)
+    : decodePlainDataUrlPayload(payload)
   return new Blob([bytes], { type: mimeType })
 }
 
