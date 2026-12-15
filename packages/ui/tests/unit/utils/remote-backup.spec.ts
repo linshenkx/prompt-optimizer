@@ -599,6 +599,27 @@ describe('remote backup settings', () => {
     })
   })
 
+  it.each([
+    ['ASCII', 'user', 'pass', 'Basic dXNlcjpwYXNz'],
+    ['non-ASCII', 'user', '密钥', 'Basic dXNlcjrlr4bpkqU='],
+  ])('sends %s WebDAV credentials as UTF-8 Basic auth', async (_label, username, password, expected) => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response(null, { status: 404 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const objectStore = createRemoteObjectStore({
+      kind: 'webdav',
+      endpoint: 'https://dav.example.test',
+      username,
+      password,
+      directory: 'prompt-optimizer-backups',
+    })
+    await expect(objectStore.exists('v1/manifest.json')).resolves.toBe(false)
+
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers)
+    expect(headers.get('Authorization')).toBe(expected)
+  })
+
   it('maps Cloudflare R2 settings onto the AWS SDK S3 client', async () => {
     awsS3Mocks.send.mockResolvedValue({})
 
