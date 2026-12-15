@@ -63,3 +63,21 @@ test('middleware allows authenticated requests and deployments without a passwor
     assert.equal(middleware(new Request('https://example.com/api/models')), undefined)
   })
 })
+
+test('middleware accepts access passwords containing "="', async () => {
+  for (const password of ['abc=', 'a=b=c']) {
+    await withAccessPassword(password, async () => {
+      const authenticatedRequest = new Request('https://example.com/api/models', {
+        headers: { cookie: `vercel_access_token=${password}` },
+      })
+      assert.equal(middleware(authenticatedRequest), undefined, `${password} should authenticate`)
+    })
+  }
+
+  await withAccessPassword('abc=', async () => {
+    const truncatedRequest = new Request('https://example.com/api/models', {
+      headers: { cookie: 'vercel_access_token=abc' },
+    })
+    assert.equal(middleware(truncatedRequest)?.status, 200)
+  })
+})
