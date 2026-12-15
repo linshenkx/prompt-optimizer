@@ -29,7 +29,7 @@ const MIME_EXTENSION_MAP: Record<string, string> = {
   'image/avif': 'avif',
 }
 
-const DATA_URL_PATTERN = /^data:([^;,]+)?(?:;base64)?,/i
+const DATA_URL_PATTERN = /^data:([^;,]+)?(?:;[^,]*)?,/i
 const HTTP_URL_PATTERN = /^https?:\/\//i
 const BLOB_URL_PATTERN = /^blob:/i
 
@@ -60,7 +60,7 @@ const ensureFilename = (baseName: string, extension?: string): string => {
 const inferFilenameFromSource = (src: string): string | undefined => {
   const dataUrlMatch = src.match(DATA_URL_PATTERN)
   if (dataUrlMatch) {
-    return ensureFilename(DEFAULT_FILENAME_PREFIX, inferExtensionFromMime(dataUrlMatch[1]))
+    return ensureFilename(DEFAULT_FILENAME_PREFIX, inferExtensionFromMime(dataUrlMatch[1]?.trim()))
   }
 
   try {
@@ -144,8 +144,8 @@ export const dataUrlToBlob = (dataUrl: string): Blob => {
   const commaIndex = dataUrl.indexOf(',')
   const metadata = commaIndex >= 0 ? dataUrl.slice('data:'.length, commaIndex) : ''
   const payload = commaIndex >= 0 ? dataUrl.slice(commaIndex + 1) : ''
-  const mimeType = metadata.split(';')[0] || 'application/octet-stream'
-  const isBase64 = /(?:^|;)base64(?:;|$)/i.test(metadata)
+  const mimeType = metadata.split(';')[0]?.trim() || 'application/octet-stream'
+  const isBase64 = /(?:^|;)\s*base64\s*(?:;|$)/i.test(metadata)
   const bytes = isBase64
     ? decodeBase64Payload(payload)
     : decodePlainDataUrlPayload(payload)

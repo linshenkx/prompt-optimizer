@@ -111,4 +111,36 @@ describe('downloadImageSource', () => {
     expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('image/svg+xml')
     expect(anchor.download).toMatch(/\.svg$/)
   })
+
+  it('downloads parameterized data urls such as charset=utf-8 and infers their extension', async () => {
+    const originalCreateElement = document.createElement.bind(document)
+    const anchor = originalCreateElement('a')
+    vi.spyOn(anchor, 'click').mockImplementation(() => undefined)
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) =>
+      tagName === 'a' ? anchor : originalCreateElement(tagName)
+    )
+    const createObjectURL = vi.fn(() => 'blob:svg-charset-download')
+
+    await expect(
+      downloadImageSource('data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E', {
+        urlApi: { createObjectURL, revokeObjectURL: vi.fn() },
+      }),
+    ).resolves.toBe(true)
+
+    const plainBlob = createObjectURL.mock.calls[0][0] as Blob
+    expect(plainBlob.type).toBe('image/svg+xml')
+    expect(await plainBlob.text()).toBe('<svg></svg>')
+    expect(anchor.download).toMatch(/\.svg$/)
+
+    await expect(
+      downloadImageSource('data:image/svg+xml;charset=utf-8;base64,PHN2Zz48L3N2Zz4=', {
+        urlApi: { createObjectURL, revokeObjectURL: vi.fn() },
+      }),
+    ).resolves.toBe(true)
+
+    const base64Blob = createObjectURL.mock.calls[1][0] as Blob
+    expect(base64Blob.type).toBe('image/svg+xml')
+    expect(await base64Blob.text()).toBe('<svg></svg>')
+    expect(anchor.download).toMatch(/\.svg$/)
+  })
 })
