@@ -1,0 +1,32 @@
+name: "✨ Feature Request / 功能建议"
+description: "Suggest a new feature or improvement / 提出新功能建议或体验改进"
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > If you want to optimize or generate a prompt, please use the [Online App](https://prompt.always200.com) directly instead of opening an issue.
+        > 如果您是想使用工具优化提示词，请直接访问 [在线版](https://prompt.always200.com)。
+
+  - type: textarea
+    id: use_case
+    attributes:
+      label: "Problem or Use Case / 使用场景或要解决的问题"
+      description: "Describe the workflow or problem this feature would address. / 请说明您希望解决的场景或痛点。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed Solution / 期望方案"
+      description: "Describe how you envision this working. / 请描述您期望的交互或实现方式。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: "Additional Context / 补充信息（可选）"
+      description: "Screenshots, examples, or related issues. / 可附截图、示例或相关 Issue。"

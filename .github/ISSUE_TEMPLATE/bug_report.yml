@@ -1,0 +1,51 @@
+name: "🐛 Bug Report / 问题反馈"
+description: "Report a bug or unexpected behavior in Prompt Optimizer / 反馈程序 Bug 或异常行为"
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Not looking to report a bug?** If you want to optimize or generate a prompt, please use the [Online App](https://prompt.always200.com) directly instead of opening an issue.
+        > **提示**：如果您只是想优化或生成提示词，请直接使用 [在线版](https://prompt.always200.com)，不要在 Issue 中提交提示词需求。
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: "Platform / 运行平台"
+      options:
+        - Web (Online / Self-hosted)
+        - Desktop (Windows)
+        - Desktop (macOS)
+        - Desktop (Linux)
+        - Chrome Extension
+        - Docker / Vercel
+        - MCP Server
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: "Version / 版本号"
+      placeholder: "e.g. v2.19.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "Description & Steps to Reproduce / 问题描述与复现步骤"
+      description: "What happened, what did you expect, and how can we reproduce it? / 请描述实际现象、预期行为以及复现步骤。"
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Logs or Screenshots / 报错日志或截图（可选）"
+      description: "Please redact any API keys or private credentials before posting. / 提交前请遮蔽 API Key 等敏感信息。"

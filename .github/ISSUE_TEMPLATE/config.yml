@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "🚀 Use Prompt Optimizer Online / 在线使用提示词优化器"
+    url: https://prompt.always200.com
+    about: "Want to optimize a prompt? Open the app directly — please do not submit prompts as GitHub issues. / 如需优化提示词请直接使用在线版，请勿将提示词需求发到 Issue。"
+  - name: "📖 Documentation & Quick Start / 使用文档与快速开始"
+    url: https://docs.always200.com
+    about: "Setup guides, model configuration, deployment docs, and FAQs. / 配置指南、模型接入、部署文档与常见问题。"
+  - name: "💬 GitHub Discussions / 社区讨论与提问"
+    url: https://github.com/linshenkx/prompt-optimizer/discussions
+    about: "Ask usage questions or share ideas with the community. / 使用咨询、经验交流或开放讨论。"
