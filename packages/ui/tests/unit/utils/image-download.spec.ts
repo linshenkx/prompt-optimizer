@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   buildImageDownloadFilename,
+  dataUrlToBlob,
   downloadImageSource,
 } from '../../../src/utils/image-download'
 
@@ -85,5 +86,29 @@ describe('downloadImageSource', () => {
     expect(appendChildSpy).toHaveBeenCalledWith(anchor)
     expect(removeChildSpy).toHaveBeenCalledWith(anchor)
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview-download')
+  })
+
+  it('decodes non-base64 data urls instead of treating their payload as base64', async () => {
+    const blob = dataUrlToBlob('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3C%2Fsvg%3E')
+
+    expect(blob.type).toBe('image/svg+xml')
+    expect(await blob.text()).toBe('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+  })
+
+  it('downloads a non-base64 data url without throwing', async () => {
+    const originalCreateElement = document.createElement.bind(document)
+    const anchor = originalCreateElement('a')
+    vi.spyOn(anchor, 'click').mockImplementation(() => undefined)
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) =>
+      tagName === 'a' ? anchor : originalCreateElement(tagName)
+    )
+    const createObjectURL = vi.fn(() => 'blob:svg-download')
+
+    await expect(downloadImageSource('data:image/svg+xml,%3Csvg%3E%3C%2Fsvg%3E', {
+      urlApi: { createObjectURL, revokeObjectURL: vi.fn() },
+    })).resolves.toBe(true)
+
+    expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('image/svg+xml')
+    expect(anchor.download).toMatch(/\.svg$/)
   })
 })
