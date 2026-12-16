@@ -205,5 +205,34 @@ test('auth endpoint rejects cross-origin requests and rate-limits repeated faile
     })
     assert.equal(rateLimited.statusCode, 429)
     assert.ok(Number(rateLimited.headers.get('retry-after')) >= 1)
+
+    // x-vercel-forwarded-for takes precedence over spoofable x-forwarded-for
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const failed = invokeAuthHandler({
+        method: 'POST',
+        headers: {
+          host: 'example.com',
+          origin: 'https://example.com',
+          'x-vercel-forwarded-for': '203.0.113.42',
+          'x-forwarded-for': `198.51.100.${attempt + 1}`,
+        },
+        body: { action: 'verify', password: 'wrong-password' },
+        remoteAddress: '10.0.2.50',
+      })
+      assert.equal(failed.statusCode, 401)
+    }
+
+    const vercelIpLimited = invokeAuthHandler({
+      method: 'POST',
+      headers: {
+        host: 'example.com',
+        origin: 'https://example.com',
+        'x-vercel-forwarded-for': '203.0.113.42',
+        'x-forwarded-for': '198.51.100.250',
+      },
+      body: { action: 'verify', password: 'rate-limit-secret' },
+      remoteAddress: '10.0.2.50',
+    })
+    assert.equal(vercelIpLimited.statusCode, 429)
   })
 })

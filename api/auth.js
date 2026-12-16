@@ -28,6 +28,10 @@ function verifyPasswordConstantTime(provided, expected) {
 }
 
 function getClientKey(req) {
+  const vercelForwarded = req.headers?.['x-vercel-forwarded-for'];
+  if (typeof vercelForwarded === 'string' && vercelForwarded.trim()) {
+    return vercelForwarded.split(',')[0].trim();
+  }
   const forwarded = req.headers?.['x-forwarded-for'];
   if (typeof forwarded === 'string' && forwarded.trim()) {
     return forwarded.split(',')[0].trim();

@@ -4,8 +4,8 @@ Full release narratives now live in versioned files under `releases/`. This file
 
 ## [2.19.1] - 2026-12-16
 
-- EN: Harden access control on Vercel (`middleware.js` / `api/auth.js` full-path protection, HMAC-derived cookies, constant-time checks, same-origin & rate limiting) and Docker `/mcp` (Nginx Basic Auth, no wildcard CORS, loopback binding, DNS-rebinding/Origin checks, bounded TTL session map, and sanitized compose defaults/startup logs), while fixing UTF-8 WebDAV Basic Auth (#403), non-base64/parameterized data URL image downloads (#404), and Vercel passwords containing `=` (#399). [Release notes](releases/v2.19.1.en.md)
-- 中文：全面加固 Vercel（`middleware.js` / `api/auth.js` 全路径拦截、HMAC 签名 Cookie、常量时间校验、同源与限流）和 Docker `/mcp`（Nginx Basic 认证、移除通配符 CORS、回环监听、Origin 与 DNS Rebinding 防护、有界带 TTL 会话表及清理默认弱密码/启动日志明文）的访问控制，并修复 WebDAV UTF-8 凭据编码（#403）、非 Base64 与带参数 `data:` URL 图片下载（#404）及含 `=` 访问密码兼容问题（#399）。[版本说明](releases/v2.19.1.zh-CN.md)
+- EN: Harden access control on Vercel (`middleware.js` / `api/auth.js` full-path protection, HMAC-derived cookies, constant-time checks, same-origin & rate limiting) and Docker `/mcp` (Nginx Basic Auth, no wildcard CORS, loopback binding, DNS-rebinding/Origin checks, bounded TTL session map, and sanitized compose defaults/startup logs), while fixing UTF-8 WebDAV Basic Auth (#403), non-base64/parameterized data URL image downloads (#404), and Vercel passwords containing `=` (#399). Thanks to [Qedix by Qohere](https://qedix.qohere.ai) (`@qedix`) for responsible disclosure. [Release notes](releases/v2.19.1.en.md)
+- 中文：全面加固 Vercel（`middleware.js` / `api/auth.js` 全路径拦截、HMAC 签名 Cookie、常量时间校验、同源与限流）和 Docker `/mcp`（Nginx Basic 认证、移除通配符 CORS、回环监听、Origin 与 DNS Rebinding 防护、有界带 TTL 会话表及清理默认弱密码/启动日志明文）的访问控制，并修复 WebDAV UTF-8 凭据编码（#403）、非 Base64 与带参数 `data:` URL 图片下载（#404）及含 `=` 访问密码兼容问题（#399）。感谢 [Qedix by Qohere](https://qedix.qohere.ai)（`@qedix`）负责任披露。[版本说明](releases/v2.19.1.zh-CN.md)
 
 ## [2.19.0] - 2026-12-08
 
