@@ -30,7 +30,7 @@ services:
       # - MCP_DEFAULT_LANGUAGE=${MCP_DEFAULT_LANGUAGE:-zh}
       # - MCP_DEFAULT_MODEL_PROVIDER=${MCP_DEFAULT_MODEL_PROVIDER:-openai}
 
-      # Basic认证配置（可选）
+      # Basic认证配置（可选；如需启用请设置强密码 ACCESS_PASSWORD）
       - ACCESS_USERNAME=${ACCESS_USERNAME:-admin}
-      - ACCESS_PASSWORD=${ACCESS_PASSWORD:-123456}
+      - ACCESS_PASSWORD=${ACCESS_PASSWORD:-}
 

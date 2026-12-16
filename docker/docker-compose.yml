@@ -36,8 +36,8 @@ services:
 
 
 
-      # Basic认证配置（可选）
+      # Basic认证配置（可选；如需启用请设置强密码 ACCESS_PASSWORD）
       - ACCESS_USERNAME=${ACCESS_USERNAME:-admin}
-      - ACCESS_PASSWORD=${ACCESS_PASSWORD:-123456}
+      - ACCESS_PASSWORD=${ACCESS_PASSWORD:-}
     security_opt:
       - no-new-privileges:true

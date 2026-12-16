@@ -217,8 +217,9 @@ test('Docker serves a public PWA shell without caching configuration, APIs or au
       }
       for (const [resource, method] of [['/mcp', 'GET'], ['/mcp/result.js', 'GET'], ['/mcp', 'OPTIONS'], ['/healthz', 'GET']]) {
         const { response } = await probe(open, resource, { method })
-        assert.equal(response.status, method === 'OPTIONS' ? 204 : 502, `${method} ${resource} preserves proxy routing`)
+        assert.equal(response.status, 502, `${method} ${resource} preserves proxy routing`)
         assert.equal(response.headers.get('cache-control'), 'no-store', `${method} ${resource}`)
+        assert.equal(response.headers.get('access-control-allow-origin'), null, `${method} ${resource} must not set wildcard CORS`)
       }
       const authorized = (await probe(open, '/index.html', { headers: { Authorization: authorization } })).response
       assert.equal(authorized.headers.get('cache-control'), 'no-store')
@@ -271,6 +272,14 @@ test('Docker serves a public PWA shell without caching configuration, APIs or au
         assert.equal(response.headers.get('cache-control'), 'no-store', resource)
         assert.equal(isPublicShellResponse(response), false, resource)
         assertSafetyHeaders(response)
+      }
+      for (const [resource, method] of [['/mcp', 'GET'], ['/mcp', 'POST'], ['/mcp', 'OPTIONS']]) {
+        const anonymousMcp = (await probe(basic, resource, { method })).response
+        assert.equal(anonymousMcp.status, 401, `${method} ${resource} must require Basic Auth`)
+        assert.match(anonymousMcp.headers.get('www-authenticate'), /^Basic /, `${method} ${resource}`)
+        assert.equal(anonymousMcp.headers.get('access-control-allow-origin'), null, `${method} ${resource}`)
+        const authedMcp = (await probe(basic, resource, { method, headers: { Authorization: authorization } })).response
+        assert.equal(authedMcp.status, 502, `Authenticated ${method} ${resource} reaches MCP upstream`)
       }
     })
   } finally {

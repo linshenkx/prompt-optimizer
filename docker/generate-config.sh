@@ -19,9 +19,9 @@ fi
 CONFIG_BODY=""
 COUNT=0
 
-# 显示所有VITE_*环境变量用于调试
+# 仅打印变量名，避免将 VITE_* 密钥值明文输出到容器日志
 echo "扫描VITE_*环境变量..."
-env | grep '^VITE_' || echo "未找到任何VITE_*变量"
+env | grep '^VITE_' | cut -d= -f1 | sort || echo "未找到任何VITE_*变量"
 echo "========================================="
 
 # 遍历所有以 VITE_ 开头的环境变量
@@ -65,8 +65,6 @@ echo "========================================="
 if [ -f "$CONFIG_FILE" ]; then
     echo "✅ 配置文件生成成功"
     echo "文件大小: $(wc -c < "$CONFIG_FILE") bytes"
-    echo "前10行内容:"
-    head -n 10 "$CONFIG_FILE"
 else
     echo "❌ ERROR: 配置文件生成失败!"
     exit 1

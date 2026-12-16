@@ -21,11 +21,9 @@ for script in /docker-entrypoint.d/*.sh; do
     fi
 done
 
-# 验证config.js是否已生成
+# 验证config.js是否已生成（不输出内容，避免泄露运行时配置密钥）
 if [ -f "/usr/share/nginx/html/config.js" ]; then
-    echo "✅ config.js generated successfully"
-    echo "Content preview:"
-    head -n 5 /usr/share/nginx/html/config.js
+    echo "✅ config.js generated successfully ($(wc -c < /usr/share/nginx/html/config.js) bytes)"
 else
     echo "❌ ERROR: config.js was not generated!"
     echo "Attempting manual generation..."

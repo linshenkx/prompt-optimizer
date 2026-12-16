@@ -35,7 +35,12 @@ test('Docker HTTP /mcp retains initialization, sessions and its original three t
   const port = listener.address().port; await new Promise(resolveClose => listener.close(resolveClose));
   const guard = join(root, 'http-loopback.cjs');
   writeFileSync(guard, `const net = require('node:net'); const listen = net.Server.prototype.listen;
-    net.Server.prototype.listen = function(port, callback) { return listen.call(this, port, '127.0.0.1', callback); };
+    net.Server.prototype.listen = function(...args) {
+      if (typeof args[0] === 'number' && typeof args[1] === 'string' && args[1] !== '127.0.0.1') {
+        throw new Error('Expected loopback bind host 127.0.0.1, got ' + args[1]);
+      }
+      return listen.apply(this, args);
+    };
     global.fetch = () => { throw new Error('No provider traffic in HTTP compatibility acceptance'); };`);
   const child = spawn(process.execPath, ['--require', guard, '--require', './preload-env.cjs', 'dist/start.cjs', '--transport=http', '--port=' + port], {
     cwd: pkg, env: { PATH: dirname(process.execPath), HOME: root, USERPROFILE: root, SYSTEMROOT: process.env.SYSTEMROOT, DEBUG: 'mcp:*' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
@@ -49,7 +54,34 @@ test('Docker HTTP /mcp retains initialization, sessions and its original three t
     assert.ok(Date.now() < deadline, 'Isolated HTTP startup timed out');
     await new Promise(resolveWait => setTimeout(resolveWait, 50));
   }
-  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`));
+  const mcpUrl = `http://127.0.0.1:${port}/mcp`;
+  // Prototype keys must not hit Object.prototype or trigger 500 TypeError.
+  for (const key of ['toString', 'constructor', '__proto__']) {
+    const protoResp = await fetch(mcpUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'mcp-session-id': key },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'tools/list', id: 1 }),
+    });
+    assert.equal(protoResp.status, 400, `Prototype session key ${key} must return 400`);
+  }
+  // Cross-origin browser requests must be rejected by DNS rebinding / Origin protection.
+  const crossOriginResp = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      origin: 'https://evil.example',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'evil', version: '1' } },
+    }),
+  });
+  assert.equal(crossOriginResp.status, 403, 'Cross-origin initialize must be rejected with 403');
+
+  const transport = new StreamableHTTPClientTransport(new URL(mcpUrl));
   const client = new Client({ name: 'legacy-http-compatibility', version: '1' });
   cleanups.push(() => client.close());
   await client.connect(transport);

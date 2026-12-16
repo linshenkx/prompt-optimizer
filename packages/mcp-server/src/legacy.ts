@@ -41,8 +41,44 @@ import * as logger from './utils/logging.js';
 import { ParameterValidator } from './adapters/parameter-adapter.js';
 import { getTemplateOptions, getDefaultTemplateId } from './config/templates.js';
 import { registerHealthzRoute } from './health.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import express from 'express';
+
+const DEFAULT_HTTP_HOST = '127.0.0.1';
+const DEFAULT_MAX_SESSIONS = 100;
+const DEFAULT_SESSION_IDLE_TTL_MS = 30 * 60 * 1000;
+const SESSION_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+
+interface ManagedHttpSession {
+  transport: StreamableHTTPServerTransport;
+  lastActivityAt: number;
+}
+
+function parsePositiveIntEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseCsvEnv(name: string): string[] {
+  const raw = process.env[name];
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(entry => entry.length > 0 && entry !== '*');
+}
+
+function verifyBearerTokenConstantTime(authHeader: string | undefined, expectedToken: string): boolean {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return false;
+  }
+  const providedToken = authHeader.slice('Bearer '.length);
+  const providedDigest = createHash('sha256').update(providedToken).digest();
+  const expectedDigest = createHash('sha256').update(expectedToken).digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
+}
 
 // 创建服务器实例的工厂函数
 async function createServerInstance(config: MCPServerConfig) {
@@ -383,35 +419,126 @@ async function main() {
       registerHealthzRoute(app, coreServices);
       logger.info('Express app configured');
 
-      // 存储每个会话的传输实例
-      const transports: { [sessionId: string]: StreamableHTTPServerTransport } = {};
+      const httpHost = process.env.MCP_HTTP_HOST?.trim() || DEFAULT_HTTP_HOST;
+      const mcpAuthToken = process.env.MCP_AUTH_TOKEN?.trim() || '';
+      const maxSessions = parsePositiveIntEnv('MCP_MAX_SESSIONS', DEFAULT_MAX_SESSIONS);
+      const sessionIdleTtlMs = parsePositiveIntEnv('MCP_SESSION_IDLE_TTL_MS', DEFAULT_SESSION_IDLE_TTL_MS);
+      const configuredOrigins = parseCsvEnv('MCP_ALLOWED_ORIGINS');
+      const allowedOrigins = configuredOrigins.length > 0
+        ? configuredOrigins
+        : [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
+      const configuredHosts = parseCsvEnv('MCP_ALLOWED_HOSTS');
+      const allowedHosts = configuredHosts.length > 0 ? configuredHosts : undefined;
+
+      // 使用有界 Map 存储每个会话的传输实例，避免原型链属性命中与无界内存增长
+      const sessions = new Map<string, ManagedHttpSession>();
+
+      const evictExpiredSessions = (now = Date.now()) => {
+        for (const [id, entry] of sessions.entries()) {
+          if (now - entry.lastActivityAt >= sessionIdleTtlMs) {
+            sessions.delete(id);
+            void entry.transport.close().catch(() => {});
+          }
+        }
+      };
+
+      const cleanupTimer = setInterval(() => {
+        evictExpiredSessions();
+      }, Math.min(SESSION_CLEANUP_INTERVAL_MS, sessionIdleTtlMs));
+      cleanupTimer.unref();
+
+      const requireMcpAuth: express.RequestHandler = (req, res, next) => {
+        const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+        if (originHeader && !allowedOrigins.includes(originHeader)) {
+          res.status(403).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: 'Forbidden: Origin not allowed',
+            },
+            id: null,
+          });
+          return;
+        }
+        if (allowedHosts && allowedHosts.length > 0) {
+          const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+          if (!hostHeader || !allowedHosts.includes(hostHeader)) {
+            res.status(403).json({
+              jsonrpc: '2.0',
+              error: {
+                code: -32000,
+                message: 'Forbidden: Host not allowed',
+              },
+              id: null,
+            });
+            return;
+          }
+        }
+        if (!mcpAuthToken) {
+          next();
+          return;
+        }
+        const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
+        if (!verifyBearerTokenConstantTime(authHeader, mcpAuthToken)) {
+          res.setHeader('WWW-Authenticate', 'Bearer');
+          res.status(401).json({
+            jsonrpc: '2.0',
+            error: {
+              code: -32001,
+              message: 'Unauthorized',
+            },
+            id: null,
+          });
+          return;
+        }
+        next();
+      };
 
       // 处理 POST 请求（客户端到服务器通信）
-      app.post('/mcp', async (req, res) => {
+      app.post('/mcp', requireMcpAuth, async (req, res) => {
         // 检查现有会话ID
-        const sessionId = req.headers['mcp-session-id'] as string | undefined;
+        const rawSessionId = req.headers['mcp-session-id'];
+        const sessionId = typeof rawSessionId === 'string' ? rawSessionId : undefined;
         let httpTransport: StreamableHTTPServerTransport;
+        const existingSession = sessionId ? sessions.get(sessionId) : undefined;
 
-        if (sessionId && transports[sessionId]) {
-          // 重用现有传输
-          httpTransport = transports[sessionId];
+        if (existingSession) {
+          // 重用现有传输并刷新活跃时间
+          existingSession.lastActivityAt = Date.now();
+          httpTransport = existingSession.transport;
         } else if (!sessionId && isInitializeRequest(req.body)) {
+          evictExpiredSessions();
+          if (sessions.size >= maxSessions) {
+            res.status(429).json({
+              jsonrpc: '2.0',
+              error: {
+                code: -32000,
+                message: 'Too Many Requests: Maximum active MCP sessions reached',
+              },
+              id: null,
+            });
+            return;
+          }
+
           // 新的初始化请求 - 为每个会话创建独立的服务器实例
           httpTransport = new StreamableHTTPServerTransport({
             sessionIdGenerator: () => randomUUID(),
-            onsessioninitialized: (sessionId) => {
+            onsessioninitialized: (initializedSessionId) => {
               // 存储传输实例
-              transports[sessionId] = httpTransport;
+              sessions.set(initializedSessionId, {
+                transport: httpTransport,
+                lastActivityAt: Date.now(),
+              });
             },
-            // MCP 协议不需要复杂的 CORS 配置，允许所有来源
-            allowedOrigins: ['*'],
-            enableDnsRebindingProtection: false
+            allowedOrigins,
+            ...(allowedHosts ? { allowedHosts } : {}),
+            enableDnsRebindingProtection: true
           });
 
           // 清理传输实例
           httpTransport.onclose = () => {
             if (httpTransport.sessionId) {
-              delete transports[httpTransport.sessionId];
+              sessions.delete(httpTransport.sessionId);
             }
           };
 
@@ -439,32 +566,36 @@ async function main() {
       });
 
       // 处理 GET 请求（服务器到客户端通知，通过 SSE）
-      app.get('/mcp', async (req, res) => {
-        const sessionId = req.headers['mcp-session-id'] as string | undefined;
-        if (!sessionId || !transports[sessionId]) {
+      app.get('/mcp', requireMcpAuth, async (req, res) => {
+        const rawSessionId = req.headers['mcp-session-id'];
+        const sessionId = typeof rawSessionId === 'string' ? rawSessionId : undefined;
+        const session = sessionId ? sessions.get(sessionId) : undefined;
+        if (!session) {
           res.status(400).send('Invalid or missing session ID');
           return;
         }
 
-        const httpTransport = transports[sessionId];
-        await httpTransport.handleRequest(req, res);
+        session.lastActivityAt = Date.now();
+        await session.transport.handleRequest(req, res);
       });
 
       // 处理 DELETE 请求（会话终止）
-      app.delete('/mcp', async (req, res) => {
-        const sessionId = req.headers['mcp-session-id'] as string | undefined;
-        if (!sessionId || !transports[sessionId]) {
+      app.delete('/mcp', requireMcpAuth, async (req, res) => {
+        const rawSessionId = req.headers['mcp-session-id'];
+        const sessionId = typeof rawSessionId === 'string' ? rawSessionId : undefined;
+        const session = sessionId ? sessions.get(sessionId) : undefined;
+        if (!session) {
           res.status(400).send('Invalid or missing session ID');
           return;
         }
 
-        const httpTransport = transports[sessionId];
-        await httpTransport.handleRequest(req, res);
+        session.lastActivityAt = Date.now();
+        await session.transport.handleRequest(req, res);
       });
 
       logger.info('Setting up HTTP server listener...');
-      app.listen(port, () => {
-        logger.info(`MCP Server running on HTTP port ${port} with session management`);
+      app.listen(port, httpHost, () => {
+        logger.info(`MCP Server running on HTTP port ${port} (${httpHost}) with session management`);
       });
       logger.info('HTTP server setup completed');
     } else {
