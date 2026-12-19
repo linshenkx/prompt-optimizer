@@ -60,10 +60,10 @@ export const template: Template = {
       content: `请基于这张参考图，对当前提示词进行风格迁移，并直接输出最终结果。
 
 当前原始提示词：
-{{originalPrompt}}
+{{{originalPrompt}}}
 
 附加要求：
-- {{promptRequirement}}
+- {{{promptRequirement}}}
 - 保留当前提示词真正想表达的主体内容，并把它置入参考图现有模板中。
 - 先识别参考图的视觉重点，再决定哪些内容要保留、哪些槽位可以被替换。
 - 默认优先自然融入，而不是机械替换；让新主体看起来本来就属于这张图。
