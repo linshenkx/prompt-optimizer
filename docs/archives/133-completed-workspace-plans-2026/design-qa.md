@@ -1,26 +1,26 @@
-> **阶段历史记录汇编。** 现状与架构边界以 [移动端架构评估](docs/architecture/mobile-architecture-review.md) 为准。以下按日期保留各阶段验证结果；早期“通过”不代表当前全部移动端功能已完成体验验收。截图、日志和模拟夹具保存在本地证据目录（包括 Git 忽略目录），未随本页发布。
+> **阶段历史记录汇编。** 现状与架构边界以 [移动端架构评估](../../architecture/mobile-architecture-review.md) 为准。以下按日期保留各阶段验证结果；早期“通过”不代表当前全部移动端功能已完成体验验收。截图、日志和模拟夹具保存在本地证据目录（包括 Git 忽略目录），未随本页发布。
 
 ## 2026-10-29：轻量模型选择器
 
-独立工作树实现共享文本模型选择器，每配置默认最多 3 项，支持搜索、更多和当前工作区 / 测试列独立选择。已对照批准草图检查实际页面，在 1280×720 和 390×844 修复并复查弹层溢出；七模式入口检查、相关回归和构建通过。未执行真实生成请求，未合并主工作区。详见 [实现与验收记录](docs/workspace/model-selector-light.md)。
+独立工作树实现共享文本模型选择器，每配置默认最多 3 项，支持搜索、更多和当前工作区 / 测试列独立选择。已对照批准草图检查实际页面，在 1280×720 和 390×844 修复并复查弹层溢出；七模式入口检查、相关回归和构建通过。未执行真实生成请求，未合并主工作区。详见 [实现与验收记录](./model-selector-light.md)。
 
 后续将图像列、全局功能设置、文本及图像配置编辑中的模型列表统一到 ModelSelector；仅通过薄适配层保留局部选择、全局偏好、共享配置草稿三种范围。56 项相关回归、4 项入口结构检查、构建、类型及语言键结构检查通过。浏览器确认 A/B 列互不影响、取消自定义模型草稿不保存、390px 菜单不溢出。原图像快捷修改共享模型的功能收敛到组内“配置”并显式保存；兼容 QuickSwitch 仍保留原行为，内部复用相同菜单。未执行真实生成。
 
 ## 2026-10-22：按实机尺寸压缩配置并完成真实流程回归
 
-移动端配置可展开，运行时收起；工具栏、结果表头、Markdown 间距和原文摘要已压缩。360×668 下系统双列首屏正文约 134px → 353px，多图优化正文起点约 616px → 245px。七个模式已实际优化并完成 A/B；Magpie Gemini 可读图预设与 GPT Image 均免填连接参数。手机全屏底部裁切也已修复，桌面分栏保持原样。34 项相关检查、类型检查和构建通过，服务已重启。重启回查另外记录了并行验收页间旧状态覆盖现象，按用户边界未扩改共享持久化层。详见 [本轮验收记录](docs/architecture/mobile-real-phone-density-acceptance.md)。
+移动端配置可展开，运行时收起；工具栏、结果表头、Markdown 间距和原文摘要已压缩。360×668 下系统双列首屏正文约 134px → 353px，多图优化正文起点约 616px → 245px。七个模式已实际优化并完成 A/B；Magpie Gemini 可读图预设与 GPT Image 均免填连接参数。手机全屏底部裁切也已修复，桌面分栏保持原样。34 项相关检查、类型检查和构建通过，服务已重启。重启回查另外记录了并行验收页间旧状态覆盖现象，按用户边界未扩改共享持久化层。详见 [本轮验收记录](../../architecture/mobile-real-phone-density-acceptance.md)。
 
 ## 2026-10-21：实机尺寸审查与免配置生图
 
-用户 1080×2344 实机截图按约 360×668 CSS 可视区复现。结果正文首屏只有约 134px 可见，优化稿大标题和重复工具条仍需后续调整；本轮未改 UI 布局。预览新增自动 Magpie GPT Image 配置，补齐精确网页来源及仅限生图的服务端网关密钥后，真实橘猫图片生成成功。详见 [审查与接入记录](docs/architecture/mobile-phone-real-size-audit.md)。
+用户 1080×2344 实机截图按约 360×668 CSS 可视区复现。结果正文首屏只有约 134px 可见，优化稿大标题和重复工具条仍需后续调整；本轮未改 UI 布局。预览新增自动 Magpie GPT Image 配置，补齐精确网页来源及仅限生图的服务端网关密钥后，真实橘猫图片生成成功。详见 [审查与接入记录](../../architecture/mobile-phone-real-size-audit.md)。
 
 ## 2026-10-21：测试结果同屏对比
 
-七个移动工作区统一为两列结果；每组独立查看请求提示词、重试和放大。已检查 430×932 / 393×852 手机视口和 1440×1000 桌面回归。19 项相关检查通过。详见 [验收记录](docs/architecture/mobile-parallel-results.md)。本条取代早期结果标签切换设计，历史记录保留。
+七个移动工作区统一为两列结果；每组独立查看请求提示词、重试和放大。已检查 430×932 / 393×852 手机视口和 1440×1000 桌面回归。19 项相关检查通过。详见 [验收记录](../../architecture/mobile-parallel-results.md)。本条取代早期结果标签切换设计，历史记录保留。
 
 # 剩余五种模式真实验收完成 — 2026-10-21
 
-基础系统、变量、多消息、图生图、多图生图均已通过本轮 Magpie 真实模型与移动流程检查。修复了手机多图上传卡片换行、会话编辑器快速保存漏输入；桌面规则保持不变。17 次成功业务调用、1 次上游 503 后重试，完整结果/刷新/图片下载及修复回归证据见 [五模式验收记录](docs/architecture/mobile-magpie-all-modes-acceptance.md)。默认端口 18181 已重启，最终手机预览 430×932。
+基础系统、变量、多消息、图生图、多图生图均已通过本轮 Magpie 真实模型与移动流程检查。修复了手机多图上传卡片换行、会话编辑器快速保存漏输入；桌面规则保持不变。17 次成功业务调用、1 次上游 503 后重试，完整结果/刷新/图片下载及修复回归证据见 [五模式验收记录](../../architecture/mobile-magpie-all-modes-acceptance.md)。默认端口 18181 已重启，最终手机预览 430×932。
 
 以下记录保留各轮原始边界，不应将早期模拟响应与本次真实模型检查混为一谈。
 
@@ -28,7 +28,7 @@
 
 # 本地 Magpie 真实模型补验 — 2026-10-21
 
-已补充真实免费 DeepSeek 的基础用户优化、A/B 测试和文生图提示词优化，以及 Magpie Codex 图像通道的真实图片生成、预览和下载。配置、上游 503 / 504、重试及成功证据见 [Magpie 实测记录](docs/architecture/mobile-magpie-local-validation.md)。本轮还修正手机模型配置表单与自定义参数弹窗的标签挤压，桌面保持原排列。
+已补充真实免费 DeepSeek 的基础用户优化、A/B 测试和文生图提示词优化，以及 Magpie Codex 图像通道的真实图片生成、预览和下载。配置、上游 503 / 504、重试及成功证据见 [Magpie 实测记录](../../architecture/mobile-magpie-local-validation.md)。本轮还修正手机模型配置表单与自定义参数弹窗的标签挤压，桌面保持原排列。
 
 此前柯基图片是仓库 fixture，其余模式先前通过的是布局与模拟交互检查。不能将下面的历史“主要交互通过”结论理解为七个模式都已通过真实模型或物理手机验收。
 
@@ -197,7 +197,7 @@ The browser flows use isolated in-memory services and local simulated requests; 
 
 # Two-region mobile prototype QA — 2026-10-20
 
-Historical prototype record. The subsequent real implementation and its separate validation are documented in [mobile-basic-implementation.md](docs/architecture/mobile-basic-implementation.md). This prototype's pass status does not represent real-device acceptance.
+Historical prototype record. The subsequent real implementation and its separate validation are documented in [mobile-basic-implementation.md](../../architecture/mobile-basic-implementation.md). This prototype's pass status does not represent real-device acceptance.
 
 stage result: passed within the checks listed below; not current overall mobile UX acceptance
 

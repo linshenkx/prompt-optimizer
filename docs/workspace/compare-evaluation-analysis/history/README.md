@@ -23,7 +23,6 @@
 
 - [../current-spec.md](../current-spec.md)
 - [对比与智能改写端到端回归](../../../../tests/e2e/test/basic-system-compare-test.spec.ts)
-- [../real-api-samples/](../real-api-samples/)
 
 ## 文件说明
 

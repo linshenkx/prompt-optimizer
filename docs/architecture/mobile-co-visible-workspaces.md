@@ -22,4 +22,4 @@
 
 覆盖 basic/system、basic/user、pro/multi、pro/variable、image/text2image、image/image2image、image/multiimage。共享 OptimizeWorkspaceLayout、TestWorkspaceLayout、VariantTestWorkspaceLayout、TestPromptReference 和 useCompactWorkspace；模式级仍调用现有编辑器、服务、状态和结果组件。桌面并排、管理弹窗和原有能力保留，移动端不新增 AI 评估。
 
-当时默认本地入口：<http://127.0.0.1:18181/>。实现与验收记录见项目根目录 [design-qa.md](../../design-qa.md)。本轮是已有 worktree 内的未提交改动，模拟服务检查不代表真实模型或实机验收。
+当时默认本地入口：<http://127.0.0.1:18181/>。实现与验收记录见项目根目录 [design-qa.md](../archives/133-completed-workspace-plans-2026/design-qa.md)。本轮是已有 worktree 内的未提交改动，模拟服务检查不代表真实模型或实机验收。
