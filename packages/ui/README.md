@@ -359,7 +359,7 @@ UI组件遵循严格的设计规范：
 - **响应式设计** - 支持xs/sm/md/lg/xl/xxl断点
 - **主题兼容性** - 完全兼容亮色/暗色主题
 
-详见：[测试区域组件样式规范](../docs/components/test-area-style-guide.md)
+详见：[测试区域组件样式规范](../../docs/archives/125-test-area-refactor/test-area-style-guide.md)
 
 ## 开发
 
@@ -436,9 +436,9 @@ GNU Affero General Public License v3.0 (AGPL-3.0-only)
 
 ## 文档
 
-- [完整组件文档](../docs/components/test-area.md)
-- [样式规范指南](../docs/components/test-area-style-guide.md)
-- [开发者指南](../docs/developer/technical-development-guide.md)
+- [完整组件文档](../../docs/archives/125-test-area-refactor/test-area.md)
+- [样式规范指南](../../docs/archives/125-test-area-refactor/test-area-style-guide.md)
+- [开发者指南](../../docs/developer/technical-development-guide.md)
 
 ---
 
