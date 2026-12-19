@@ -25,9 +25,42 @@ const test = base.extend<{ extensionContext: BrowserContext; extensionPage: Page
 const counter = (id: string) => `<button id="${id}" onclick="this.textContent=Number(this.textContent)+1">0</button>`
 const output = (page: Page, index = 0) => page.locator('.variant-result-card .output-display-core').nth(index)
 
+async function waitForStableHost(host: Locator) {
+  await host.evaluate(async (el) => {
+    el.scrollIntoView({ block: 'start', inline: 'nearest' })
+    const waitFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    const hasRunningAnimation = () => {
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        if (node.getAnimations().some((anim) => anim.playState === 'running')) return true
+      }
+      return false
+    }
+    const snapshot = () => {
+      const r = el.getBoundingClientRect()
+      return `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`
+    }
+    let prev = ''
+    let stableFrames = 0
+    const deadline = performance.now() + 3000
+    while (performance.now() < deadline) {
+      await waitFrame()
+      const rect = el.getBoundingClientRect()
+      const cur = snapshot()
+      if (!hasRunningAnimation() && cur === prev && rect.width > 0 && rect.height > 0) {
+        stableFrames += 1
+        if (stableFrames >= 2) return
+      } else {
+        stableFrames = 0
+        prev = cur
+      }
+    }
+  })
+}
+
 async function clickCounter(button: Locator, host: Locator) {
-  // Bring the embedding frame into view before acting in its nested document.
-  await host.evaluate(el => el.scrollIntoView({ block: 'start', inline: 'nearest' }))
+  // Wait for any modal/container transition and layout shift on the embedding frame
+  // to finish before dispatching a real pointer click inside the nested sandboxed iframe.
+  await waitForStableHost(host)
   await expect(button).toBeInViewport()
   await button.focus()
   await expect(button).toBeFocused()
