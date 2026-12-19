@@ -75,7 +75,7 @@
     "postcss": "^8.5.28",
     "tailwindcss": "^4.2.2",
     "typescript": "^5.9.3",
-    "vite": "^8.3.3",
+    "vite": "^8.3.8",
     "vitest": "^4.1.12",
     "vue-eslint-parser": "^10.4.0",
     "vue-tsc": "^3.2.6"
