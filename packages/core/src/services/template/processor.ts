@@ -44,6 +44,16 @@ interface BuiltInTemplateHelpers {
  */
 export class TemplateProcessor {
   /**
+   * Prompt templates render plain text for LLMs rather than HTML.
+   * Override escaping per-call so double-brace placeholders (built-in, custom,
+   * and user conversation variables) never get corrupted into HTML entities
+   * without mutating Mustache's global escape hook.
+   */
+  private static readonly PLAIN_TEXT_RENDER_OPTIONS = {
+    escape: (value: unknown): string => String(value),
+  };
+
+  /**
    * Process template and return message array
    */
   static processTemplate(
@@ -110,7 +120,12 @@ export class TemplateProcessor {
         // 但是我们需要区分“不存在”和“空数组”吗？对于 {{^var}} 来说，undefined/null/empty array 都是 true（取反）
         // 只要保证 context 中传递了正确的 key 即可。
 
-        const renderedContent = Mustache.render(msg.content, renderContext);
+        const renderedContent = Mustache.render(
+          msg.content,
+          renderContext,
+          undefined,
+          this.PLAIN_TEXT_RENDER_OPTIONS,
+        );
 
         return {
           role: msg.role,
@@ -206,7 +221,12 @@ export class TemplateProcessor {
     return messages.map((msg) => {
       // 使用 Mustache 进行变量替换
       // Mustache 会自动保留值中的占位符，无需特殊处理
-      const processedContent = Mustache.render(msg.content, variables);
+      const processedContent = Mustache.render(
+        msg.content,
+        variables,
+        undefined,
+        this.PLAIN_TEXT_RENDER_OPTIONS,
+      );
 
       return {
         role: msg.role,

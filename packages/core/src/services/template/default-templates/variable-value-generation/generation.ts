@@ -75,20 +75,20 @@ export const template: Template = {
       content: `## 提示词内容
 
 \`\`\`
-{{promptContent}}
+{{{promptContent}}}
 \`\`\`
 
 {{#hasContextVariables}}
 ## 已填写变量上下文（只作为参考，不要重新生成或输出）
 
-{{contextVariablesText}}
+{{{contextVariablesText}}}
 
 共 {{contextVariableCount}} 个已填写变量。
 {{/hasContextVariables}}
 
 ## 需要生成值的变量列表
 
-{{variablesText}}
+{{{variablesText}}}
 
 共 {{variableCount}} 个变量。
 

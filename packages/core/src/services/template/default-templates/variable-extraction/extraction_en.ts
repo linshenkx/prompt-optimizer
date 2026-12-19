@@ -34,7 +34,7 @@ Analyze the prompt to identify parameterizable variables - the "change points" t
 - Can only contain Chinese characters, English letters, numbers, underscores
 - Cannot start with a number
 - Semantic clarity, self-explanatory
-{{#hasExistingVariables}}- Avoid duplicate names with existing variables: {{existingVariableNames}}{{/hasExistingVariables}}
+{{#hasExistingVariables}}- Avoid duplicate names with existing variables: {{{existingVariableNames}}}{{/hasExistingVariables}}
 
 # Output Format
 
@@ -72,7 +72,7 @@ Only output JSON, without additional explanations.`
       content: `## Prompt Content to Analyze
 
 \`\`\`
-{{promptContent}}
+{{{promptContent}}}
 \`\`\`
 
 Please intelligently identify parameterizable variables in the prompt. Autonomously decide whether to extract fine-grained (words/phrases) or medium-grained (sentences/paragraphs) variables based on actual situations.`

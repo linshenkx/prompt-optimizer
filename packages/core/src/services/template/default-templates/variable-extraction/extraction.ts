@@ -34,7 +34,7 @@ export const template: Template = {
 - 只能包含中文、英文、数字、下划线
 - 不能以数字开头
 - 语义清晰,见名知意
-{{#hasExistingVariables}}- 避免与现有变量重名: {{existingVariableNames}}{{/hasExistingVariables}}
+{{#hasExistingVariables}}- 避免与现有变量重名: {{{existingVariableNames}}}{{/hasExistingVariables}}
 
 # 输出格式
 
@@ -72,7 +72,7 @@ export const template: Template = {
       content: `## 待分析的提示词内容
 
 \`\`\`
-{{promptContent}}
+{{{promptContent}}}
 \`\`\`
 
 请智能识别出提示词中可以参数化的变量。根据实际情况自主决定提取细粒度(词/短语)或中粒度(句子/段落)变量。`

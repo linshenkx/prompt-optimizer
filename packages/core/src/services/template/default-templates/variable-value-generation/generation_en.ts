@@ -75,20 +75,20 @@ Use strict JSON format, wrapped in a \`\`\`json code block:
       content: `## Prompt Content
 
 \`\`\`
-{{promptContent}}
+{{{promptContent}}}
 \`\`\`
 
 {{#hasContextVariables}}
 ## Filled Variable Context (reference only, do not regenerate or output)
 
-{{contextVariablesText}}
+{{{contextVariablesText}}}
 
 Total: {{contextVariableCount}} filled variables.
 {{/hasContextVariables}}
 
 ## Variables Requiring Values
 
-{{variablesText}}
+{{{variablesText}}}
 
 Total: {{variableCount}} variables.
 
