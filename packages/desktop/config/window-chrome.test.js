@@ -131,4 +131,18 @@ test('applyWindowChromeTheme updates nativeTheme, backgroundColor, and non-mac t
     themeSync,
   });
   assert.deepEqual(macCalls, [['bg', THEME_WINDOW_CHROME_PALETTES.green.backgroundColor]]);
+
+  const throwingWin = {
+    isDestroyed: () => false,
+    setBackgroundColor: () => { throw new Error('bg unsupported'); },
+    setTitleBarOverlay: () => { throw new Error('overlay unsupported'); },
+  };
+  assert.doesNotThrow(() => {
+    applyWindowChromeTheme({
+      win: throwingWin,
+      nativeTheme: fakeNativeTheme,
+      platform: 'linux',
+      themeSync,
+    });
+  });
 });

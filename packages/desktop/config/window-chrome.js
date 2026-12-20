@@ -168,15 +168,23 @@ function applyWindowChromeTheme({ win, nativeTheme, platform = process.platform,
   }
 
   if (typeof win.setBackgroundColor === 'function') {
-    win.setBackgroundColor(themeSync.backgroundColor);
+    try {
+      win.setBackgroundColor(themeSync.backgroundColor);
+    } catch (error) {
+      console.warn('[WindowChrome] Failed to update window backgroundColor:', error);
+    }
   }
 
   if (platform !== 'darwin' && typeof win.setTitleBarOverlay === 'function') {
-    win.setTitleBarOverlay(
-      buildTitleBarOverlayConfig({
-        symbolColor: themeSync.symbolColor,
-      }),
-    );
+    try {
+      win.setTitleBarOverlay(
+        buildTitleBarOverlayConfig({
+          symbolColor: themeSync.symbolColor,
+        }),
+      );
+    } catch (error) {
+      console.warn('[WindowChrome] Failed to update titleBarOverlay:', error);
+    }
   }
 }
 

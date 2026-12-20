@@ -51,6 +51,35 @@ describe('initDesktopWindowChrome', () => {
     fullscreenListener?.(false)
     expect(document.documentElement.dataset.desktopFullscreen).toBeUndefined()
 
+    // Simulate DOM element fullscreen enter & exit (e.g. video/image preview) without window IPC
+    const originalFullscreenDesc = Object.getOwnPropertyDescriptor(document, 'fullscreenElement')
+    try {
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: document.body })
+      document.dispatchEvent(new Event('fullscreenchange'))
+      expect(document.documentElement.dataset.desktopFullscreen).toBe('true')
+
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null })
+      document.dispatchEvent(new Event('fullscreenchange'))
+      expect(document.documentElement.dataset.desktopFullscreen).toBeUndefined()
+
+      // Window fullscreen stays active when DOM fullscreen exits
+      fullscreenListener?.(true)
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: document.body })
+      document.dispatchEvent(new Event('fullscreenchange'))
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null })
+      document.dispatchEvent(new Event('fullscreenchange'))
+      expect(document.documentElement.dataset.desktopFullscreen).toBe('true')
+
+      fullscreenListener?.(false)
+      expect(document.documentElement.dataset.desktopFullscreen).toBeUndefined()
+    } finally {
+      if (originalFullscreenDesc) {
+        Object.defineProperty(document, 'fullscreenElement', originalFullscreenDesc)
+      } else {
+        delete (document as { fullscreenElement?: unknown }).fullscreenElement
+      }
+    }
+
     cleanup()
     expect(unsubscribe).toHaveBeenCalledTimes(1)
   })

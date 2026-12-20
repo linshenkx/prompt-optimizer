@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { darkTheme, lightTheme, type GlobalThemeOverrides, type GlobalTheme } from 'naive-ui'
 import { pinia } from '../plugins/pinia'
 import { useGlobalSettings } from '../stores/settings/useGlobalSettings'
+import { syncDesktopWindowTheme } from '../utils/desktop-window-chrome'
 
 export const currentThemeId = ref<string>('light')
 
@@ -1261,28 +1262,6 @@ const resolveAppliedThemeId = (selectedThemeId: string): string => {
   return selectedThemeId
 }
 
-const syncDesktopWindowTheme = (
-  selectedThemeId: string,
-  appliedThemeId: string,
-  isDark: boolean
-): void => {
-  if (typeof window === 'undefined') return
-  const setTheme = window.electronAPI?.app?.setTheme
-  if (typeof setTheme !== 'function') return
-
-  const common = naiveThemeConfigs[appliedThemeId]?.themeOverrides?.common
-  void setTheme({
-    selectedThemeId,
-    themeId: appliedThemeId,
-    isDark,
-    backgroundColor: common?.bodyColor,
-    surfaceColor: common?.cardColor,
-    symbolColor: common?.textColor2,
-  }).catch((error) => {
-    console.warn('[Theme] Failed to sync desktop window chrome theme:', error)
-  })
-}
-
 const applyThemeId = (selectedThemeId: string): boolean => {
   const applied = resolveAppliedThemeId(selectedThemeId)
   if (!naiveThemeConfigs[applied]) {
@@ -1301,7 +1280,15 @@ const applyThemeId = (selectedThemeId: string): boolean => {
     console.warn('[Theme] Failed to sync DOM theme attributes:', error)
   }
 
-  syncDesktopWindowTheme(selectedThemeId, applied, Boolean(isDark))
+  const common = naiveThemeConfigs[applied]?.themeOverrides?.common
+  syncDesktopWindowTheme({
+    selectedThemeId,
+    themeId: applied,
+    isDark: Boolean(isDark),
+    backgroundColor: common?.bodyColor,
+    surfaceColor: common?.cardColor,
+    symbolColor: common?.textColor2,
+  })
   return true
 }
 
