@@ -149,7 +149,7 @@ ipcRenderer.on('workspace-save-request', async (_event, requestId) => {
 contextBridge.exposeInMainWorld('electronAPI', {
   windowChrome: {
     integratedTitleBar: true,
-    platform: process.platform,
+    platform: typeof process !== 'undefined' ? process.platform : 'unknown',
     overlayHeight: 55,
     onFullscreenChange: handler => {
       if (typeof handler !== 'function') return () => {};
