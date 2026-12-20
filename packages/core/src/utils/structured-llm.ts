@@ -18,7 +18,11 @@ export interface ParseStructuredJsonOptions<T> {
 }
 
 export function extractRawLLMText(output: RawLLMTextOutput): string {
-  return typeof output === 'string' ? output : output.content;
+  if (typeof output === 'string') return output;
+  if (output && typeof output === 'object' && typeof output.content === 'string') {
+    return output.content;
+  }
+  return '';
 }
 
 /**
@@ -26,7 +30,7 @@ export function extractRawLLMText(output: RawLLMTextOutput): string {
  * 1. 通过 json-response.ts 提取候选 JSON（或使用调用方提供的候选列表）
  * 2. 语法解析阶段：优先原生 JSON.parse，失败后再尝试 jsonrepair 修复（二者均失败才触发 onRepairWarn）
  * 3. 结构校验阶段：对解析出的合法 JSON 单独执行 validate（绝不因校验失败重复解析或误报修复警告）
- * 4. 全部候选失败时优先保留更有诊断价值的领域校验错误，不被后续兜底候选的语法报错覆盖
+ * 4. 全部候选失败时优先保留首个（最高优先级候选的）领域校验错误，不被后续兜底候选的校验或语法报错覆盖
  */
 export function parseStructuredJson<T = unknown>(
   output: RawLLMTextOutput,
@@ -37,7 +41,8 @@ export function parseStructuredJson<T = unknown>(
     ? options.extractCandidates(rawText)
     : [extractJsonFence(rawText, { allowUnlabeled: options.allowUnlabeledFence })];
 
-  let lastValidationError: unknown;
+  let hasValidationError = false;
+  let firstValidationError: unknown;
   let lastSyntaxError: unknown;
 
   for (const candidate of candidates) {
@@ -66,14 +71,16 @@ export function parseStructuredJson<T = unknown>(
     try {
       return options.validate(parsed);
     } catch (validationError) {
-      lastValidationError = validationError;
+      if (!hasValidationError) {
+        hasValidationError = true;
+        firstValidationError = validationError;
+      }
     }
   }
 
-  const finalError =
-    lastValidationError ??
-    lastSyntaxError ??
-    new Error('No JSON candidate found in LLM output');
+  const finalError = hasValidationError
+    ? firstValidationError
+    : (lastSyntaxError ?? new Error('No JSON candidate found in LLM output'));
 
   if (options.onParseError) {
     throw options.onParseError(finalError, rawText);

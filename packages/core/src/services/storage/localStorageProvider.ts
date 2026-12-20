@@ -1,5 +1,4 @@
-import { IStorageProvider, type StorageMultiKeyValue } from './types';
-import { prepareMultiKeyUpdates } from './multi-key-utils';
+import { IStorageProvider } from './types';
 import { StorageError } from './errors';
 
 /**
@@ -137,73 +136,6 @@ export class LocalStorageProvider implements IStorageProvider {
   }
 
   /**
-   * 原子多 key 读-改-写：按字典序获取所有 key 锁，失败时回滚已写入项。
-   */
-  public async updateMany(
-    keys: readonly string[],
-    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
-  ): Promise<void> {
-    const uniqueKeys = Array.from(new Set(keys)).sort();
-    const releases: Array<() => void> = [];
-    const previousRaw = new Map<string, string | null>();
-    const appliedKeys: string[] = [];
-
-    try {
-      for (const key of uniqueKeys) {
-        releases.push(await this.lock.acquire(key));
-      }
-
-      const currentValues: Record<string, unknown> = {};
-      for (const key of uniqueKeys) {
-        const raw = localStorage.getItem(key);
-        previousRaw.set(key, raw);
-        currentValues[key] = raw !== null ? JSON.parse(raw) : null;
-      }
-
-      const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
-      for (const entry of prepared) {
-        if (entry.remove) localStorage.removeItem(entry.key);
-        else localStorage.setItem(entry.key, entry.serialized!);
-        appliedKeys.push(entry.key);
-      }
-    } catch (error) {
-      const rollbackFailures: string[] = [];
-      for (const key of appliedKeys.reverse()) {
-        try {
-          const prev = previousRaw.get(key);
-          if (prev === null || prev === undefined) localStorage.removeItem(key);
-          else localStorage.setItem(key, prev);
-        } catch {
-          rollbackFailures.push(key);
-        }
-      }
-      if (rollbackFailures.length > 0) {
-        const rollbackError = new StorageError(
-          `Failed to update multiple keys; rollback incomplete for ${rollbackFailures.join(', ')}`,
-          'write'
-        );
-        Object.defineProperty(rollbackError, 'cause', {
-          value: error,
-          configurable: true,
-          writable: true,
-        });
-        throw rollbackError;
-      }
-      if (error instanceof Error &&
-          (error.name.includes('Error') ||
-           error.constructor.name !== 'Error' ||
-           error.message.includes('Model') ||
-           error.message.includes('not found') ||
-           error.message.includes('not exist'))) {
-        throw error;
-      }
-      throw new StorageError(`Failed to update multiple keys: ${uniqueKeys.join(', ')}`, 'write');
-    } finally {
-      releases.forEach((release) => release());
-    }
-  }
-
-  /**
    * 获取存储能力信息
    */
   public getCapabilities() {
@@ -223,14 +155,11 @@ export class LocalStorageProvider implements IStorageProvider {
     operation: 'set' | 'remove';
     value?: string;
   }>): Promise<void> {
-    // 去重并按字典序加锁，避免同批次重复 key 自死锁以及与 updateMany 并发时的 AB-BA 死锁
-    const uniqueKeys = Array.from(new Set(operations.map(op => op.key))).sort();
-    const releases: Array<() => void> = [];
-
+    // 获取所有相关键的锁
+    const keys = operations.map(op => op.key);
+    const releases = await Promise.all(keys.map(key => this.lock.acquire(key)));
+    
     try {
-      for (const key of uniqueKeys) {
-        releases.push(await this.lock.acquire(key));
-      }
       for (const op of operations) {
         if (op.operation === 'set' && op.value !== undefined) {
           localStorage.setItem(op.key, op.value);

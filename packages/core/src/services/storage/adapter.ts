@@ -1,6 +1,4 @@
-import { IStorageProvider, type StorageMultiKeyValue } from './types';
-import { prepareMultiKeyUpdates } from './multi-key-utils';
-import { StorageError } from './errors';
+import { IStorageProvider } from './types';
 
 /**
  * 存储适配器 - 为不支持高级方法的存储提供者提供兼容性
@@ -72,69 +70,6 @@ export class StorageAdapter implements IStorageProvider {
   }
 
   /**
-   * 多 key 原子更新：底层支持时直接透传，否则按字典序加锁并带失败回滚。
-   */
-  async updateMany(
-    keys: readonly string[],
-    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
-  ): Promise<void> {
-    if ('updateMany' in this.baseProvider && typeof this.baseProvider.updateMany === 'function') {
-      return this.baseProvider.updateMany(keys, modifier);
-    }
-
-    const uniqueKeys = Array.from(new Set(keys)).sort();
-    const releases: Array<() => void> = [];
-    const previousRaw = new Map<string, string | null>();
-    const appliedKeys: string[] = [];
-
-    try {
-      for (const key of uniqueKeys) {
-        releases.push(await this.acquireLock(key));
-      }
-
-      const currentValues: Record<string, unknown> = {};
-      for (const key of uniqueKeys) {
-        const raw = await this.baseProvider.getItem(key);
-        previousRaw.set(key, raw);
-        currentValues[key] = raw !== null ? JSON.parse(raw) : null;
-      }
-
-      const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
-      for (const entry of prepared) {
-        if (entry.remove) await this.baseProvider.removeItem(entry.key);
-        else await this.baseProvider.setItem(entry.key, entry.serialized!);
-        appliedKeys.push(entry.key);
-      }
-    } catch (error) {
-      const rollbackFailures: string[] = [];
-      for (const key of appliedKeys.reverse()) {
-        try {
-          const prev = previousRaw.get(key);
-          if (prev === null || prev === undefined) await this.baseProvider.removeItem(key);
-          else await this.baseProvider.setItem(key, prev);
-        } catch {
-          rollbackFailures.push(key);
-        }
-      }
-      if (rollbackFailures.length > 0) {
-        const rollbackError = new StorageError(
-          `Multi-key update failed; rollback incomplete for ${rollbackFailures.join(', ')}`,
-          'write'
-        );
-        Object.defineProperty(rollbackError, 'cause', {
-          value: error,
-          configurable: true,
-          writable: true,
-        });
-        throw rollbackError;
-      }
-      throw error;
-    } finally {
-      releases.forEach((release) => release());
-    }
-  }
-
-  /**
    * 批量更新操作
    */
   async batchUpdate(operations: Array<{
@@ -193,7 +128,7 @@ export class StorageAdapter implements IStorageProvider {
     // 创建新锁
     let releaseLock: () => void;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    const lockPromise = new Promise<void>((resolve, reject) => {
+    const lockPromise = new Promise<void>((resolve) => {
       let released = false;
 
       releaseLock = () => {
@@ -207,14 +142,15 @@ export class StorageAdapter implements IStorageProvider {
         }
       };
 
-      // 设置超时防止死锁，正常释放时必须 clearTimeout 避免句柄泄漏
+      // 超时释放锁防止死锁；直接 resolve 避免无等待者时产生未捕获拒绝
       timeoutId = setTimeout(() => {
         if (!released) {
           released = true;
           if (this.locks.get(key) === lockPromise) {
             this.locks.delete(key);
           }
-          reject(new StorageError(`Lock timeout for key: ${key}`, 'write'));
+          console.warn(`[StorageAdapter] Lock timeout for key: ${key}`);
+          resolve();
         }
       }, 30000);
     });

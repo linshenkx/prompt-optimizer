@@ -2,8 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, statSync, type BigIntStats } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { IStorageProvider, StorageMultiKeyValue } from './types';
-import { prepareMultiKeyUpdates } from './multi-key-utils';
+import type { IStorageProvider } from './types';
 import { StorageError } from './errors';
 
 export interface SQLiteStorageOptions {
@@ -389,29 +388,6 @@ export class SQLiteStorageProvider implements IStorageProvider {
       const serialized = JSON.stringify(value);
       if (serialized === undefined) throw new StorageError('Value is not JSON serializable', 'write');
       this.write(db, key, serialized);
-    }));
-  }
-
-  updateMany(
-    keys: readonly string[],
-    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
-  ): Promise<void> {
-    const uniqueKeys = Array.from(new Set(keys));
-    return this.run('write', db => this.transaction(db, () => {
-      const currentValues: Record<string, unknown> = {};
-      for (const key of uniqueKeys) {
-        const raw = this.read(db, key);
-        currentValues[key] = raw === null ? null : JSON.parse(raw);
-      }
-
-      const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
-      for (const entry of prepared) {
-        if (entry.remove) {
-          db.prepare('DELETE FROM storage_kv WHERE key = ?').run(entry.key);
-        } else {
-          this.write(db, entry.key, entry.serialized!);
-        }
-      }
     }));
   }
 

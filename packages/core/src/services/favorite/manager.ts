@@ -1,9 +1,5 @@
-import type { IStorageProvider, StorageMultiKeyValue } from '../storage/types';
-import {
-  commitMultiKeyWrites,
-  runMultiKeyTransaction,
-  type MultiKeyWrite,
-} from '../storage/multi-key-commit';
+import type { IStorageProvider } from '../storage/types';
+import { commitMultiKeyWrites, type MultiKeyWrite } from '../storage/multi-key-commit';
 import type {
   FavoritePrompt,
   FavoriteCategory,
@@ -246,50 +242,51 @@ export class FavoriteManager implements IFavoriteManager {
     await this.ensureInitialized();
 
     try {
-      // ✅ 单次原生多 key 事务检查初始化标志、写入全部默认分类并落盘初始化标记
-      const INIT_FLAG_KEY = 'favorite_categories_initialized';
+      // ✅ 检查是否已初始化过默认分类
+      const hasInitialized = await this.storageProvider.getItem('favorite_categories_initialized');
+      if (hasInitialized === 'true') {
+        return; // 已经初始化过,即使用户删光了也不再自动创建
+      }
+
+      // ✅ 单次原子检查并写入全部默认分类，避免循环写入产生不完整或重复分类
+      let created = false;
       const now = Date.now();
-      await runMultiKeyTransaction(
-        this.storageProvider,
-        [INIT_FLAG_KEY, this.STORAGE_KEYS.CATEGORIES],
-        (current) => {
-          const flag = current[INIT_FLAG_KEY];
-          if (flag === true || flag === 'true') {
-            return {};
-          }
-
-          const existingCategories = (current[this.STORAGE_KEYS.CATEGORIES] as FavoriteCategory[] | null) || [];
-          if (existingCategories.length > 0) {
-            return {};
-          }
-
-          const usedNames = new Set<string>();
-          const initialCategories: FavoriteCategory[] = [];
-          for (let i = 0; i < defaultCategories.length; i++) {
-            const category = defaultCategories[i];
-            if (!category.name?.trim()) {
-              throw new FavoriteValidationError('Category name cannot be empty');
-            }
-            if (usedNames.has(category.name)) {
-              throw new FavoriteValidationError(`Category already exists: ${category.name}`);
-            }
-            usedNames.add(category.name);
-            initialCategories.push({
-              id: `cat_${now}_${i}_${Math.random().toString(36).slice(2, 11)}`,
-              name: category.name,
-              description: category.description,
-              color: category.color,
-              createdAt: now,
-              sortOrder: i,
-            });
-          }
-
-          return {
-            [this.STORAGE_KEYS.CATEGORIES]: initialCategories,
-            [INIT_FLAG_KEY]: true,
-          };
+      await this.storageProvider.updateData(this.STORAGE_KEYS.CATEGORIES, (categories: FavoriteCategory[] | null) => {
+        created = false;
+        const existingCategories = categories || [];
+        if (existingCategories.length > 0) {
+          return existingCategories;
         }
-      );
+
+        const usedNames = new Set<string>();
+        const initialCategories: FavoriteCategory[] = [];
+        for (let i = 0; i < defaultCategories.length; i++) {
+          const category = defaultCategories[i];
+          if (!category.name?.trim()) {
+            throw new FavoriteValidationError('Category name cannot be empty');
+          }
+          if (usedNames.has(category.name)) {
+            throw new FavoriteValidationError(`Category already exists: ${category.name}`);
+          }
+          usedNames.add(category.name);
+          initialCategories.push({
+            id: `cat_${now}_${i}_${Math.random().toString(36).slice(2, 11)}`,
+            name: category.name,
+            description: category.description,
+            color: category.color,
+            createdAt: now,
+            sortOrder: i,
+          });
+        }
+
+        created = true;
+        return initialCategories;
+      });
+
+      if (created) {
+        // ✅ 标记已初始化
+        await this.storageProvider.setItem('favorite_categories_initialized', 'true');
+      }
     } catch (error) {
       console.warn('[FavoriteManager] Failed to ensure default categories:', error);
     }
@@ -625,6 +622,8 @@ export class FavoriteManager implements IFavoriteManager {
   }
 
   async deleteFavorites(ids: string[]): Promise<void> {
+    await this.ensureInitialized();
+
     try {
       await this.storageProvider.updateData(this.STORAGE_KEYS.FAVORITES, (favorites: FavoritePrompt[] | null) => {
         const favoritesList = favorites || [];
@@ -719,6 +718,8 @@ export class FavoriteManager implements IFavoriteManager {
   }
 
   async updateCategory(id: string, updates: Partial<FavoriteCategory>): Promise<void> {
+    await this.ensureInitialized();
+
     try {
       await this.storageProvider.updateData(this.STORAGE_KEYS.CATEGORIES, (categories: FavoriteCategory[] | null) => {
         const categoriesList = categories || [];
@@ -743,23 +744,13 @@ export class FavoriteManager implements IFavoriteManager {
     }
   }
 
-  private async commitFavoriteKeyWrites(writes: MultiKeyWrite[], context: string): Promise<void> {
-    await commitMultiKeyWrites(this.storageProvider, writes, {
-      onConflict: (key) => new FavoriteValidationError(`Favorite data changed during ${context}: ${key}`),
-      onRollbackIncomplete: (failedKeys, cause) =>
-        new FavoriteStorageError(
-          `Favorite ${context} failed; rollback incomplete for ${failedKeys.join(', ')}`,
-          cause instanceof Error ? cause : undefined
-        ),
-    });
+  private async readStoredList<T>(key: string): Promise<T[]> {
+    const raw = await this.storageProvider.getItem(key);
+    return raw ? (JSON.parse(raw) as T[]) : [];
   }
 
-  private async runFavoriteTransaction(
-    keys: readonly string[],
-    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>,
-    context: string
-  ): Promise<void> {
-    await runMultiKeyTransaction(this.storageProvider, keys, modifier, {
+  private async commitFavoriteKeyWrites(writes: MultiKeyWrite[], context: string): Promise<void> {
+    await commitMultiKeyWrites(this.storageProvider, writes, {
       onConflict: (key) => new FavoriteValidationError(`Favorite data changed during ${context}: ${key}`),
       onRollbackIncomplete: (failedKeys, cause) =>
         new FavoriteStorageError(
@@ -780,35 +771,29 @@ export class FavoriteManager implements IFavoriteManager {
     await this.ensureInitialized();
 
     try {
+      const previousCategories = await this.readStoredList<FavoriteCategory>(this.STORAGE_KEYS.CATEGORIES);
+      if (!previousCategories.some(c => c.id === id)) {
+        throw new FavoriteCategoryNotFoundError(id);
+      }
+
+      const previousFavorites = await this.readStoredList<FavoritePrompt>(this.STORAGE_KEYS.FAVORITES);
+      const now = Date.now();
       let affectedCount = 0;
-      await this.runFavoriteTransaction(
-        [this.STORAGE_KEYS.FAVORITES, this.STORAGE_KEYS.CATEGORIES],
-        (current) => {
-          affectedCount = 0;
-          const previousCategories = (current[this.STORAGE_KEYS.CATEGORIES] as FavoriteCategory[] | null) || [];
-          if (!previousCategories.some(c => c.id === id)) {
-            throw new FavoriteCategoryNotFoundError(id);
-          }
+      const nextFavorites = previousFavorites.map(favorite => {
+        if (favorite.category !== id) return favorite;
+        affectedCount++;
+        return this.applyFavoriteMutation(favorite, { category: undefined }, now);
+      });
+      if (affectedCount > 0) {
+        assertFavoritesPayloadWithinBudget(nextFavorites, { warnOnSoftLimit: true });
+      }
+      const nextCategories = previousCategories.filter(c => c.id !== id);
 
-          const previousFavorites = (current[this.STORAGE_KEYS.FAVORITES] as FavoritePrompt[] | null) || [];
-          const now = Date.now();
-          const nextFavorites = previousFavorites.map(favorite => {
-            if (favorite.category !== id) return favorite;
-            affectedCount++;
-            return this.applyFavoriteMutation(favorite, { category: undefined }, now);
-          });
-          if (affectedCount > 0) {
-            assertFavoritesPayloadWithinBudget(nextFavorites, { warnOnSoftLimit: true });
-          }
-
-          const nextCategories = previousCategories.filter(c => c.id !== id);
-          return {
-            ...(affectedCount > 0 ? { [this.STORAGE_KEYS.FAVORITES]: nextFavorites } : {}),
-            [this.STORAGE_KEYS.CATEGORIES]: nextCategories,
-          };
-        },
-        'category deletion'
-      );
+      // 先清空收藏上的分类引用，再删除分类本身，避免异常且无法回滚时留下悬空外键。
+      await this.commitFavoriteKeyWrites([
+        { key: this.STORAGE_KEYS.FAVORITES, before: previousFavorites, after: nextFavorites },
+        { key: this.STORAGE_KEYS.CATEGORIES, before: previousCategories, after: nextCategories },
+      ], 'category deletion');
 
       return affectedCount;
     } catch (error) {
@@ -945,6 +930,8 @@ export class FavoriteManager implements IFavoriteManager {
   }
 
   async getAllTags(): Promise<Array<{ tag: string; count: number }>> {
+    await this.ensureInitialized();
+
     try {
       const tagCounts = await this.computeTagCounts();
 
@@ -1002,38 +989,51 @@ export class FavoriteManager implements IFavoriteManager {
     }
   }
 
-  private async mutateTagsAndFavorites(
-    context: string,
-    errorVerb: string,
-    compute: (
-      previousTags: FavoriteTag[],
-      previousFavorites: FavoritePrompt[],
-      now: number
-    ) => { nextTags: FavoriteTag[]; nextFavorites: FavoritePrompt[]; affectedCount: number }
-  ): Promise<number> {
+  async renameTag(oldTag: string, newTag: string): Promise<number> {
+    if (!oldTag || !newTag) {
+      throw new FavoriteValidationError('Tag name cannot be empty');
+    }
+
+    if (oldTag === newTag) {
+      return 0; // 无需操作
+    }
+
     await this.ensureInitialized();
 
     try {
-      let affectedCount = 0;
-      await this.runFavoriteTransaction(
-        [this.STORAGE_KEYS.TAGS, this.STORAGE_KEYS.FAVORITES],
-        (current) => {
-          const previousTags = (current[this.STORAGE_KEYS.TAGS] as FavoriteTag[] | null) || [];
-          const previousFavorites = (current[this.STORAGE_KEYS.FAVORITES] as FavoritePrompt[] | null) || [];
-          const result = compute(previousTags, previousFavorites, Date.now());
-          affectedCount = result.affectedCount;
-          if (affectedCount > 0) {
-            assertFavoritesPayloadWithinBudget(result.nextFavorites, { warnOnSoftLimit: true });
-          }
+      const previousTags = await this.readStoredList<FavoriteTag>(this.STORAGE_KEYS.TAGS);
+      const previousFavorites = await this.readStoredList<FavoritePrompt>(this.STORAGE_KEYS.FAVORITES);
+      const now = Date.now();
+      const oldTagExistedInIndependentLib = previousTags.some(t => t.tag === oldTag);
 
-          const tagsChanged = JSON.stringify(previousTags) !== JSON.stringify(result.nextTags);
-          return {
-            ...(tagsChanged ? { [this.STORAGE_KEYS.TAGS]: result.nextTags } : {}),
-            ...(affectedCount > 0 ? { [this.STORAGE_KEYS.FAVORITES]: result.nextFavorites } : {}),
-          };
-        },
-        context
-      );
+      let affectedCount = 0;
+      const nextFavorites = previousFavorites.map(favorite => {
+        const oldTagIndex = favorite.tags.indexOf(oldTag);
+        if (oldTagIndex === -1) return favorite;
+        const nextTags = [...favorite.tags];
+        nextTags.splice(oldTagIndex, 1);
+        if (!nextTags.includes(newTag)) {
+          nextTags.push(newTag);
+        }
+        affectedCount++;
+        return this.applyFavoriteMutation(favorite, { tags: nextTags }, now);
+      });
+      if (affectedCount > 0) {
+        assertFavoritesPayloadWithinBudget(nextFavorites, { warnOnSoftLimit: true });
+      }
+
+      const nextTags = previousTags.filter(t => t.tag !== oldTag);
+      if ((oldTagExistedInIndependentLib || affectedCount > 0) && !nextTags.some(t => t.tag === newTag)) {
+        nextTags.push({
+          tag: newTag,
+          createdAt: now
+        });
+      }
+
+      await this.commitFavoriteKeyWrites([
+        { key: this.STORAGE_KEYS.TAGS, before: previousTags, after: nextTags },
+        { key: this.STORAGE_KEYS.FAVORITES, before: previousFavorites, after: nextFavorites },
+      ], 'tag rename');
 
       return affectedCount;
     } catch (error) {
@@ -1041,51 +1041,32 @@ export class FavoriteManager implements IFavoriteManager {
         throw error;
       }
       const errorMessage = error instanceof Error ? error.message : String(error);
-      throw new FavoriteStorageError(`Failed to ${errorVerb}: ${errorMessage}`);
+      throw new FavoriteStorageError(`Failed to rename tag: ${errorMessage}`);
     }
-  }
-
-  async renameTag(oldTag: string, newTag: string): Promise<number> {
-    if (!oldTag || !newTag) {
-      throw new FavoriteValidationError('Tag name cannot be empty');
-    }
-    if (oldTag === newTag) {
-      return 0;
-    }
-
-    return this.mutateTagsAndFavorites('tag rename', 'rename tag', (previousTags, previousFavorites, now) => {
-      const oldTagExistedInIndependentLib = previousTags.some(t => t.tag === oldTag);
-      let affectedCount = 0;
-      const nextFavorites = previousFavorites.map(favorite => {
-        const oldTagIndex = favorite.tags.indexOf(oldTag);
-        if (oldTagIndex === -1) return favorite;
-        const nextTags = [...favorite.tags];
-        nextTags.splice(oldTagIndex, 1);
-        if (!nextTags.includes(newTag)) nextTags.push(newTag);
-        affectedCount++;
-        return this.applyFavoriteMutation(favorite, { tags: nextTags }, now);
-      });
-
-      const nextTags = previousTags.filter(t => t.tag !== oldTag);
-      if ((oldTagExistedInIndependentLib || affectedCount > 0) && !nextTags.some(t => t.tag === newTag)) {
-        nextTags.push({ tag: newTag, createdAt: now });
-      }
-      return { nextTags, nextFavorites, affectedCount };
-    });
   }
 
   async mergeTags(sourceTags: string[], targetTag: string): Promise<number> {
     if (!sourceTags || sourceTags.length === 0) {
       throw new FavoriteValidationError('Source tag list cannot be empty');
     }
+
     if (!targetTag) {
       throw new FavoriteValidationError('Target tag cannot be empty');
     }
 
-    return this.mutateTagsAndFavorites('tag merge', 'merge tags', (previousTags, previousFavorites, now) => {
+    await this.ensureInitialized();
+
+    try {
+      const previousTags = await this.readStoredList<FavoriteTag>(this.STORAGE_KEYS.TAGS);
+      const previousFavorites = await this.readStoredList<FavoritePrompt>(this.STORAGE_KEYS.FAVORITES);
+      const now = Date.now();
+
       const nextTags = previousTags.filter(t => !sourceTags.includes(t.tag));
       if (!nextTags.some(t => t.tag === targetTag)) {
-        nextTags.push({ tag: targetTag, createdAt: now });
+        nextTags.push({
+          tag: targetTag,
+          createdAt: now
+        });
       }
 
       let affectedCount = 0;
@@ -1098,13 +1079,31 @@ export class FavoriteManager implements IFavoriteManager {
           }
           return true;
         });
+
         if (!hasSourceTag) return favorite;
-        if (!updatedTags.includes(targetTag)) updatedTags.push(targetTag);
+        if (!updatedTags.includes(targetTag)) {
+          updatedTags.push(targetTag);
+        }
         affectedCount++;
         return this.applyFavoriteMutation(favorite, { tags: updatedTags }, now);
       });
-      return { nextTags, nextFavorites, affectedCount };
-    });
+      if (affectedCount > 0) {
+        assertFavoritesPayloadWithinBudget(nextFavorites, { warnOnSoftLimit: true });
+      }
+
+      await this.commitFavoriteKeyWrites([
+        { key: this.STORAGE_KEYS.TAGS, before: previousTags, after: nextTags },
+        { key: this.STORAGE_KEYS.FAVORITES, before: previousFavorites, after: nextFavorites },
+      ], 'tag merge');
+
+      return affectedCount;
+    } catch (error) {
+      if (error instanceof FavoriteError) {
+        throw error;
+      }
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      throw new FavoriteStorageError(`Failed to merge tags: ${errorMessage}`);
+    }
   }
 
   async deleteTag(tag: string): Promise<number> {
@@ -1112,7 +1111,13 @@ export class FavoriteManager implements IFavoriteManager {
       throw new FavoriteValidationError('Tag name cannot be empty');
     }
 
-    return this.mutateTagsAndFavorites('tag deletion', 'delete tag', (previousTags, previousFavorites, now) => {
+    await this.ensureInitialized();
+
+    try {
+      const previousTags = await this.readStoredList<FavoriteTag>(this.STORAGE_KEYS.TAGS);
+      const previousFavorites = await this.readStoredList<FavoritePrompt>(this.STORAGE_KEYS.FAVORITES);
+      const now = Date.now();
+
       const nextTags = previousTags.filter(t => t.tag !== tag);
       let affectedCount = 0;
       const nextFavorites = previousFavorites.map(favorite => {
@@ -1124,11 +1129,28 @@ export class FavoriteManager implements IFavoriteManager {
           now
         );
       });
-      return { nextTags, nextFavorites, affectedCount };
-    });
+      if (affectedCount > 0) {
+        assertFavoritesPayloadWithinBudget(nextFavorites, { warnOnSoftLimit: true });
+      }
+
+      await this.commitFavoriteKeyWrites([
+        { key: this.STORAGE_KEYS.TAGS, before: previousTags, after: nextTags },
+        { key: this.STORAGE_KEYS.FAVORITES, before: previousFavorites, after: nextFavorites },
+      ], 'tag deletion');
+
+      return affectedCount;
+    } catch (error) {
+      if (error instanceof FavoriteError) {
+        throw error;
+      }
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      throw new FavoriteStorageError(`Failed to delete tag: ${errorMessage}`);
+    }
   }
 
   async reorderCategories(categoryIds: string[]): Promise<void> {
+    await this.ensureInitialized();
+
     if (!categoryIds || categoryIds.length === 0) {
       throw new FavoriteValidationError('Category ID list cannot be empty');
     }

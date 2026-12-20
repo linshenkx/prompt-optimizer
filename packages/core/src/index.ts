@@ -134,8 +134,6 @@ export { ImageStorageService, createImageStorageService } from './services/image
 
 // 导出存储相关
 export * from './services/storage/types'
-export { commitMultiKeyWrites, runMultiKeyTransaction } from './services/storage/multi-key-commit'
-export type { MultiKeyWrite, CommitMultiKeyOptions } from './services/storage/multi-key-commit'
 export { StorageFactory } from './services/storage/factory'
 export { DexieStorageProvider } from './services/storage/dexieStorageProvider'
 export { LocalStorageProvider } from './services/storage/localStorageProvider'

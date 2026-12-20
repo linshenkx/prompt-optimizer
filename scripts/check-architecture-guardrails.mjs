@@ -70,16 +70,19 @@ export const LEGACY_LINE_BUDGETS = Object.freeze({
 // - 任意含 json 标记的非贪婪围栏正则（含 *? / +?、字面量与 new RegExp）一律禁止；
 // - 任意未首尾锚定（缺少 ^...$）的非贪婪通用围栏正则一律禁止。
 const NON_GREEDY_FENCE_LITERAL_RE = /\/((?:\\\/|[^/\n])*```(?:\\\/|[^/\n])*[+*]\?(?:\\\/|[^/\n])*```(?:\\\/|[^/\n])*)\/[a-z]*/gi
-const NON_GREEDY_FENCE_CTOR_RE = /new\s+RegExp\(\s*(['"`])((?:\\.|(?!\1)[^\n])*```(?:\\.|(?!\1)[^\n])*[+*]\?(?:\\.|(?!\1)[^\n])*```(?:\\.|(?!\1)[^\n])*)\1/gi
+const NON_GREEDY_FENCE_CTOR_RE = /(?:\bnew\s+)?\bRegExp\(\s*(['"`])((?:\\.|(?!\1)[^\n])*```(?:\\.|(?!\1)[^\n])*[+*]\?(?:\\.|(?!\1)[^\n])*```(?:\\.|(?!\1)[^\n])*)\1/gi
 
-function stripTrailingSingleLineComment(line) {
+function stripInlineCommentsFromLine(line) {
   let quote = null
   let inRegex = false
+  let result = ''
   for (let i = 0; i < line.length; i += 1) {
     const ch = line[i]
     const next = line[i + 1]
     if (quote) {
-      if (ch === '\\') {
+      result += ch
+      if (ch === '\\' && i + 1 < line.length) {
+        result += next
         i += 1
         continue
       }
@@ -87,7 +90,9 @@ function stripTrailingSingleLineComment(line) {
       continue
     }
     if (inRegex) {
-      if (ch === '\\') {
+      result += ch
+      if (ch === '\\' && i + 1 < line.length) {
+        result += next
         i += 1
         continue
       }
@@ -96,20 +101,29 @@ function stripTrailingSingleLineComment(line) {
     }
     if (ch === '\'' || ch === '"' || ch === '`') {
       quote = ch
+      result += ch
       continue
     }
     if (ch === '/' && next === '/') {
-      return line.slice(0, i)
+      break
+    }
+    if (ch === '/' && next === '*') {
+      const end = line.indexOf('*/', i + 2)
+      if (end === -1) break
+      result += ' '
+      i = end + 1
+      continue
     }
     if (ch === '/') {
       // 简单区分正则字面量起点（位于语句开头或操作符后）
-      const prevNonSpace = line.slice(0, i).trimEnd().slice(-1)
+      const prevNonSpace = result.trimEnd().slice(-1)
       if (!prevNonSpace || '(=[,:!&|?{};'.includes(prevNonSpace)) {
         inRegex = true
       }
     }
+    result += ch
   }
-  return line
+  return result
 }
 
 function isFragileFencePattern(body) {
@@ -119,7 +133,7 @@ function isFragileFencePattern(body) {
 }
 
 function isFragileFenceRegexLine(line) {
-  const code = stripTrailingSingleLineComment(line)
+  const code = stripInlineCommentsFromLine(line)
   for (const match of code.matchAll(NON_GREEDY_FENCE_LITERAL_RE)) {
     if (isFragileFencePattern(match[1])) return true
   }
@@ -146,13 +160,15 @@ export function isLineBudgetEnforced(filePath) {
 
 function isCommentOnlyLine(line) {
   const trimmed = line.trim()
-  return (
+  if (
     trimmed.length === 0 ||
     trimmed.startsWith('//') ||
-    trimmed.startsWith('/*') ||
     trimmed.startsWith('*') ||
     trimmed.startsWith('*/')
-  )
+  ) {
+    return true
+  }
+  return stripInlineCommentsFromLine(line).trim().length === 0
 }
 
 export function findFragileFenceRegexViolations(contents, filePath) {
@@ -183,7 +199,7 @@ export function findLegacyStatsKeyViolations(contents, filePath) {
   const lines = contents.split(/\r?\n/)
   lines.forEach((line, index) => {
     if (isCommentOnlyLine(line)) return
-    const code = stripTrailingSingleLineComment(line)
+    const code = stripInlineCommentsFromLine(line)
     if (/['"`]favorite_stats['"`]/.test(code)) {
       violations.push({
         rule: 'no-favorite-stats-key',

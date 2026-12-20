@@ -1,7 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { IStorageProvider, type StorageMultiKeyValue } from './types';
-import { prepareMultiKeyUpdates } from './multi-key-utils';
+import { IStorageProvider } from './types';
 import { StorageError } from './errors';
 
 /**
@@ -371,7 +370,7 @@ export class FileStorageProvider implements IStorageProvider {
   
   async getItem(key: string): Promise<string | null> {
     await this.ensureInitialized();
-    return this.data.get(key) || null;
+    return this.data.get(key) ?? null;
   }
   
   async getEntriesByPrefix(prefix: string): Promise<Array<[string, string]>> {
@@ -432,66 +431,6 @@ export class FileStorageProvider implements IStorageProvider {
       }
       // 只有真正的存储错误才包装为StorageError
       throw new StorageError(`Data update failed: ${key}`, 'write');
-    } finally {
-      resolveLock!();
-    }
-  }
-
-  /**
-   * 多 key 原子更新：在文件更新锁内一次读快照、全量校验后合并写入内存并调度单次落盘。
-   */
-  async updateMany(
-    keys: readonly string[],
-    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
-  ): Promise<void> {
-    await this.ensureInitialized();
-
-    const currentLock = this.updateLock;
-    let resolveLock: () => void;
-    this.updateLock = new Promise<void>((resolve) => {
-      resolveLock = resolve;
-    });
-
-    try {
-      await currentLock;
-
-      if (this.revision !== this.savedRevision) {
-        await this.flush();
-      }
-
-      const uniqueKeys = Array.from(new Set(keys));
-      const currentValues: Record<string, unknown> = {};
-      for (const key of uniqueKeys) {
-        const raw = this.data.get(key);
-        if (raw === undefined) {
-          currentValues[key] = null;
-        } else {
-          try {
-            currentValues[key] = JSON.parse(raw);
-          } catch (parseError) {
-            const detail = parseError instanceof Error ? parseError.message : String(parseError);
-            throw new StorageError(`Failed to parse stored JSON for key "${key}": ${detail}`, 'read');
-          }
-        }
-      }
-
-      const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
-      if (prepared.length === 0) return;
-      for (const entry of prepared) {
-        if (entry.remove) this.data.delete(entry.key);
-        else this.data.set(entry.key, entry.serialized!);
-      }
-      this.scheduleWrite();
-    } catch (error) {
-      if (error instanceof Error &&
-          (error.name.includes('Error') ||
-           error.constructor.name !== 'Error' ||
-           error.message.includes('Model') ||
-           error.message.includes('not found') ||
-           error.message.includes('not exist'))) {
-        throw error;
-      }
-      throw new StorageError(`Multi-key data update failed: ${keys.join(', ')}`, 'write');
     } finally {
       resolveLock!();
     }

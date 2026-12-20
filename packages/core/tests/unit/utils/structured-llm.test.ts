@@ -5,9 +5,11 @@ import {
 } from '../../../src/utils/structured-llm';
 
 describe('structured-llm unified JSON parsing', () => {
-  it('extracts text from string or LLMResponse objects', () => {
+  it('extracts text from string or LLMResponse objects and guards nullish inputs', () => {
     expect(extractRawLLMText('hello')).toBe('hello');
     expect(extractRawLLMText({ content: 'world' })).toBe('world');
+    expect(extractRawLLMText(undefined as unknown as string)).toBe('');
+    expect(extractRawLLMText({ content: undefined } as unknown as { content: string })).toBe('');
   });
 
   it('repairs and validates fenced JSON with embedded Markdown code blocks', () => {
@@ -52,12 +54,14 @@ describe('structured-llm unified JSON parsing', () => {
     expect(onRepairWarn).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves domain validation errors over trailing fallback candidate syntax errors', () => {
+  it('preserves highest-priority domain validation errors over later fallback validation or syntax errors', () => {
     expect(() =>
       parseStructuredJson('ignored', {
-        extractCandidates: () => ['{"score": "not-a-number"}', ''],
-        validate: () => {
-          throw new Error('score must be a number');
+        extractCandidates: () => ['{"score": "not-a-number"}', '{"fallback": true}', ''],
+        validate: (parsed) => {
+          const obj = parsed as { score?: unknown };
+          if ('score' in obj) throw new Error('score must be a number');
+          throw new Error('generic fallback mismatch');
         },
       })
     ).toThrow('score must be a number');
@@ -71,7 +75,7 @@ describe('structured-llm unified JSON parsing', () => {
     ).toThrow('No JSON candidate found in LLM output');
   });
 
-  it('maps parse or validation failures via onParseError', () => {
+  it('maps both validation and pure syntax failures via onParseError', () => {
     class CustomParseError extends Error {}
 
     expect(() =>
@@ -81,6 +85,12 @@ describe('structured-llm unified JSON parsing', () => {
         },
         onParseError: (err, rawText) =>
           new CustomParseError(`${(err as Error).message} (${rawText.length})`),
+      })
+    ).toThrowError(CustomParseError);
+
+    expect(() =>
+      parseStructuredJson('', {
+        onParseError: (err) => new CustomParseError(`syntax: ${(err as Error).message}`),
       })
     ).toThrowError(CustomParseError);
   });

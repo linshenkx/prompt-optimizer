@@ -1,5 +1,4 @@
-import type { IStorageProvider, StorageMultiKeyValue } from './types';
-import { prepareMultiKeyUpdates } from './multi-key-utils';
+import type { IStorageProvider } from './types';
 
 /**
  * 内存存储提供者
@@ -8,26 +7,6 @@ import { prepareMultiKeyUpdates } from './multi-key-utils';
  */
 export class MemoryStorageProvider implements IStorageProvider {
   private storage = new Map<string, string>();
-  private keyLocks = new Map<string, Promise<void>>();
-
-  private async withKeyLocks<T>(keys: readonly string[], task: () => Promise<T>): Promise<T> {
-    const uniqueKeys = Array.from(new Set(keys)).sort();
-    const predecessors = uniqueKeys.map((key) => this.keyLocks.get(key) ?? Promise.resolve());
-    const current = Promise.all(predecessors.map((p) => p.catch(() => {}))).then(task);
-    const tail = current.then(() => {}, () => {});
-    for (const key of uniqueKeys) {
-      this.keyLocks.set(key, tail);
-    }
-    try {
-      return await current;
-    } finally {
-      for (const key of uniqueKeys) {
-        if (this.keyLocks.get(key) === tail) {
-          this.keyLocks.delete(key);
-        }
-      }
-    }
-  }
 
   async getEntriesByPrefix(prefix: string): Promise<Array<[string, string]>> {
     return Array.from(this.storage).filter(([key]) => key.startsWith(prefix));
@@ -80,50 +59,10 @@ export class MemoryStorageProvider implements IStorageProvider {
    * @param modifier 修改函数
    */
   async updateData<T>(key: string, modifier: (currentValue: T | null) => T): Promise<void> {
-    await this.withKeyLocks([key], async () => {
-      const currentValue = await this.getItem(key);
-      const parsedValue = currentValue ? JSON.parse(currentValue) : null;
-      const newValue = modifier(parsedValue);
-      await this.setItem(key, JSON.stringify(newValue));
-    });
-  }
-
-  /**
-   * 原子多 key 读-改-写：按字典序串行锁定相关 key，全量序列化校验后再统一写入，任一步写入失败自动回滚。
-   */
-  async updateMany(
-    keys: readonly string[],
-    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
-  ): Promise<void> {
-    const uniqueKeys = Array.from(new Set(keys));
-    await this.withKeyLocks(uniqueKeys, async () => {
-      const previousRaw = new Map<string, string | null>();
-      const currentValues: Record<string, unknown> = {};
-      for (const key of uniqueKeys) {
-        const raw = this.storage.get(key) ?? null;
-        previousRaw.set(key, raw);
-        currentValues[key] = raw !== null ? JSON.parse(raw) : null;
-      }
-
-      const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
-      if (prepared.length === 0) return;
-
-      const appliedKeys: string[] = [];
-      try {
-        for (const entry of prepared) {
-          if (entry.remove) await this.removeItem(entry.key);
-          else await this.setItem(entry.key, entry.serialized!);
-          appliedKeys.push(entry.key);
-        }
-      } catch (error) {
-        for (const key of appliedKeys.reverse()) {
-          const prev = previousRaw.get(key);
-          if (prev === null || prev === undefined) this.storage.delete(key);
-          else this.storage.set(key, prev);
-        }
-        throw error;
-      }
-    });
+    const currentValue = await this.getItem(key);
+    const parsedValue = currentValue ? JSON.parse(currentValue) : null;
+    const newValue = modifier(parsedValue);
+    await this.setItem(key, JSON.stringify(newValue));
   }
 
   /**

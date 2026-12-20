@@ -1,5 +1,4 @@
 import * as core from '../../index';
-import { prepareMultiKeyUpdates } from '../storage/multi-key-utils';
 import { signText } from '../../utils/portable-crypto';
 import type { ComparisonStorage } from '../text-comparison/repository';
 import { DesktopBusinessError, assertJson, businessOperations } from './catalog';
@@ -86,34 +85,6 @@ export class BusinessStage implements core.IStorageProvider {
   async updateData<Value>(key: string, modifier: (current: Value | null) => Value): Promise<void> {
     const stored = await this.getItem(key);
     await this.setItem(key, JSON.stringify(modifier(stored === null ? null : JSON.parse(stored))));
-  }
-  async updateMany(
-    keys: readonly string[],
-    modifier: (currentValues: Record<string, unknown>) => Record<string, core.StorageMultiKeyValue>
-  ): Promise<void> {
-    const uniqueKeys = Array.from(new Set(keys));
-    const currentValues: Record<string, unknown> = {};
-    for (const key of uniqueKeys) {
-      const stored = await this.getItem(key);
-      currentValues[key] = stored === null ? null : JSON.parse(stored);
-    }
-    const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
-    if (prepared.length === 0) return;
-
-    const previousValues = new Map(this.values);
-    const previousChanged = new Set(this.changed);
-    try {
-      for (const entry of prepared) {
-        if (entry.remove) await this.removeItem(entry.key);
-        else await this.setItem(entry.key, entry.serialized!);
-      }
-    } catch (error) {
-      this.values.clear();
-      for (const [key, value] of previousValues) this.values.set(key, value);
-      this.changed.clear();
-      for (const key of previousChanged) this.changed.add(key);
-      throw error;
-    }
   }
   async batchUpdate(operations: Parameters<core.IStorageProvider['batchUpdate']>[0]): Promise<void> {
     for (const operation of operations) {
