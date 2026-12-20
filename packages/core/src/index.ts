@@ -237,12 +237,10 @@ export type { CodeFenceBlock, ExtractJsonFenceOptions } from './utils/json-respo
 export {
   extractRawLLMText,
   parseStructuredJson,
-  invokeStructuredJson,
 } from './utils/structured-llm'
 export type {
   RawLLMTextOutput,
   ParseStructuredJsonOptions,
-  InvokeStructuredJsonParams,
 } from './utils/structured-llm'
 export { applyPatchOperationsToText } from './utils/patch-plan'
 export * from './utils/prompt-variables'

@@ -45,15 +45,8 @@ export class FavoriteManager implements IFavoriteManager {
     TAGS: 'favorite_tags'
   } as const;
 
-  private initPromise: Promise<void>;
+  private initPromise: Promise<void> | null = null;
   private initialized = false;
-  /**
-   * 初始化状态标志
-   * - 'pending': 初始化尚未开始
-   * - 'initializing': 正在初始化中
-   * - 'initialized': 初始化已完成
-   */
-  private initState: 'pending' | 'initializing' | 'initialized' = 'pending';
 
   constructor(private storageProvider: IStorageProvider) {
     // 立即开始异步初始化
@@ -149,40 +142,28 @@ export class FavoriteManager implements IFavoriteManager {
 
   /**
    * 显式初始化方法
-   * 确保默认分类和数据迁移都完成
+   * 确保数据迁移完成
    */
   private async initialize(): Promise<void> {
     if (this.initialized) return;
+    if (this.initPromise) return this.initPromise;
 
     try {
-      this.initState = 'initializing';
-      // ❌ 移除自动创建默认分类 - 改由 UI 层调用 ensureDefaultCategories
-      // await this.initializeDefaultCategories();
       await this.migrateLegacyData();
-      this.initialized = true;
-      this.initState = 'initialized';
     } catch (error) {
       console.error('[FavoriteManager] Initialization failed:', error);
+    } finally {
       // 即使初始化失败,也标记为已初始化,避免阻塞后续操作
       this.initialized = true;
-      this.initState = 'initialized';
     }
   }
 
   /**
    * 确保初始化完成
    * 所有公共方法都应该先调用这个方法
-   *
-   * 🔒 死锁防护:
-   * 如果当前正在初始化中,直接返回而不等待,允许初始化逻辑调用自身方法
    */
   private async ensureInitialized(): Promise<void> {
-    // 如果正在初始化中,直接返回,避免死锁
-    if (this.initState === 'initializing') {
-      return;
-    }
-
-    // 否则等待初始化完成
+    if (this.initialized) return;
     await this.initPromise;
   }
 
@@ -192,6 +173,16 @@ export class FavoriteManager implements IFavoriteManager {
    */
   private async migrateLegacyData(): Promise<void> {
     try {
+      const existingRaw = await this.storageProvider.getItem(this.STORAGE_KEYS.FAVORITES);
+      if (!existingRaw) {
+        return;
+      }
+
+      const parsed = JSON.parse(existingRaw);
+      if (!Array.isArray(parsed) || !parsed.some((favorite: any) => favorite && !favorite.functionMode)) {
+        return;
+      }
+
       let migrated = false;
 
       await this.storageProvider.updateData(this.STORAGE_KEYS.FAVORITES, (favorites: any[] | null) => {

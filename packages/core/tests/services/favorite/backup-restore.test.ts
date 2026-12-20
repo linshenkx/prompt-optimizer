@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FavoriteManager } from '../../../src/services/favorite/manager';
 import { MemoryStorageProvider } from '../../../src/services/storage/memoryStorageProvider';
+import type { IStorageProvider } from '../../../src/services/storage/types';
 
 const restore = { matchBy: 'id', mergeStrategy: 'overwrite' } as const;
 const payload = (favorites: unknown[], categories: unknown[] = [], tags: string[] = []) =>
@@ -13,6 +14,14 @@ const setup = () => {
   const storage = new MemoryStorageProvider();
   return { storage, manager: new FavoriteManager(storage) };
 };
+const withoutUpdateMany = (storage: MemoryStorageProvider): IStorageProvider => ({
+  getItem: (key) => storage.getItem(key),
+  setItem: (key, value) => storage.setItem(key, value),
+  removeItem: (key) => storage.removeItem(key),
+  clearAll: () => storage.clearAll(),
+  updateData: (key, modifier) => storage.updateData(key, modifier),
+  batchUpdate: (operations) => storage.batchUpdate(operations),
+});
 const snapshot = (storage: MemoryStorageProvider) =>
   Promise.all(storage.getAllKeys().sort().map(async key => [key, await storage.getItem(key)]));
 
@@ -132,13 +141,19 @@ describe('Favorite backup identity and preflight', () => {
   it('provides read-only preflight including category references and size budgets', async () => {
     const { manager, storage } = setup();
     await manager.getCategories();
-    const update = vi.spyOn(storage, 'updateData');
+    const before = await snapshot(storage);
+    const setItem = vi.spyOn(storage, 'setItem');
+    const updateMany = vi.spyOn(storage, 'updateMany');
     const data = payload([favorite('f', 'saved', { category: 'cat' })], [{ id: 'cat', name: 'Category' }], ['tag']);
     await manager.validateImportData(data, restore);
-    expect(update).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(await snapshot(storage)).toEqual(before);
     expect(await manager.getFavorites()).toEqual([]);
     await manager.importFavorites(data, restore);
-    expect(update).toHaveBeenCalledTimes(3);
+    expect(updateMany).toHaveBeenCalledTimes(1);
+    expect((await manager.getFavorite('f')).category).toBe('cat');
+    expect((await manager.getAllTags()).map(t => t.tag)).toContain('tag');
   });
 
   it.each([
@@ -150,15 +165,17 @@ describe('Favorite backup identity and preflight', () => {
   ])('rejects invalid reference graphs or unsupported versions before writing (%#)', async data => {
     const { manager, storage } = setup();
     await manager.getCategories();
-    const update = vi.spyOn(storage, 'updateData');
+    const before = await snapshot(storage);
+    const setItem = vi.spyOn(storage, 'setItem');
     await expect(manager.importFavorites(data, restore)).rejects.toThrow();
-    expect(update).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(await snapshot(storage)).toEqual(before);
   });
 
   it('propagates category persistence failures instead of silently accepting missing categories', async () => {
     const { manager, storage } = setup();
     await manager.getCategories();
-    vi.spyOn(storage, 'updateData').mockRejectedValueOnce(new Error('storage unavailable'));
+    vi.spyOn(storage, 'setItem').mockRejectedValueOnce(new Error('storage unavailable'));
     await expect(manager.importFavorites(payload([favorite('f', 'text', { category: 'cat' })], [{ id: 'cat', name: 'Category' }]), restore)).rejects.toThrow('storage unavailable');
     expect(await manager.getCategories()).toEqual([]);
     expect(await manager.getFavorites()).toEqual([]);
@@ -167,14 +184,16 @@ describe('Favorite backup identity and preflight', () => {
   it('preserves a concurrent favorite edit made after the import plan was read', async () => {
     const { manager, storage } = setup();
     await manager.importFavorites(payload([favorite('existing', 'old')]), restore);
-    const update = storage.updateData.bind(storage);
+    const origUpdateMany = storage.updateMany.bind(storage);
     let intervened = false;
-    vi.spyOn(storage, 'updateData').mockImplementation(async (key, modifier) => {
-      if (key === 'favorites' && !intervened) {
+    vi.spyOn(storage, 'updateMany').mockImplementation(async (keys, modifier) => {
+      if (!intervened) {
         intervened = true;
-        await update('favorites', current => (current as unknown as Array<Record<string, unknown>>).map(item => ({ ...item, title: 'Concurrent title' })));
+        await storage.updateData<Array<Record<string, unknown>>>('favorites', current =>
+          (current ?? []).map(item => ({ ...item, title: 'Concurrent title' }))
+        );
       }
-      return update(key, modifier);
+      return origUpdateMany(keys, modifier);
     });
     await expect(manager.importFavorites(payload([favorite('new', 'imported')], [{ id: 'new-category', name: 'New category' }], ['new-tag']), restore)).rejects.toThrow('changed during import');
     expect((await manager.getFavorite('existing')).title).toBe('Concurrent title');
@@ -184,11 +203,14 @@ describe('Favorite backup identity and preflight', () => {
   });
 
   it('does not roll back another window\'s later category edit', async () => {
-    const { manager, storage } = setup();
-    await manager.importFavorites(payload([favorite('existing')]), restore);
-    const update = storage.updateData.bind(storage);
+    // 1) Providers without native updateMany fall back to sequential CAS + rollback and must never overwrite a newer edit.
+    const backing = new MemoryStorageProvider();
+    const legacyStorage = withoutUpdateMany(backing);
+    const legacyManager = new FavoriteManager(legacyStorage);
+    await legacyManager.importFavorites(payload([favorite('existing')]), restore);
+    const update = legacyStorage.updateData.bind(legacyStorage);
     let intervened = false;
-    vi.spyOn(storage, 'updateData').mockImplementation(async (key, modifier) => {
+    vi.spyOn(legacyStorage, 'updateData').mockImplementation(async (key, modifier) => {
       if (key === 'favorites' && !intervened) {
         intervened = true;
         await update('favorite_categories', current => (current as unknown as Array<Record<string, unknown>>).map(item => ({ ...item, name: 'Concurrent category' })));
@@ -196,8 +218,26 @@ describe('Favorite backup identity and preflight', () => {
       }
       return update(key, modifier);
     });
-    await expect(manager.importFavorites(payload([favorite('new')], [{ id: 'cat', name: 'Imported category' }]), restore)).rejects.toThrow('rollback incomplete');
-    expect((await manager.getCategories())[0].name).toBe('Concurrent category');
+    await expect(legacyManager.importFavorites(payload([favorite('new')], [{ id: 'cat', name: 'Imported category' }]), restore)).rejects.toThrow('rollback incomplete');
+    expect((await legacyManager.getCategories())[0].name).toBe('Concurrent category');
+    expect((await legacyManager.getFavorite('existing')).title).toBe('Concurrent favorite');
+
+    // 2) Providers with native updateMany abort the whole transaction on conflict before any key is written.
+    const { manager, storage } = setup();
+    await manager.importFavorites(payload([favorite('existing')]), restore);
+    const origUpdateMany = storage.updateMany.bind(storage);
+    let nativeIntervened = false;
+    vi.spyOn(storage, 'updateMany').mockImplementation(async (keys, modifier) => {
+      if (!nativeIntervened) {
+        nativeIntervened = true;
+        await storage.updateData<Array<Record<string, unknown>>>('favorites', current =>
+          (current ?? []).map(item => ({ ...item, title: 'Concurrent favorite' }))
+        );
+      }
+      return origUpdateMany(keys, modifier);
+    });
+    await expect(manager.importFavorites(payload([favorite('new')], [{ id: 'cat', name: 'Imported category' }]), restore)).rejects.toThrow('changed during import');
+    expect(await manager.getCategories()).toEqual([]);
     expect((await manager.getFavorite('existing')).title).toBe('Concurrent favorite');
   });
 });

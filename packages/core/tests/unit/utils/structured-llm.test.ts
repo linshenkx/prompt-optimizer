@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ILLMService } from '../../../src/services/llm/types';
 import {
   extractRawLLMText,
-  invokeStructuredJson,
   parseStructuredJson,
 } from '../../../src/utils/structured-llm';
 
-describe('structured-llm unified JSON invocation & parsing', () => {
+describe('structured-llm unified JSON parsing', () => {
   it('extracts text from string or LLMResponse objects', () => {
     expect(extractRawLLMText('hello')).toBe('hello');
     expect(extractRawLLMText({ content: 'world' })).toBe('world');
@@ -54,6 +52,17 @@ describe('structured-llm unified JSON invocation & parsing', () => {
     expect(onRepairWarn).toHaveBeenCalledTimes(1);
   });
 
+  it('preserves domain validation errors over trailing fallback candidate syntax errors', () => {
+    expect(() =>
+      parseStructuredJson('ignored', {
+        extractCandidates: () => ['{"score": "not-a-number"}', ''],
+        validate: () => {
+          throw new Error('score must be a number');
+        },
+      })
+    ).toThrow('score must be a number');
+  });
+
   it('produces an explicit error when extractCandidates returns an empty list', () => {
     expect(() =>
       parseStructuredJson('   ', {
@@ -74,26 +83,5 @@ describe('structured-llm unified JSON invocation & parsing', () => {
           new CustomParseError(`${(err as Error).message} (${rawText.length})`),
       })
     ).toThrowError(CustomParseError);
-  });
-
-  it('invokes sendMessage when available and falls back to sendMessageStructured', async () => {
-    const sendMessage = vi.fn().mockResolvedValue('```json\n{"ok": true}\n```');
-    const res1 = await invokeStructuredJson<{ ok: boolean }>({ sendMessage } as unknown as ILLMService, {
-      messages: [{ role: 'user', content: 'hi' }],
-      modelKey: 'm1',
-    });
-    expect(res1).toEqual({ ok: true });
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-
-    const sendMessageStructured = vi.fn().mockResolvedValue({ content: '{"ok": false}' });
-    const res2 = await invokeStructuredJson<{ ok: boolean }>(
-      { sendMessageStructured } as unknown as ILLMService,
-      {
-        messages: [{ role: 'user', content: 'hi' }],
-        modelKey: 'm2',
-      }
-    );
-    expect(res2).toEqual({ ok: false });
-    expect(sendMessageStructured).toHaveBeenCalledTimes(1);
   });
 });

@@ -80,6 +80,7 @@ test('core gate includes deterministic storage, IPC, saved model and compare reg
     'tests/unit/services/electron-proxy-ipc-serialization.test.ts',
     'tests/unit/favorite/electron-proxy.test.ts',
     'tests/services/favorite/manager-extended.test.ts',
+    'tests/services/favorite/backup-restore.test.ts',
     'tests/unit/model/parameter-definition-compatibility.test.ts',
     'tests/unit/model/manager.parameter-compatibility.test.ts',
     'tests/unit/evaluation/result-compare-evidence-behavior.test.ts',

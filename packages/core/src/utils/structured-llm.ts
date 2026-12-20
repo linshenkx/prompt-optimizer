@@ -1,5 +1,5 @@
 import { jsonrepair } from 'jsonrepair';
-import type { ILLMService, LLMResponse, Message } from '../services/llm/types';
+import type { LLMResponse } from '../services/llm/types';
 import { extractJsonFence } from './json-response';
 
 export type RawLLMTextOutput = string | Pick<LLMResponse, 'content'>;
@@ -17,11 +17,6 @@ export interface ParseStructuredJsonOptions<T> {
   onRepairWarn?: (error: unknown) => void;
 }
 
-export interface InvokeStructuredJsonParams<T> extends ParseStructuredJsonOptions<T> {
-  messages: Message[];
-  modelKey: string;
-}
-
 export function extractRawLLMText(output: RawLLMTextOutput): string {
   return typeof output === 'string' ? output : output.content;
 }
@@ -31,6 +26,7 @@ export function extractRawLLMText(output: RawLLMTextOutput): string {
  * 1. 通过 json-response.ts 提取候选 JSON（或使用调用方提供的候选列表）
  * 2. 语法解析阶段：优先原生 JSON.parse，失败后再尝试 jsonrepair 修复（二者均失败才触发 onRepairWarn）
  * 3. 结构校验阶段：对解析出的合法 JSON 单独执行 validate（绝不因校验失败重复解析或误报修复警告）
+ * 4. 全部候选失败时优先保留更有诊断价值的领域校验错误，不被后续兜底候选的语法报错覆盖
  */
 export function parseStructuredJson<T = unknown>(
   output: RawLLMTextOutput,
@@ -41,7 +37,8 @@ export function parseStructuredJson<T = unknown>(
     ? options.extractCandidates(rawText)
     : [extractJsonFence(rawText, { allowUnlabeled: options.allowUnlabeledFence })];
 
-  let lastError: unknown = new Error('No JSON candidate found in LLM output');
+  let lastValidationError: unknown;
+  let lastSyntaxError: unknown;
 
   for (const candidate of candidates) {
     // 阶段 1：JSON 语法解析（先原生解析，失败再 jsonrepair 修复）
@@ -55,7 +52,7 @@ export function parseStructuredJson<T = unknown>(
         parsed = JSON.parse(jsonrepair(candidate));
         syntaxOk = true;
       } catch (repairError) {
-        lastError = repairError;
+        lastSyntaxError = repairError;
         options.onRepairWarn?.(repairError);
       }
     }
@@ -69,28 +66,17 @@ export function parseStructuredJson<T = unknown>(
     try {
       return options.validate(parsed);
     } catch (validationError) {
-      lastError = validationError;
+      lastValidationError = validationError;
     }
   }
 
+  const finalError =
+    lastValidationError ??
+    lastSyntaxError ??
+    new Error('No JSON candidate found in LLM output');
+
   if (options.onParseError) {
-    throw options.onParseError(lastError, rawText);
+    throw options.onParseError(finalError, rawText);
   }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
-}
-
-/**
- * 统一的结构化 JSON LLM 调用收口点：
- * 封装 LLM 请求与结构化 JSON 解析校验，作为后续原生 Structured Outputs (json_schema) 的统一扩展边界。
- */
-export async function invokeStructuredJson<T = unknown>(
-  llmService: ILLMService,
-  params: InvokeStructuredJsonParams<T>
-): Promise<T> {
-  const rawOutput: RawLLMTextOutput =
-    typeof llmService.sendMessage === 'function'
-      ? await llmService.sendMessage(params.messages, params.modelKey)
-      : await llmService.sendMessageStructured(params.messages, params.modelKey);
-
-  return parseStructuredJson<T>(rawOutput, params);
+  throw finalError instanceof Error ? finalError : new Error(String(finalError));
 }

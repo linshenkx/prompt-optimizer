@@ -222,6 +222,47 @@ describe('atomic storage writes and multi-key rollback', () => {
       expect(getItemSpy).toHaveBeenCalledTimes(1);
       expect((await manager.getFavorite(favId)).useCount).toBe(1);
     });
+
+    it('awaits in-flight legacy migration before serving immediate public calls and avoids no-op startup writes', async () => {
+      // 1) Empty storage should not trigger any spurious startup write
+      const emptyStorage = new MemoryStorageProvider();
+      const emptySetItemSpy = vi.spyOn(emptyStorage, 'setItem');
+      const emptyManager = new FavoriteManager(emptyStorage);
+      expect(await emptyManager.getCategories()).toEqual([]);
+      expect(emptySetItemSpy).not.toHaveBeenCalled();
+
+      // 2) Legacy favorites without functionMode must finish migrating before an immediate getFavorites() returns
+      const storage = new MemoryStorageProvider();
+      await storage.setItem(
+        'favorites',
+        JSON.stringify([
+          {
+            id: 'legacy-1',
+            title: 'Legacy',
+            content: 'migrated content',
+            tags: [],
+            isPublic: true,
+            originalContent: 'raw original',
+            createdAt: 1000,
+            updatedAt: 1000,
+            useCount: 0,
+          },
+        ])
+      );
+      const origUpdateData = storage.updateData.bind(storage);
+      vi.spyOn(storage, 'updateData').mockImplementation(async (key, modifier) => {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        return origUpdateData(key, modifier);
+      });
+
+      const manager = new FavoriteManager(storage);
+      const favorites = await manager.getFavorites();
+      expect(favorites).toHaveLength(1);
+      expect(favorites[0].functionMode).toBe('basic');
+      expect(favorites[0].optimizationMode).toBe('system');
+      expect(favorites[0].metadata?.originalContent).toBe('raw original');
+      expect((favorites[0] as unknown as Record<string, unknown>).isPublic).toBeUndefined();
+    });
   });
 
   describe('ModelManager.importData & ImageModelManager.importData', () => {
