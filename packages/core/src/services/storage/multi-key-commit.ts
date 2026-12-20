@@ -1,4 +1,5 @@
-import { STORAGE_REMOVE, type IStorageProvider, type StorageMultiKeyValue } from './types';
+import type { IStorageProvider, StorageMultiKeyValue } from './types';
+import { prepareMultiKeyUpdates } from './multi-key-utils';
 
 export interface MultiKeyWrite<T = unknown> {
   key: string;
@@ -6,6 +7,8 @@ export interface MultiKeyWrite<T = unknown> {
   after: T;
   /** 当存储中该 key 尚不存在（updateData 传入 null）时用于 CAS 比对的空值，默认 `[]` */
   emptyValue?: T;
+  /** 标记写入前该 key 在存储中是否实际存在；为 false 时回滚会删除该 key 而非写入 `"null"` */
+  existedBefore?: boolean;
 }
 
 export interface CommitMultiKeyOptions {
@@ -26,7 +29,7 @@ function serializeForCompare(value: unknown): string {
 /**
  * 执行跨多 key 的原子读-改-写事务：
  * - 若存储提供者支持原生 `updateMany`（Dexie / SQLite / File / Memory / Local），直接在单次原生事务中执行，零 TOCTOU 窗口；
- * - 若为未实现 `updateMany` 的自定义提供者，自动降级为单 key CAS + 失败逆序回滚。
+ * - 若为未实现 `updateMany` 的自定义提供者，自动降级为全依赖 key 校验 + 单 key CAS + 失败逆序回滚。
  */
 export async function runMultiKeyTransaction(
   storage: IStorageProvider,
@@ -41,30 +44,35 @@ export async function runMultiKeyTransaction(
 
   const uniqueKeys = Array.from(new Set(keys));
   const currentValues: Record<string, unknown> = {};
+  const existed = new Map<string, boolean>();
   for (const key of uniqueKeys) {
     const raw = await storage.getItem(key);
+    existed.set(key, raw !== null);
     currentValues[key] = raw !== null ? JSON.parse(raw) : null;
   }
 
-  const updates = modifier(currentValues);
-  if (!updates || typeof updates !== 'object') return;
+  const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
+  if (prepared.length === 0) return;
 
-  const writes: MultiKeyWrite[] = [];
-  for (const [key, value] of Object.entries(updates)) {
-    if (value === undefined) continue;
-    if (value === STORAGE_REMOVE) {
-      throw new Error(`Storage provider does not support updateMany key removal for "${key}"`);
+  const updatedByKey = new Map<string, unknown>();
+  for (const entry of prepared) {
+    if (entry.remove) {
+      throw new Error(`Storage provider does not support updateMany key removal for "${entry.key}"`);
     }
-    const prev = Object.prototype.hasOwnProperty.call(currentValues, key)
-      ? currentValues[key]
-      : null;
-    writes.push({
+    updatedByKey.set(entry.key, JSON.parse(entry.serialized!));
+  }
+
+  // 把全部声明的 keys（含未变更的依赖 key）纳入提交计划，使降级路径同样校验依赖 key 未被并发修改
+  const writes: MultiKeyWrite[] = uniqueKeys.map((key) => {
+    const prev = currentValues[key];
+    return {
       key,
       before: prev,
-      after: value,
+      after: updatedByKey.has(key) ? updatedByKey.get(key) : prev,
       emptyValue: null,
-    });
-  }
+      existedBefore: existed.get(key) ?? false,
+    };
+  });
 
   await commitMultiKeyWrites(storage, writes, options);
 }
@@ -72,7 +80,7 @@ export async function runMultiKeyTransaction(
 /**
  * 提交多 key 预检计划（带 CAS 并发保护）：
  * - 底层支持 `updateMany` 时，在单次原生事务中同时校验所有传入 key（含未变更的依赖 key）并一次性写入变更，避免部分提交与回滚撕裂；
- * - 底层不支持 `updateMany` 时，逐 key 执行 `updateData` CAS 并在失败时按逆序原子回滚已提交 key。
+ * - 底层不支持 `updateMany` 时，先校验未变更依赖 key，再逐 key 执行 `updateData` CAS 并在失败时按逆序原子回滚（新建 key 删除而非写 `"null"`）。
  */
 export async function commitMultiKeyWrites(
   storage: IStorageProvider,
@@ -106,6 +114,22 @@ export async function commitMultiKeyWrites(
     return;
   }
 
+  // 降级路径：先校验所有未变更的依赖 key 仍与预检快照一致
+  const unchanged = writes.filter(
+    (write) => serializeForCompare(write.before) === serializeForCompare(write.after)
+  );
+  for (const write of unchanged) {
+    const emptyValue = write.emptyValue !== undefined ? write.emptyValue : [];
+    const raw = await storage.getItem(write.key);
+    const current = raw !== null ? JSON.parse(raw) : emptyValue;
+    if (serializeForCompare(current) !== serializeForCompare(write.before)) {
+      throw (
+        options.onConflict?.(write.key) ??
+        new Error(`Storage data changed during multi-key commit: ${write.key}`)
+      );
+    }
+  }
+
   const committed: MultiKeyWrite[] = [];
   try {
     for (const write of pending) {
@@ -127,12 +151,28 @@ export async function commitMultiKeyWrites(
     for (const write of committed.reverse()) {
       try {
         const expectedAfter = serializeForCompare(write.after);
-        await storage.updateData(write.key, (current) => {
-          if (serializeForCompare(current) !== expectedAfter) {
+        if (write.existedBefore === false) {
+          const raw = await storage.getItem(write.key);
+          const parsed = raw !== null ? JSON.parse(raw) : null;
+          if (serializeForCompare(parsed) !== expectedAfter) {
             throw new Error(`Storage data changed after commit; preserve newer edit: ${write.key}`);
           }
-          return write.before;
-        });
+          if (typeof storage.compareAndSetItem === 'function') {
+            const removed = await storage.compareAndSetItem(write.key, raw, null);
+            if (!removed) {
+              throw new Error(`Storage data changed after commit; preserve newer edit: ${write.key}`);
+            }
+          } else {
+            await storage.removeItem(write.key);
+          }
+        } else {
+          await storage.updateData(write.key, (current) => {
+            if (serializeForCompare(current) !== expectedAfter) {
+              throw new Error(`Storage data changed after commit; preserve newer edit: ${write.key}`);
+            }
+            return write.before;
+          });
+        }
       } catch {
         rollbackFailures.push(write.key);
       }

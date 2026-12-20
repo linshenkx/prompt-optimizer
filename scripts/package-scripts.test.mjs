@@ -69,6 +69,7 @@ test('core gate includes deterministic storage, IPC, saved model and compare reg
     'tests/unit/utils/vcr.spec.ts',
     'tests/unit/utils/llm-mock-service.spec.ts',
     'tests/unit/utils/json-response.test.ts',
+    'tests/unit/utils/structured-llm.test.ts',
     'tests/unit/storage/atomic-writes.test.ts',
     'tests/unit/variable-value-generation/variable-response.test.ts',
     'tests/unit/preference/read-snapshot.test.ts',

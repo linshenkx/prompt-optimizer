@@ -13,7 +13,7 @@ export interface ParseStructuredJsonOptions<T> {
   validate?: (parsed: unknown) => T;
   /** 可选领域错误包装器 */
   onParseError?: (error: unknown, rawText: string) => Error;
-  /** 可选修复阶段警告钩子 */
+  /** 仅在 JSON 语法解析与 jsonrepair 修复均失败时触发警告（不因合法 JSON 的业务结构不匹配误报） */
   onRepairWarn?: (error: unknown) => void;
 }
 
@@ -29,8 +29,8 @@ export function extractRawLLMText(output: RawLLMTextOutput): string {
 /**
  * 统一的结构化 JSON 响应解析器：
  * 1. 通过 json-response.ts 提取候选 JSON（或使用调用方提供的候选列表）
- * 2. 优先使用 jsonrepair 修复后解析，失败则回退到原生 JSON.parse
- * 3. 执行领域校验并标准化；全部失败时交由 onParseError 保留领域错误类型
+ * 2. 语法解析阶段：优先原生 JSON.parse，失败后再尝试 jsonrepair 修复（二者均失败才触发 onRepairWarn）
+ * 3. 结构校验阶段：对解析出的合法 JSON 单独执行 validate（绝不因校验失败重复解析或误报修复警告）
  */
 export function parseStructuredJson<T = unknown>(
   output: RawLLMTextOutput,
@@ -41,20 +41,35 @@ export function parseStructuredJson<T = unknown>(
     ? options.extractCandidates(rawText)
     : [extractJsonFence(rawText, { allowUnlabeled: options.allowUnlabeledFence })];
 
-  let lastError: unknown;
+  let lastError: unknown = new Error('No JSON candidate found in LLM output');
+
   for (const candidate of candidates) {
+    // 阶段 1：JSON 语法解析（先原生解析，失败再 jsonrepair 修复）
+    let parsed: unknown;
+    let syntaxOk = false;
     try {
-      const parsed = JSON.parse(jsonrepair(candidate));
-      return options.validate ? options.validate(parsed) : (parsed as T);
-    } catch (repairError) {
-      lastError = repairError;
-      options.onRepairWarn?.(repairError);
+      parsed = JSON.parse(candidate);
+      syntaxOk = true;
+    } catch {
       try {
-        const parsed = JSON.parse(candidate);
-        return options.validate ? options.validate(parsed) : (parsed as T);
-      } catch {
-        // 保留首次修复/校验阶段更有信息量的错误，继续尝试下一个候选
+        parsed = JSON.parse(jsonrepair(candidate));
+        syntaxOk = true;
+      } catch (repairError) {
+        lastError = repairError;
+        options.onRepairWarn?.(repairError);
       }
+    }
+
+    if (!syntaxOk) continue;
+
+    // 阶段 2：领域结构校验与标准化（只执行一次，不触发 onRepairWarn）
+    if (!options.validate) {
+      return parsed as T;
+    }
+    try {
+      return options.validate(parsed);
+    } catch (validationError) {
+      lastError = validationError;
     }
   }
 

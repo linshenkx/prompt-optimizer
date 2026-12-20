@@ -1,4 +1,5 @@
-import { IStorageProvider, STORAGE_REMOVE, type StorageMultiKeyValue } from './types';
+import { IStorageProvider, type StorageMultiKeyValue } from './types';
+import { prepareMultiKeyUpdates } from './multi-key-utils';
 import { StorageError } from './errors';
 
 /**
@@ -83,54 +84,49 @@ export class StorageAdapter implements IStorageProvider {
 
     const uniqueKeys = Array.from(new Set(keys)).sort();
     const releases: Array<() => void> = [];
-    for (const key of uniqueKeys) {
-      releases.push(await this.acquireLock(key));
-    }
-
     const previousRaw = new Map<string, string | null>();
     const appliedKeys: string[] = [];
+
     try {
+      for (const key of uniqueKeys) {
+        releases.push(await this.acquireLock(key));
+      }
+
       const currentValues: Record<string, unknown> = {};
       for (const key of uniqueKeys) {
         const raw = await this.baseProvider.getItem(key);
         previousRaw.set(key, raw);
-        currentValues[key] = raw ? JSON.parse(raw) : null;
+        currentValues[key] = raw !== null ? JSON.parse(raw) : null;
       }
 
-      const updates = modifier(currentValues);
-      if (!updates || typeof updates !== 'object') return;
-
-      const prepared: Array<{ key: string; remove: boolean; serialized?: string }> = [];
-      for (const [key, value] of Object.entries(updates)) {
-        if (value === undefined) continue;
-        if (!previousRaw.has(key)) {
-          previousRaw.set(key, await this.baseProvider.getItem(key));
-        }
-        if (value === STORAGE_REMOVE) {
-          prepared.push({ key, remove: true });
-          continue;
-        }
-        const serialized = JSON.stringify(value);
-        if (serialized === undefined) {
-          throw new Error(`Value for key "${key}" is not JSON serializable`);
-        }
-        prepared.push({ key, remove: false, serialized });
-      }
-
+      const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
       for (const entry of prepared) {
         if (entry.remove) await this.baseProvider.removeItem(entry.key);
         else await this.baseProvider.setItem(entry.key, entry.serialized!);
         appliedKeys.push(entry.key);
       }
     } catch (error) {
+      const rollbackFailures: string[] = [];
       for (const key of appliedKeys.reverse()) {
         try {
           const prev = previousRaw.get(key);
           if (prev === null || prev === undefined) await this.baseProvider.removeItem(key);
           else await this.baseProvider.setItem(key, prev);
         } catch {
-          // 尽力回滚
+          rollbackFailures.push(key);
         }
+      }
+      if (rollbackFailures.length > 0) {
+        const rollbackError = new StorageError(
+          `Multi-key update failed; rollback incomplete for ${rollbackFailures.join(', ')}`,
+          'write'
+        );
+        Object.defineProperty(rollbackError, 'cause', {
+          value: error,
+          configurable: true,
+          writable: true,
+        });
+        throw rollbackError;
       }
       throw error;
     } finally {
@@ -183,39 +179,46 @@ export class StorageAdapter implements IStorageProvider {
    * 使用队列机制避免死锁和锁泄漏
    */
   private async acquireLock(key: string): Promise<() => void> {
-    // 如果已有锁，等待它完成
-    const existingLock = this.locks.get(key);
-    if (existingLock) {
+    // 持续循环等待直到当前无持有者，防止 3+ 并发同时唤醒并双进临界区
+    while (this.locks.has(key)) {
+      const existingLock = this.locks.get(key);
+      if (!existingLock) break;
       try {
         await existingLock;
-      } catch (error) {
-        // 忽略前一个操作的错误，继续获取锁
+      } catch {
+        // 忽略前一个操作的超时错误，重新竞争锁
       }
     }
 
     // 创建新锁
     let releaseLock: () => void;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const lockPromise = new Promise<void>((resolve, reject) => {
       let released = false;
-      
+
       releaseLock = () => {
         if (!released) {
           released = true;
-          this.locks.delete(key);
+          if (timeoutId !== undefined) clearTimeout(timeoutId);
+          if (this.locks.get(key) === lockPromise) {
+            this.locks.delete(key);
+          }
           resolve();
         }
       };
-      
-      // 设置超时防止死锁
-      setTimeout(() => {
+
+      // 设置超时防止死锁，正常释放时必须 clearTimeout 避免句柄泄漏
+      timeoutId = setTimeout(() => {
         if (!released) {
           released = true;
-          this.locks.delete(key);
+          if (this.locks.get(key) === lockPromise) {
+            this.locks.delete(key);
+          }
           reject(new StorageError(`Lock timeout for key: ${key}`, 'write'));
         }
-      }, 30000); // 30秒超时
+      }, 30000);
     });
-    
+
     this.locks.set(key, lockPromise);
     return releaseLock!;
   }

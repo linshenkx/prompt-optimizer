@@ -16,14 +16,17 @@ test('detects fragile non-greedy Markdown fence regexes while ignoring comments 
     'const match = content.match(/```json\\s*([\\s\\S]*?)\\s*```/i)',
     'const match2 = content.match(/```[a-zA-Z0-9_-]*\\s*([\\s\\S]*?)\\s*```/g)',
     'const match3 = content.match(/^```(?:json)?\\s*([\\s\\S]*?)\\s*```$/i)',
-    'const xmlOk = /^```(?:xml)?\\s*([\\s\\S]*?)```$/iu',
+    'const match4 = content.match(/```json[\\s\\S]+?```/i)',
+    "const match5 = new RegExp('```json\\\\s*([\\\\s\\\\S]*?)\\\\s*```', 'i')",
+    'const commentIgnored = 1 // avoid /```json([\\s\\S]*?)```/',
+    'const ratio = a / b; const xmlOk = /^```(?:xml)?\\s*([\\s\\S]*?)```$/iu',
   ].join('\n')
 
   const violations = findFragileFenceRegexViolations(badCode, 'packages/core/src/services/foo.ts')
-  assert.equal(violations.length, 3)
+  assert.equal(violations.length, 5)
   assert.deepEqual(
     violations.map((v) => v.line),
-    [2, 3, 4],
+    [2, 3, 4, 5, 6],
   )
 })
 
@@ -34,6 +37,10 @@ test('blocks retired favorite_stats key outside the known legacy key allowlist',
     1,
   )
   assert.equal(
+    findLegacyStatsKeyViolations("const x = 1 // legacy 'favorite_stats'", 'packages/core/src/services/favorite/manager.ts').length,
+    0,
+  )
+  assert.equal(
     findLegacyStatsKeyViolations(snippet, 'packages/core/src/services/mcp-business/services.ts').length,
     0,
   )
@@ -41,10 +48,11 @@ test('blocks retired favorite_stats key outside the known legacy key allowlist',
 
 test('enforces default line budget for new files and ratchet budgets for legacy files', () => {
   const overDefault = Array.from({ length: DEFAULT_MAX_SOURCE_LINES + 1 }, () => 'const x = 1').join('\n')
-  const underDefault = Array.from({ length: DEFAULT_MAX_SOURCE_LINES }, () => 'const x = 1').join('\n')
+  const underDefaultWithTrailingNewline =
+    Array.from({ length: DEFAULT_MAX_SOURCE_LINES }, () => 'const x = 1').join('\n') + '\n'
 
   assert.ok(findLineBudgetViolation(overDefault, 'packages/core/src/services/new-module.ts', {}))
-  assert.equal(findLineBudgetViolation(underDefault, 'packages/core/src/services/new-module.ts', {}), null)
+  assert.equal(findLineBudgetViolation(underDefaultWithTrailingNewline, 'packages/core/src/services/new-module.ts', {}), null)
   assert.equal(
     findLineBudgetViolation(overDefault, 'packages/core/src/services/legacy.ts', {
       'packages/core/src/services/legacy.ts': DEFAULT_MAX_SOURCE_LINES + 5,

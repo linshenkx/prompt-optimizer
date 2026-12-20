@@ -3,7 +3,7 @@ import { mkdirSync, statSync, type BigIntStats } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { IStorageProvider, StorageMultiKeyValue } from './types';
-import { STORAGE_REMOVE } from './types';
+import { prepareMultiKeyUpdates } from './multi-key-utils';
 import { StorageError } from './errors';
 
 export interface SQLiteStorageOptions {
@@ -404,24 +404,13 @@ export class SQLiteStorageProvider implements IStorageProvider {
         currentValues[key] = raw === null ? null : JSON.parse(raw);
       }
 
-      const updates = modifier(currentValues);
-      if (updates && typeof (updates as { then?: unknown }).then === 'function') {
-        void Promise.resolve(updates).catch(() => {});
-        throw new StorageError('SQLite updateMany modifiers must be synchronous', 'write');
-      }
-      if (!updates || typeof updates !== 'object') return;
-
-      for (const [key, value] of Object.entries(updates)) {
-        if (value === undefined) continue;
-        if (value === STORAGE_REMOVE) {
-          db.prepare('DELETE FROM storage_kv WHERE key = ?').run(key);
-          continue;
+      const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
+      for (const entry of prepared) {
+        if (entry.remove) {
+          db.prepare('DELETE FROM storage_kv WHERE key = ?').run(entry.key);
+        } else {
+          this.write(db, entry.key, entry.serialized!);
         }
-        const serialized = JSON.stringify(value);
-        if (serialized === undefined) {
-          throw new StorageError(`Value for key "${key}" is not JSON serializable`, 'write');
-        }
-        this.write(db, key, serialized);
       }
     }));
   }

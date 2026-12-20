@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { SQLiteStorageProvider } from '../packages/core/dist/node.js';
 import {
   StorageFactory,
+  STORAGE_REMOVE,
   CORE_SERVICE_KEYS,
   HistoryManager,
   PreferenceService,
@@ -427,4 +428,35 @@ test('HistoryManager preserves roots of both active chains across 48 alternating
   assert.equal(readB.currentRecord.version, 25);
   const allChains = await manager.getAllChains();
   assert.deepEqual(allChains.map(c => c.chainId).sort(), [chainA.chainId, chainB.chainId].sort());
+});
+
+test('SQLiteStorageProvider.updateMany commits atomically, supports STORAGE_REMOVE, and rolls back on failure', async t => {
+  const { provider } = await fixture(t);
+  await provider.setItem('k1', JSON.stringify(['a']));
+  await provider.setItem('k2', JSON.stringify(['b']));
+  await provider.setItem('k3', JSON.stringify(['remove-me']));
+
+  await provider.updateMany(['k1', 'k2', 'k3'], (cur) => {
+    assert.deepEqual(cur, { k1: ['a'], k2: ['b'], k3: ['remove-me'] });
+    return { k1: ['a2'], k3: STORAGE_REMOVE };
+  });
+  assert.deepEqual(JSON.parse(await provider.getItem('k1')), ['a2']);
+  assert.deepEqual(JSON.parse(await provider.getItem('k2')), ['b']);
+  assert.equal(await provider.getItem('k3'), null);
+
+  await assert.rejects(
+    provider.updateMany(['k1', 'k2'], () => {
+      throw new Error('abort tx');
+    }),
+    /abort tx/,
+  );
+  await assert.rejects(
+    provider.updateMany(['k1'], async () => ({ k1: ['async'] })),
+    /must be synchronous/,
+  );
+  await assert.rejects(
+    provider.updateMany(['k1'], () => ({ k1: ['ok'], undeclared: ['bad'] })),
+    /undeclared key/,
+  );
+  assert.deepEqual(JSON.parse(await provider.getItem('k1')), ['a2']);
 });

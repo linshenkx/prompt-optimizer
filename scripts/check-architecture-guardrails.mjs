@@ -67,17 +67,66 @@ export const LEGACY_LINE_BUDGETS = Object.freeze({
 })
 
 // 禁止手写非贪婪 Markdown 围栏正则（易被 JSON 字符串值内部的 ``` 截断）：
-// - 任意含 json 标记的非贪婪围栏正则一律禁止；
+// - 任意含 json 标记的非贪婪围栏正则（含 *? / +?、字面量与 new RegExp）一律禁止；
 // - 任意未首尾锚定（缺少 ^...$）的非贪婪通用围栏正则一律禁止。
-const NON_GREEDY_FENCE_REGEX_RE = /\/([^/\n]*```[^/\n]*\([^/\n]*\*\?[^/\n]*\)[^/\n]*```[^/\n]*)\/[a-z]*/i
+const NON_GREEDY_FENCE_LITERAL_RE = /\/((?:\\\/|[^/\n])*```(?:\\\/|[^/\n])*[+*]\?(?:\\\/|[^/\n])*```(?:\\\/|[^/\n])*)\/[a-z]*/gi
+const NON_GREEDY_FENCE_CTOR_RE = /new\s+RegExp\(\s*(['"`])((?:\\.|(?!\1)[^\n])*```(?:\\.|(?!\1)[^\n])*[+*]\?(?:\\.|(?!\1)[^\n])*```(?:\\.|(?!\1)[^\n])*)\1/gi
 
-function isFragileFenceRegexLine(line) {
-  const match = line.match(NON_GREEDY_FENCE_REGEX_RE)
-  if (!match) return false
-  const body = match[1]
+function stripTrailingSingleLineComment(line) {
+  let quote = null
+  let inRegex = false
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    const next = line[i + 1]
+    if (quote) {
+      if (ch === '\\') {
+        i += 1
+        continue
+      }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (inRegex) {
+      if (ch === '\\') {
+        i += 1
+        continue
+      }
+      if (ch === '/') inRegex = false
+      continue
+    }
+    if (ch === '\'' || ch === '"' || ch === '`') {
+      quote = ch
+      continue
+    }
+    if (ch === '/' && next === '/') {
+      return line.slice(0, i)
+    }
+    if (ch === '/') {
+      // 简单区分正则字面量起点（位于语句开头或操作符后）
+      const prevNonSpace = line.slice(0, i).trimEnd().slice(-1)
+      if (!prevNonSpace || '(=[,:!&|?{};'.includes(prevNonSpace)) {
+        inRegex = true
+      }
+    }
+  }
+  return line
+}
+
+function isFragileFencePattern(body) {
   if (/json/i.test(body)) return true
   const isFullStringAnchored = body.startsWith('^') && body.endsWith('$')
   return !isFullStringAnchored
+}
+
+function isFragileFenceRegexLine(line) {
+  const code = stripTrailingSingleLineComment(line)
+  for (const match of code.matchAll(NON_GREEDY_FENCE_LITERAL_RE)) {
+    if (isFragileFencePattern(match[1])) return true
+  }
+  for (const match of code.matchAll(NON_GREEDY_FENCE_CTOR_RE)) {
+    if (isFragileFencePattern(match[2])) return true
+  }
+  return false
 }
 
 const ALLOWED_LEGACY_STATS_KEY_FILES = new Set([
@@ -134,7 +183,8 @@ export function findLegacyStatsKeyViolations(contents, filePath) {
   const lines = contents.split(/\r?\n/)
   lines.forEach((line, index) => {
     if (isCommentOnlyLine(line)) return
-    if (/['"`]favorite_stats['"`]/.test(line)) {
+    const code = stripTrailingSingleLineComment(line)
+    if (/['"`]favorite_stats['"`]/.test(code)) {
       violations.push({
         rule: 'no-favorite-stats-key',
         file: normalized,
@@ -146,11 +196,16 @@ export function findLegacyStatsKeyViolations(contents, filePath) {
   return violations
 }
 
+export function countSourceLines(contents) {
+  if (contents.length === 0) return 0
+  return contents.replace(/\r?\n$/, '').split(/\r?\n/).length
+}
+
 export function findLineBudgetViolation(contents, filePath, budgets = LEGACY_LINE_BUDGETS) {
   const normalized = filePath.replace(/\\/g, '/')
   if (!isLineBudgetEnforced(normalized)) return null
 
-  const lineCount = contents.split(/\r?\n/).length
+  const lineCount = countSourceLines(contents)
   const maxLines = budgets[normalized] ?? DEFAULT_MAX_SOURCE_LINES
   if (lineCount > maxLines) {
     return {
@@ -164,10 +219,14 @@ export function findLineBudgetViolation(contents, filePath, budgets = LEGACY_LIN
 }
 
 function getCandidateSourceFiles(cwd) {
-  const output = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
-    cwd,
-    encoding: 'utf8',
-  })
+  const output = execFileSync(
+    'git',
+    ['-c', 'core.quotepath=false', 'ls-files', '--cached', '--others', '--exclude-standard'],
+    {
+      cwd,
+      encoding: 'utf8',
+    }
+  )
 
   return Array.from(
     new Set(
@@ -195,12 +254,23 @@ export function runArchitectureGuardrails(cwd = process.cwd()) {
   }
 
   for (const budgetedFile of Object.keys(LEGACY_LINE_BUDGETS)) {
-    if (!fs.existsSync(path.join(cwd, budgetedFile))) {
+    const absPath = path.join(cwd, budgetedFile)
+    if (!fs.existsSync(absPath)) {
       violations.push({
         rule: 'stale-line-budget',
         file: budgetedFile,
         line: 1,
         message: 'File in LEGACY_LINE_BUDGETS no longer exists; remove the stale budget entry.',
+      })
+      continue
+    }
+    const lineCount = countSourceLines(fs.readFileSync(absPath, 'utf8'))
+    if (lineCount <= DEFAULT_MAX_SOURCE_LINES) {
+      violations.push({
+        rule: 'stale-line-budget',
+        file: budgetedFile,
+        line: lineCount,
+        message: `File is now ${lineCount} lines (<= ${DEFAULT_MAX_SOURCE_LINES}); remove it from LEGACY_LINE_BUDGETS to lock in the improvement.`,
       })
     }
   }

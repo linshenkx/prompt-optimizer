@@ -1,9 +1,15 @@
 import 'fake-indexeddb/auto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorageProvider } from '../../../src/services/storage/memoryStorageProvider';
 import { DexieStorageProvider } from '../../../src/services/storage/dexieStorageProvider';
+import { FileStorageProvider } from '../../../src/services/storage/fileStorageProvider';
+import { LocalStorageProvider } from '../../../src/services/storage/localStorageProvider';
 import { StorageAdapter } from '../../../src/services/storage/adapter';
 import { STORAGE_REMOVE, type IStorageProvider } from '../../../src/services/storage/types';
+import { BusinessStage } from '../../../src/services/mcp-business/services';
 import {
   commitMultiKeyWrites,
   runMultiKeyTransaction,
@@ -353,18 +359,230 @@ describe('atomic storage writes and multi-key rollback', () => {
       expect(JSON.parse((await storage.getItem('favorites'))!)).toEqual([{ id: 'f1', category: 'c1' }]);
     });
 
-    it('supports StorageAdapter multi-key updateMany fallback with rollback when base lacks updateMany', async () => {
+    it('retries Dexie updateMany on PrematureCommitError and succeeds on subsequent attempt', async () => {
+      const provider = new DexieStorageProvider();
+      dexieProviders.push(provider);
+      await provider.setItem('k1', JSON.stringify(['init']));
+
+      const db = (provider as unknown as { db: { transaction: (...args: unknown[]) => unknown } }).db;
+      const origTx = db.transaction.bind(db);
+      let attempts = 0;
+      vi.spyOn(db, 'transaction').mockImplementation((...args: unknown[]) => {
+        attempts += 1;
+        if (attempts === 1) {
+          const err = new Error('premature commit');
+          err.name = 'PrematureCommitError';
+          return Promise.reject(err);
+        }
+        return origTx(...args);
+      });
+
+      await provider.updateMany(['k1', 'k2'], (cur) => ({
+        k1: [...(cur.k1 as string[]), 'retried'],
+        k2: ['ok'],
+      }));
+
+      expect(attempts).toBe(2);
+      expect(JSON.parse((await provider.getItem('k1'))!)).toEqual(['init', 'retried']);
+      expect(JSON.parse((await provider.getItem('k2'))!)).toEqual(['ok']);
+    });
+
+    it('serializes concurrent MemoryStorageProvider.updateMany calls to prevent dirty reads and lost updates', async () => {
+      const storage = new MemoryStorageProvider();
+      await storage.setItem('k1', JSON.stringify(0));
+      await storage.setItem('k2', JSON.stringify(0));
+
+      const origSet = storage.setItem.bind(storage);
+      vi.spyOn(storage, 'setItem').mockImplementation(async (key, value) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return origSet(key, value);
+      });
+
+      const observedPairs: Array<[number, number]> = [];
+      await Promise.all([
+        storage.updateMany(['k1', 'k2'], (cur) => {
+          observedPairs.push([cur.k1 as number, cur.k2 as number]);
+          return { k1: (cur.k1 as number) + 1, k2: (cur.k2 as number) + 1 };
+        }),
+        storage.updateMany(['k2', 'k1'], (cur) => {
+          observedPairs.push([cur.k1 as number, cur.k2 as number]);
+          return { k1: (cur.k1 as number) + 10, k2: (cur.k2 as number) + 10 };
+        }),
+      ]);
+
+      // Neither transaction may see a torn state (k1 !== k2)
+      for (const [a, b] of observedPairs) {
+        expect(a).toBe(b);
+      }
+      expect(JSON.parse((await storage.getItem('k1'))!)).toBe(11);
+      expect(JSON.parse((await storage.getItem('k2'))!)).toBe(11);
+    });
+
+    it('rejects async modifiers, arrays, and undeclared keys uniformly across updateMany', async () => {
+      const storage = new MemoryStorageProvider();
+      await storage.setItem('a', JSON.stringify(1));
+
+      await expect(
+        storage.updateMany(['a'], (async () => ({ a: 2 })) as unknown as () => Record<string, unknown>)
+      ).rejects.toThrow('must be synchronous');
+
+      await expect(
+        storage.updateMany(['a'], (() => [1, 2]) as unknown as () => Record<string, unknown>)
+      ).rejects.toThrow('plain key-value object');
+
+      await expect(
+        storage.updateMany(['a'], () => ({ a: 2, undeclared: 3 }))
+      ).rejects.toThrow('undeclared key');
+
+      expect(JSON.parse((await storage.getItem('a'))!)).toBe(1);
+    });
+
+    it('supports StorageAdapter updateMany rollback on write failure and serializes 3 concurrent writers', async () => {
       const backing = new MemoryStorageProvider();
       await backing.setItem('a', JSON.stringify(1));
       await backing.setItem('b', JSON.stringify(2));
-      const adapter = new StorageAdapter(createLegacyStorageWithoutUpdateMany(backing));
+      const legacy = createLegacyStorageWithoutUpdateMany(backing);
+      const adapter = new StorageAdapter(legacy);
 
-      await adapter.updateMany(['a', 'b'], (cur) => ({
-        a: (cur.a as number) + 10,
-        b: STORAGE_REMOVE,
-      }));
-      expect(JSON.parse((await backing.getItem('a'))!)).toBe(11);
-      expect(await backing.getItem('b')).toBeNull();
+      // 1) Genuine rollback verification when the 2nd key write fails
+      const origSet = legacy.setItem.bind(legacy);
+      let writeCount = 0;
+      const setSpy = vi.spyOn(legacy, 'setItem').mockImplementation(async (key, value) => {
+        writeCount += 1;
+        if (writeCount === 2) throw new Error('adapter write failed');
+        return origSet(key, value);
+      });
+
+      await expect(
+        adapter.updateMany(['a', 'b'], () => ({ a: 99, b: 100 }))
+      ).rejects.toThrow('adapter write failed');
+      expect(JSON.parse((await backing.getItem('a'))!)).toBe(1);
+      expect(JSON.parse((await backing.getItem('b'))!)).toBe(2);
+      setSpy.mockRestore();
+
+      // 2) 3 concurrent writers must not penetrate the lock simultaneously
+      const origGet = legacy.getItem.bind(legacy);
+      vi.spyOn(legacy, 'getItem').mockImplementation(async (key) => {
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        return origGet(key);
+      });
+      await Promise.all([
+        adapter.updateMany(['a', 'b'], (cur) => ({ a: (cur.a as number) + 1, b: (cur.b as number) + 1 })),
+        adapter.updateMany(['a', 'b'], (cur) => ({ a: (cur.a as number) + 1, b: (cur.b as number) + 1 })),
+        adapter.updateMany(['a', 'b'], (cur) => ({ a: (cur.a as number) + 1, b: (cur.b as number) + 1 })),
+      ]);
+      expect(JSON.parse((await backing.getItem('a'))!)).toBe(4);
+      expect(JSON.parse((await backing.getItem('b'))!)).toBe(5);
+    });
+
+    it('executes FileStorageProvider.updateMany atomically and refuses corrupted JSON overwrite', async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'po-file-update-many-'));
+      try {
+        const provider = new FileStorageProvider(dir);
+        await provider.setItem('k1', JSON.stringify(['v1']));
+        await provider.setItem('k2', JSON.stringify(['v2']));
+        await provider.flush();
+
+        await provider.updateMany(['k1', 'k2'], (cur) => ({
+          k1: [...(cur.k1 as string[]), 'next'],
+          k2: STORAGE_REMOVE,
+        }));
+        await provider.flush();
+
+        expect(JSON.parse((await provider.getItem('k1'))!)).toEqual(['v1', 'next']);
+        expect(await provider.getItem('k2')).toBeNull();
+
+        // Corrupted JSON must throw instead of silently degrading to null and overwriting data
+        await provider.setItem('corrupt', '{not-json');
+        await expect(
+          provider.updateMany(['corrupt', 'k1'], () => ({ corrupt: ['wiped'], k1: ['changed'] }))
+        ).rejects.toThrow('Failed to parse stored JSON');
+        expect(await provider.getItem('corrupt')).toBe('{not-json');
+        expect(JSON.parse((await provider.getItem('k1'))!)).toEqual(['v1', 'next']);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('handles LocalStorageProvider.updateMany rollback and duplicate-key batchUpdate without deadlock', async () => {
+      const store = new Map<string, string>();
+      const mockLocalStorage = {
+        getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+        setItem: (k: string, v: string) => { store.set(k, v); },
+        removeItem: (k: string) => { store.delete(k); },
+        clear: () => { store.clear(); },
+        get length() { return store.size; },
+        key: (i: number) => Array.from(store.keys())[i] ?? null,
+      };
+      vi.stubGlobal('localStorage', mockLocalStorage);
+      try {
+        const provider = new LocalStorageProvider();
+        await provider.batchUpdate([
+          { key: 'b', operation: 'set', value: JSON.stringify(1) },
+          { key: 'a', operation: 'set', value: JSON.stringify(2) },
+          { key: 'a', operation: 'set', value: JSON.stringify(3) },
+        ]);
+        expect(JSON.parse(store.get('a')!)).toBe(3);
+
+        const origSet = mockLocalStorage.setItem;
+        let writes = 0;
+        mockLocalStorage.setItem = (k: string, v: string) => {
+          writes += 1;
+          if (writes === 2) throw new Error('quota exceeded');
+          origSet(k, v);
+        };
+        await expect(
+          provider.updateMany(['a', 'b'], () => ({ a: 30, b: 10 }))
+        ).rejects.toThrow('quota exceeded');
+        expect(JSON.parse(store.get('a')!)).toBe(3);
+        expect(JSON.parse(store.get('b')!)).toBe(1);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('validates serializability and rolls back BusinessStage.updateMany without silently deleting keys', async () => {
+      const stage = new BusinessStage(new Map([['k1', JSON.stringify(['a'])], ['k2', JSON.stringify(['b'])]]));
+      await expect(
+        stage.updateMany(['k1', 'k2'], () => ({ k1: ['modified'], k2: () => 'fn' }))
+      ).rejects.toThrow('not JSON serializable');
+
+      expect(JSON.parse((await stage.getItem('k1'))!)).toEqual(['a']);
+      expect(JSON.parse((await stage.getItem('k2'))!)).toEqual(['b']);
+    });
+
+    it('enforces unchanged dependency CAS and removes newly created keys on fallback rollback', async () => {
+      const backing = new MemoryStorageProvider();
+      await backing.setItem('categories', JSON.stringify([{ id: 'c1' }]));
+      const legacy = createLegacyStorageWithoutUpdateMany(backing);
+
+      // 1) Dependency key concurrently changed -> fallback commit must reject
+      await backing.setItem('categories', JSON.stringify([]));
+      await expect(
+        commitMultiKeyWrites(legacy, [
+          { key: 'categories', before: [{ id: 'c1' }], after: [{ id: 'c1' }] },
+          { key: 'favorites', before: [], after: [{ id: 'f1', category: 'c1' }] },
+        ])
+      ).rejects.toThrow('Storage data changed during multi-key commit: categories');
+
+      // 2) Newly created key rolled back on 2nd write failure -> key must be removed (null), not literal "null"
+      const origUpdate = legacy.updateData.bind(legacy);
+      let calls = 0;
+      vi.spyOn(legacy, 'updateData').mockImplementation(async (key, modifier) => {
+        calls += 1;
+        if (calls === 2) throw new Error('second write failed');
+        return origUpdate(key, modifier);
+      });
+
+      await expect(
+        runMultiKeyTransaction(legacy, ['brand_new_1', 'brand_new_2'], () => ({
+          brand_new_1: ['created'],
+          brand_new_2: true,
+        }))
+      ).rejects.toThrow('second write failed');
+
+      expect(await backing.getItem('brand_new_1')).toBeNull();
+      expect(await backing.getItem('brand_new_2')).toBeNull();
     });
 
     it('falls back to CAS + rollback on custom providers without updateMany and handles lone UTF-16 surrogates', async () => {

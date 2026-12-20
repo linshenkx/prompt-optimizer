@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
-import { IStorageProvider, STORAGE_REMOVE, type StorageMultiKeyValue } from './types';
+import { IStorageProvider, type StorageMultiKeyValue } from './types';
+import { prepareMultiKeyUpdates } from './multi-key-utils';
 import { StorageError } from './errors';
 import type { ComparisonTransaction } from '../text-comparison/repository';
 
@@ -291,7 +292,8 @@ export class DexieStorageProvider implements IStorageProvider {
           await new Promise((resolve) => setTimeout(resolve, delay));
           continue;
         }
-        throw lastError;
+        if (error instanceof StorageError) throw error;
+        throw new StorageError(`Failed to perform multi-key atomic update: ${keys.join(', ')}`, 'write');
       }
     }
     throw lastError ?? new StorageError('Failed to perform multi-key atomic update', 'write');
@@ -313,33 +315,26 @@ export class DexieStorageProvider implements IStorageProvider {
           currentValues[key] = record?.value ? JSON.parse(record.value) : null;
         });
 
-        let updates: Record<string, StorageMultiKeyValue>;
+        let prepared: ReturnType<typeof prepareMultiKeyUpdates>;
         try {
-          updates = modifier(currentValues);
+          prepared = prepareMultiKeyUpdates(keys, modifier(currentValues));
         } catch (err) {
           hasModifierError = true;
           modifierError = err;
           throw err;
         }
 
-        if (!updates || typeof updates !== 'object') return;
+        if (prepared.length === 0) return;
         const now = Date.now();
         const toPut: StorageRecord[] = [];
         const toDelete: string[] = [];
 
-        for (const [key, value] of Object.entries(updates)) {
-          if (value === undefined) continue;
-          if (value === STORAGE_REMOVE) {
-            toDelete.push(key);
-            continue;
+        for (const entry of prepared) {
+          if (entry.remove) {
+            toDelete.push(entry.key);
+          } else {
+            toPut.push({ key: entry.key, value: entry.serialized!, timestamp: now });
           }
-          const serialized = JSON.stringify(value);
-          if (serialized === undefined) {
-            hasModifierError = true;
-            modifierError = new StorageError(`Value for key "${key}" is not JSON serializable`, 'write');
-            throw modifierError;
-          }
-          toPut.push({ key, value: serialized, timestamp: now });
         }
 
         if (toPut.length > 0) {
@@ -352,6 +347,10 @@ export class DexieStorageProvider implements IStorageProvider {
     } catch (error) {
       if (hasModifierError) {
         throw new ModifierCallbackError(modifierError);
+      }
+      // 保留 PrematureCommitError 供外层 _performMultiKeyUpdateWithRetry 识别并退避重试
+      if (this.isError(error) && error.name === 'PrematureCommitError') {
+        throw error;
       }
       if (error instanceof StorageError) throw error;
       throw new StorageError(`Failed to perform multi-key atomic update: ${keys.join(', ')}`, 'write');

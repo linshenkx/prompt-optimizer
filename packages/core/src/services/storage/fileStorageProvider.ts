@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { IStorageProvider, STORAGE_REMOVE, type StorageMultiKeyValue } from './types';
+import { IStorageProvider, type StorageMultiKeyValue } from './types';
+import { prepareMultiKeyUpdates } from './multi-key-utils';
 import { StorageError } from './errors';
 
 /**
@@ -462,36 +463,19 @@ export class FileStorageProvider implements IStorageProvider {
       const currentValues: Record<string, unknown> = {};
       for (const key of uniqueKeys) {
         const raw = this.data.get(key);
-        if (!raw) {
+        if (raw === undefined) {
           currentValues[key] = null;
         } else {
           try {
             currentValues[key] = JSON.parse(raw);
-          } catch {
-            currentValues[key] = null;
+          } catch (parseError) {
+            const detail = parseError instanceof Error ? parseError.message : String(parseError);
+            throw new StorageError(`Failed to parse stored JSON for key "${key}": ${detail}`, 'read');
           }
         }
       }
 
-      const updates = modifier(currentValues);
-      if (!updates || typeof updates !== 'object') return;
-
-      // 先完成全部序列化与合法性校验，确保任一异常都不会修改内存缓存
-      const prepared: Array<{ key: string; remove: boolean; serialized?: string }> = [];
-      for (const [key, value] of Object.entries(updates)) {
-        if (value === undefined) continue;
-        if (value === STORAGE_REMOVE) {
-          prepared.push({ key, remove: true });
-          continue;
-        }
-        this.validateValue(value);
-        const serialized = JSON.stringify(value);
-        if (serialized === undefined) {
-          throw new StorageError(`Value for key "${key}" is not serializable`, 'write');
-        }
-        prepared.push({ key, remove: false, serialized });
-      }
-
+      const prepared = prepareMultiKeyUpdates(uniqueKeys, modifier(currentValues));
       if (prepared.length === 0) return;
       for (const entry of prepared) {
         if (entry.remove) this.data.delete(entry.key);
