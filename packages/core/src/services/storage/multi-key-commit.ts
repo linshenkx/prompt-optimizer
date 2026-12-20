@@ -1,4 +1,4 @@
-import type { IStorageProvider } from './types';
+import { STORAGE_REMOVE, type IStorageProvider, type StorageMultiKeyValue } from './types';
 
 export interface MultiKeyWrite<T = unknown> {
   key: string;
@@ -24,8 +24,55 @@ function serializeForCompare(value: unknown): string {
 }
 
 /**
- * 以单 key 原子 CAS（updateData）提交多个关联 key，任一步失败时按逆序原子回滚已提交的 key。
- * 这样既保留了存储层的单 key 原子读改写边界（不覆盖并发新写入），又避免了多 key 更新撕裂。
+ * 执行跨多 key 的原子读-改-写事务：
+ * - 若存储提供者支持原生 `updateMany`（Dexie / SQLite / File / Memory / Local），直接在单次原生事务中执行，零 TOCTOU 窗口；
+ * - 若为未实现 `updateMany` 的自定义提供者，自动降级为单 key CAS + 失败逆序回滚。
+ */
+export async function runMultiKeyTransaction(
+  storage: IStorageProvider,
+  keys: readonly string[],
+  modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>,
+  options: CommitMultiKeyOptions = {}
+): Promise<void> {
+  if (typeof storage.updateMany === 'function') {
+    await storage.updateMany(keys, modifier);
+    return;
+  }
+
+  const uniqueKeys = Array.from(new Set(keys));
+  const currentValues: Record<string, unknown> = {};
+  for (const key of uniqueKeys) {
+    const raw = await storage.getItem(key);
+    currentValues[key] = raw !== null ? JSON.parse(raw) : null;
+  }
+
+  const updates = modifier(currentValues);
+  if (!updates || typeof updates !== 'object') return;
+
+  const writes: MultiKeyWrite[] = [];
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === undefined) continue;
+    if (value === STORAGE_REMOVE) {
+      throw new Error(`Storage provider does not support updateMany key removal for "${key}"`);
+    }
+    const prev = Object.prototype.hasOwnProperty.call(currentValues, key)
+      ? currentValues[key]
+      : null;
+    writes.push({
+      key,
+      before: prev,
+      after: value,
+      emptyValue: null,
+    });
+  }
+
+  await commitMultiKeyWrites(storage, writes, options);
+}
+
+/**
+ * 提交多 key 预检计划（带 CAS 并发保护）：
+ * - 底层支持 `updateMany` 时，在单次原生事务中同时校验所有传入 key（含未变更的依赖 key）并一次性写入变更，避免部分提交与回滚撕裂；
+ * - 底层不支持 `updateMany` 时，逐 key 执行 `updateData` CAS 并在失败时按逆序原子回滚已提交 key。
  */
 export async function commitMultiKeyWrites(
   storage: IStorageProvider,
@@ -36,6 +83,28 @@ export async function commitMultiKeyWrites(
     (write) => serializeForCompare(write.before) !== serializeForCompare(write.after)
   );
   if (pending.length === 0) return;
+
+  if (typeof storage.updateMany === 'function') {
+    const allKeys = writes.map((write) => write.key);
+    await storage.updateMany(allKeys, (currentValues) => {
+      const updates: Record<string, StorageMultiKeyValue> = {};
+      for (const write of writes) {
+        const emptyValue = write.emptyValue !== undefined ? write.emptyValue : [];
+        const current = currentValues[write.key] ?? emptyValue;
+        if (serializeForCompare(current) !== serializeForCompare(write.before)) {
+          throw (
+            options.onConflict?.(write.key) ??
+            new Error(`Storage data changed during multi-key commit: ${write.key}`)
+          );
+        }
+        if (serializeForCompare(write.before) !== serializeForCompare(write.after)) {
+          updates[write.key] = write.after;
+        }
+      }
+      return updates;
+    });
+    return;
+  }
 
   const committed: MultiKeyWrite[] = [];
   try {

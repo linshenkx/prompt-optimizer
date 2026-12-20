@@ -1,4 +1,4 @@
-import type { IStorageProvider } from './types';
+import { STORAGE_REMOVE, type IStorageProvider, type StorageMultiKeyValue } from './types';
 
 /**
  * 内存存储提供者
@@ -63,6 +63,59 @@ export class MemoryStorageProvider implements IStorageProvider {
     const parsedValue = currentValue ? JSON.parse(currentValue) : null;
     const newValue = modifier(parsedValue);
     await this.setItem(key, JSON.stringify(newValue));
+  }
+
+  /**
+   * 原子多 key 读-改-写：全量序列化校验后再统一写入，任一步写入失败自动回滚已写入项。
+   */
+  async updateMany(
+    keys: readonly string[],
+    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
+  ): Promise<void> {
+    const uniqueKeys = Array.from(new Set(keys));
+    const previousRaw = new Map<string, string | null>();
+    const currentValues: Record<string, unknown> = {};
+    for (const key of uniqueKeys) {
+      const raw = this.storage.get(key) ?? null;
+      previousRaw.set(key, raw);
+      currentValues[key] = raw !== null ? JSON.parse(raw) : null;
+    }
+
+    const updates = modifier(currentValues);
+    if (!updates || typeof updates !== 'object') return;
+
+    const prepared: Array<{ key: string; remove: boolean; serialized?: string }> = [];
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === undefined) continue;
+      if (!previousRaw.has(key)) {
+        previousRaw.set(key, this.storage.get(key) ?? null);
+      }
+      if (value === STORAGE_REMOVE) {
+        prepared.push({ key, remove: true });
+        continue;
+      }
+      const serialized = JSON.stringify(value);
+      if (serialized === undefined) {
+        throw new Error(`Value for key "${key}" is not JSON serializable`);
+      }
+      prepared.push({ key, remove: false, serialized });
+    }
+
+    const appliedKeys: string[] = [];
+    try {
+      for (const entry of prepared) {
+        if (entry.remove) await this.removeItem(entry.key);
+        else await this.setItem(entry.key, entry.serialized!);
+        appliedKeys.push(entry.key);
+      }
+    } catch (error) {
+      for (const key of appliedKeys.reverse()) {
+        const prev = previousRaw.get(key);
+        if (prev === null || prev === undefined) this.storage.delete(key);
+        else this.storage.set(key, prev);
+      }
+      throw error;
+    }
   }
 
   /**

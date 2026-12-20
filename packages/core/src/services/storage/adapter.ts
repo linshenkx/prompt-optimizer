@@ -1,4 +1,4 @@
-import { IStorageProvider } from './types';
+import { IStorageProvider, STORAGE_REMOVE, type StorageMultiKeyValue } from './types';
 import { StorageError } from './errors';
 
 /**
@@ -67,6 +67,74 @@ export class StorageAdapter implements IStorageProvider {
       await this.baseProvider.setItem(key, JSON.stringify(newValue));
     } finally {
       release();
+    }
+  }
+
+  /**
+   * 多 key 原子更新：底层支持时直接透传，否则按字典序加锁并带失败回滚。
+   */
+  async updateMany(
+    keys: readonly string[],
+    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
+  ): Promise<void> {
+    if ('updateMany' in this.baseProvider && typeof this.baseProvider.updateMany === 'function') {
+      return this.baseProvider.updateMany(keys, modifier);
+    }
+
+    const uniqueKeys = Array.from(new Set(keys)).sort();
+    const releases: Array<() => void> = [];
+    for (const key of uniqueKeys) {
+      releases.push(await this.acquireLock(key));
+    }
+
+    const previousRaw = new Map<string, string | null>();
+    const appliedKeys: string[] = [];
+    try {
+      const currentValues: Record<string, unknown> = {};
+      for (const key of uniqueKeys) {
+        const raw = await this.baseProvider.getItem(key);
+        previousRaw.set(key, raw);
+        currentValues[key] = raw ? JSON.parse(raw) : null;
+      }
+
+      const updates = modifier(currentValues);
+      if (!updates || typeof updates !== 'object') return;
+
+      const prepared: Array<{ key: string; remove: boolean; serialized?: string }> = [];
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === undefined) continue;
+        if (!previousRaw.has(key)) {
+          previousRaw.set(key, await this.baseProvider.getItem(key));
+        }
+        if (value === STORAGE_REMOVE) {
+          prepared.push({ key, remove: true });
+          continue;
+        }
+        const serialized = JSON.stringify(value);
+        if (serialized === undefined) {
+          throw new Error(`Value for key "${key}" is not JSON serializable`);
+        }
+        prepared.push({ key, remove: false, serialized });
+      }
+
+      for (const entry of prepared) {
+        if (entry.remove) await this.baseProvider.removeItem(entry.key);
+        else await this.baseProvider.setItem(entry.key, entry.serialized!);
+        appliedKeys.push(entry.key);
+      }
+    } catch (error) {
+      for (const key of appliedKeys.reverse()) {
+        try {
+          const prev = previousRaw.get(key);
+          if (prev === null || prev === undefined) await this.baseProvider.removeItem(key);
+          else await this.baseProvider.setItem(key, prev);
+        } catch {
+          // 尽力回滚
+        }
+      }
+      throw error;
+    } finally {
+      releases.forEach((release) => release());
     }
   }
 

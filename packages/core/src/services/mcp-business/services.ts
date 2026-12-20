@@ -86,6 +86,24 @@ export class BusinessStage implements core.IStorageProvider {
     const stored = await this.getItem(key);
     await this.setItem(key, JSON.stringify(modifier(stored === null ? null : JSON.parse(stored))));
   }
+  async updateMany(
+    keys: readonly string[],
+    modifier: (currentValues: Record<string, unknown>) => Record<string, core.StorageMultiKeyValue>
+  ): Promise<void> {
+    const uniqueKeys = Array.from(new Set(keys));
+    const currentValues: Record<string, unknown> = {};
+    for (const key of uniqueKeys) {
+      const stored = await this.getItem(key);
+      currentValues[key] = stored === null ? null : JSON.parse(stored);
+    }
+    const updates = modifier(currentValues);
+    if (!updates || typeof updates !== 'object') return;
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === undefined) continue;
+      if (value === core.STORAGE_REMOVE) await this.removeItem(key);
+      else await this.setItem(key, JSON.stringify(value));
+    }
+  }
   async batchUpdate(operations: Parameters<core.IStorageProvider['batchUpdate']>[0]): Promise<void> {
     for (const operation of operations) {
       if (operation.operation === 'remove') await this.removeItem(operation.key);

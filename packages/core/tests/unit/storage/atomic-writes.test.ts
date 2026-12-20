@@ -1,6 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorageProvider } from '../../../src/services/storage/memoryStorageProvider';
-import { commitMultiKeyWrites } from '../../../src/services/storage/multi-key-commit';
+import { DexieStorageProvider } from '../../../src/services/storage/dexieStorageProvider';
+import { StorageAdapter } from '../../../src/services/storage/adapter';
+import { STORAGE_REMOVE, type IStorageProvider } from '../../../src/services/storage/types';
+import {
+  commitMultiKeyWrites,
+  runMultiKeyTransaction,
+} from '../../../src/services/storage/multi-key-commit';
 import { FavoriteManager } from '../../../src/services/favorite/manager';
 import { FavoriteCategoryNotFoundError } from '../../../src/services/favorite/errors';
 import { createModelManager } from '../../../src/services/model/manager';
@@ -46,14 +53,13 @@ describe('atomic storage writes and multi-key rollback', () => {
         optimizationMode: 'system',
       });
 
-      const updateSpy = vi.spyOn(storage, 'updateData');
+      const updateManySpy = vi.spyOn(storage, 'updateMany');
       const setItemSpy = vi.spyOn(storage, 'setItem');
 
       const affected = await manager.deleteCategory(catId);
       expect(affected).toBe(2);
-      // 1 update for FAVORITES + 1 update for CATEGORIES (favorites cleared first, no STATS write)
-      expect(updateSpy).toHaveBeenCalledTimes(2);
-      expect(updateSpy.mock.calls.map(([key]) => key)).toEqual(['favorites', 'favorite_categories']);
+      // 1 native multi-key transaction writing FAVORITES + CATEGORIES (no per-favorite loop, no STATS write)
+      expect(updateManySpy).toHaveBeenCalledTimes(1);
       expect(setItemSpy).toHaveBeenCalledTimes(2);
 
       expect((await manager.getCategories()).map((c) => c.id)).toEqual([otherCatId]);
@@ -87,15 +93,15 @@ describe('atomic storage writes and multi-key rollback', () => {
         optimizationMode: 'system',
       });
 
-      const updateSpy = vi.spyOn(storage, 'updateData');
+      const setItemSpy = vi.spyOn(storage, 'setItem');
       await expect(manager.deleteCategory('missing-category')).rejects.toBeInstanceOf(
         FavoriteCategoryNotFoundError
       );
-      expect(updateSpy).not.toHaveBeenCalled();
+      expect(setItemSpy).not.toHaveBeenCalled();
       expect((await manager.getFavorite(favId)).category).toBe(catId);
     });
 
-    it('rolls back category deletion if the favorites write fails mid-way', async () => {
+    it('rolls back category deletion atomically if the second key write fails mid-way', async () => {
       const storage = new MemoryStorageProvider();
       const manager = new FavoriteManager(storage);
       const catId = await manager.addCategory({ name: 'RollbackCat', sortOrder: 0 });
@@ -108,14 +114,14 @@ describe('atomic storage writes and multi-key rollback', () => {
         optimizationMode: 'system',
       });
 
-      const originalUpdate = storage.updateData.bind(storage);
+      const originalSet = storage.setItem.bind(storage);
       let calls = 0;
-      vi.spyOn(storage, 'updateData').mockImplementation(async (key, modifier) => {
+      vi.spyOn(storage, 'setItem').mockImplementation(async (key, value) => {
         calls += 1;
         if (calls === 2) {
           throw new Error('simulated second-key failure');
         }
-        return originalUpdate(key, modifier);
+        return originalSet(key, value);
       });
 
       await expect(manager.deleteCategory(catId)).rejects.toThrow('simulated second-key failure');
@@ -125,7 +131,7 @@ describe('atomic storage writes and multi-key rollback', () => {
       expect((await manager.getFavorite(favId)).category).toBe(catId);
     });
 
-    it('rolls back tag rename if the favorites update fails', async () => {
+    it('rolls back tag rename atomically if the favorites write fails', async () => {
       const storage = new MemoryStorageProvider();
       const manager = new FavoriteManager(storage);
       await manager.addTag('old');
@@ -137,14 +143,14 @@ describe('atomic storage writes and multi-key rollback', () => {
         optimizationMode: 'system',
       });
 
-      const originalUpdate = storage.updateData.bind(storage);
+      const originalSet = storage.setItem.bind(storage);
       let calls = 0;
-      vi.spyOn(storage, 'updateData').mockImplementation(async (key, modifier) => {
+      vi.spyOn(storage, 'setItem').mockImplementation(async (key, value) => {
         calls += 1;
         if (calls === 2) {
           throw new Error('favorites write failed');
         }
-        return originalUpdate(key, modifier);
+        return originalSet(key, value);
       });
 
       await expect(manager.renameTag('old', 'renamed')).rejects.toThrow('favorites write failed');
@@ -174,10 +180,10 @@ describe('atomic storage writes and multi-key rollback', () => {
       expect(promptAssetFromFavorite(await manager.getFavorite(favId)).tags).toEqual([]);
     });
 
-    it('initializes all default categories in a single categories write', async () => {
+    it('initializes all default categories and init flag in a single multi-key transaction', async () => {
       const storage = new MemoryStorageProvider();
       const manager = new FavoriteManager(storage);
-      const updateSpy = vi.spyOn(storage, 'updateData');
+      const updateManySpy = vi.spyOn(storage, 'updateMany');
 
       await manager.ensureDefaultCategories([
         { name: 'Cat 1', description: 'd1', color: '#111' },
@@ -185,7 +191,8 @@ describe('atomic storage writes and multi-key rollback', () => {
         { name: 'Cat 3', description: 'd3', color: '#333' },
       ]);
 
-      expect(updateSpy).toHaveBeenCalledTimes(1);
+      expect(updateManySpy).toHaveBeenCalledTimes(1);
+      expect(await storage.getItem('favorite_categories_initialized')).toBe('true');
       expect((await manager.getCategories()).map((c) => c.name)).toEqual(['Cat 1', 'Cat 2', 'Cat 3']);
     });
 
@@ -277,44 +284,128 @@ describe('atomic storage writes and multi-key rollback', () => {
     });
   });
 
-  describe('commitMultiKeyWrites', () => {
-    it('normalizes lone UTF-16 surrogates when rolling back so SQLite-like normalization does not break CAS', async () => {
+  describe('commitMultiKeyWrites & native updateMany transactions', () => {
+    const dexieProviders: DexieStorageProvider[] = [];
+
+    afterEach(async () => {
+      for (const provider of dexieProviders.splice(0)) {
+        await provider.clearAll();
+      }
+    });
+
+    function createLegacyStorageWithoutUpdateMany(backing: MemoryStorageProvider): IStorageProvider {
+      return {
+        getItem: (key) => backing.getItem(key),
+        setItem: (key, value) => backing.setItem(key, value),
+        removeItem: (key) => backing.removeItem(key),
+        clearAll: () => backing.clearAll(),
+        updateData: (key, modifier) => backing.updateData(key, modifier),
+        batchUpdate: (ops) => backing.batchUpdate(ops),
+      };
+    }
+
+    it('executes native Dexie multi-key updateMany atomically, supports STORAGE_REMOVE and rolls back on error', async () => {
+      const provider = new DexieStorageProvider();
+      dexieProviders.push(provider);
+      await provider.setItem('k1', JSON.stringify(['a']));
+      await provider.setItem('k2', JSON.stringify(['b']));
+      await provider.setItem('k3', JSON.stringify(['remove-me']));
+
+      await provider.updateMany(['k1', 'k2', 'k3'], (current) => {
+        expect(current).toEqual({ k1: ['a'], k2: ['b'], k3: ['remove-me'] });
+        return { k1: ['a2'], k3: STORAGE_REMOVE };
+      });
+
+      expect(JSON.parse((await provider.getItem('k1'))!)).toEqual(['a2']);
+      expect(JSON.parse((await provider.getItem('k2'))!)).toEqual(['b']);
+      expect(await provider.getItem('k3')).toBeNull();
+
+      // Modifier error preserves previous values across all keys without retry wrapping.
+      class DomainConflictError extends Error {}
+      await expect(
+        provider.updateMany(['k1', 'k2'], () => {
+          throw new DomainConflictError('domain reject');
+        })
+      ).rejects.toBeInstanceOf(DomainConflictError);
+      expect(JSON.parse((await provider.getItem('k1'))!)).toEqual(['a2']);
+    });
+
+    it('detects concurrent change on unchanged dependency keys inside native updateMany commit', async () => {
       const storage = new MemoryStorageProvider();
-      const origSet = storage.setItem.bind(storage);
-      vi.spyOn(storage, 'setItem').mockImplementation(async (key, value) => {
+      await storage.setItem('categories', JSON.stringify([{ id: 'c1' }]));
+      await storage.setItem('favorites', JSON.stringify([{ id: 'f1', category: 'c1' }]));
+
+      // Simulate concurrent category deletion after preflight while commit only writes favorites.
+      await storage.setItem('categories', JSON.stringify([]));
+
+      await expect(
+        commitMultiKeyWrites(storage, [
+          { key: 'categories', before: [{ id: 'c1' }], after: [{ id: 'c1' }] },
+          {
+            key: 'favorites',
+            before: [{ id: 'f1', category: 'c1' }],
+            after: [{ id: 'f1', category: 'c1' }, { id: 'f2', category: 'c1' }],
+          },
+        ])
+      ).rejects.toThrow('Storage data changed during multi-key commit: categories');
+
+      // Favorites must remain untouched.
+      expect(JSON.parse((await storage.getItem('favorites'))!)).toEqual([{ id: 'f1', category: 'c1' }]);
+    });
+
+    it('supports StorageAdapter multi-key updateMany fallback with rollback when base lacks updateMany', async () => {
+      const backing = new MemoryStorageProvider();
+      await backing.setItem('a', JSON.stringify(1));
+      await backing.setItem('b', JSON.stringify(2));
+      const adapter = new StorageAdapter(createLegacyStorageWithoutUpdateMany(backing));
+
+      await adapter.updateMany(['a', 'b'], (cur) => ({
+        a: (cur.a as number) + 10,
+        b: STORAGE_REMOVE,
+      }));
+      expect(JSON.parse((await backing.getItem('a'))!)).toBe(11);
+      expect(await backing.getItem('b')).toBeNull();
+    });
+
+    it('falls back to CAS + rollback on custom providers without updateMany and handles lone UTF-16 surrogates', async () => {
+      const backing = new MemoryStorageProvider();
+      const origSet = backing.setItem.bind(backing);
+      vi.spyOn(backing, 'setItem').mockImplementation(async (key, value) => {
         const normalized = (value as string & { toWellFormed?: () => string }).toWellFormed?.() ?? value;
         return origSet(key, normalized);
       });
 
-      const originalUpdate = storage.updateData.bind(storage);
+      const legacyStorage = createLegacyStorageWithoutUpdateMany(backing);
+      const originalUpdate = legacyStorage.updateData.bind(legacyStorage);
       let calls = 0;
-      vi.spyOn(storage, 'updateData').mockImplementation(async (key, modifier) => {
+      vi.spyOn(legacyStorage, 'updateData').mockImplementation(async (key, modifier) => {
         calls += 1;
         if (calls === 2) throw new Error('second write boom');
         return originalUpdate(key, modifier);
       });
 
-      await storage.setItem('k1', JSON.stringify(['before']));
-      await storage.setItem('k2', JSON.stringify(['before']));
+      await backing.setItem('k1', JSON.stringify(['before']));
+      await backing.setItem('k2', JSON.stringify(['before']));
 
       await expect(
-        commitMultiKeyWrites(storage, [
-          { key: 'k1', before: ['before'], after: ['bad-\uD800-surrogate'] },
-          { key: 'k2', before: ['before'], after: ['after'] },
-        ])
+        runMultiKeyTransaction(legacyStorage, ['k1', 'k2'], () => ({
+          k1: ['bad-\uD800-surrogate'],
+          k2: ['after'],
+        }))
       ).rejects.toThrow('second write boom');
 
-      expect(JSON.parse((await storage.getItem('k1'))!)).toEqual(['before']);
+      expect(JSON.parse((await backing.getItem('k1'))!)).toEqual(['before']);
     });
 
-    it('preserves cause when rollback is incomplete', async () => {
-      const storage = new MemoryStorageProvider();
-      await storage.setItem('k1', JSON.stringify(['a']));
-      await storage.setItem('k2', JSON.stringify(['b']));
+    it('preserves cause when fallback CAS rollback is incomplete', async () => {
+      const backing = new MemoryStorageProvider();
+      await backing.setItem('k1', JSON.stringify(['a']));
+      await backing.setItem('k2', JSON.stringify(['b']));
+      const legacyStorage = createLegacyStorageWithoutUpdateMany(backing);
 
-      const originalUpdate = storage.updateData.bind(storage);
+      const originalUpdate = legacyStorage.updateData.bind(legacyStorage);
       let calls = 0;
-      vi.spyOn(storage, 'updateData').mockImplementation(async (key, modifier) => {
+      vi.spyOn(legacyStorage, 'updateData').mockImplementation(async (key, modifier) => {
         calls += 1;
         if (calls === 2) throw new Error('primary failure');
         if (calls === 3) throw new Error('rollback failure');
@@ -323,7 +414,7 @@ describe('atomic storage writes and multi-key rollback', () => {
 
       let caught: unknown;
       try {
-        await commitMultiKeyWrites(storage, [
+        await commitMultiKeyWrites(legacyStorage, [
           { key: 'k1', before: ['a'], after: ['a2'] },
           { key: 'k2', before: ['b'], after: ['b2'] },
         ]);

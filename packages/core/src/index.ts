@@ -134,6 +134,8 @@ export { ImageStorageService, createImageStorageService } from './services/image
 
 // 导出存储相关
 export * from './services/storage/types'
+export { commitMultiKeyWrites, runMultiKeyTransaction } from './services/storage/multi-key-commit'
+export type { MultiKeyWrite, CommitMultiKeyOptions } from './services/storage/multi-key-commit'
 export { StorageFactory } from './services/storage/factory'
 export { DexieStorageProvider } from './services/storage/dexieStorageProvider'
 export { LocalStorageProvider } from './services/storage/localStorageProvider'
@@ -232,6 +234,16 @@ export {
   isPlainObject,
 } from './utils/json-response'
 export type { CodeFenceBlock, ExtractJsonFenceOptions } from './utils/json-response'
+export {
+  extractRawLLMText,
+  parseStructuredJson,
+  invokeStructuredJson,
+} from './utils/structured-llm'
+export type {
+  RawLLMTextOutput,
+  ParseStructuredJsonOptions,
+  InvokeStructuredJsonParams,
+} from './utils/structured-llm'
 export { applyPatchOperationsToText } from './utils/patch-plan'
 export * from './utils/prompt-variables'
 export { VARIABLE_VALIDATION, getVariableNameValidationError, isReservedVariableName } from './utils/variable-validation'

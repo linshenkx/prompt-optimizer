@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { IStorageProvider } from './types';
+import { IStorageProvider, STORAGE_REMOVE, type StorageMultiKeyValue } from './types';
 import { StorageError } from './errors';
 import type { ComparisonTransaction } from '../text-comparison/repository';
 
@@ -237,6 +237,125 @@ export class DexieStorageProvider implements IStorageProvider {
   ): Promise<void> {
     // 直接使用内部的原子更新实现
     await this.atomicUpdate(key, modifier);
+  }
+
+  /**
+   * 多 key 原子读-改-写：按字典序串行锁定所有相关 key，在单次 IndexedDB rw 事务中完成读写。
+   */
+  async updateMany(
+    keys: readonly string[],
+    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
+  ): Promise<void> {
+    await this.initialize();
+
+    const uniqueKeys = Array.from(new Set(keys)).sort();
+    const lockKeys = uniqueKeys.map((key) => `atomic_${key}`);
+    const predecessors = lockKeys.map((lockKey) => this.keyLocks.get(lockKey) ?? Promise.resolve());
+
+    const current = Promise.all(predecessors.map((p) => p.catch(() => {}))).then(() =>
+      this._performMultiKeyUpdateWithRetry(uniqueKeys, modifier)
+    );
+    const tail = current.catch(() => {});
+    for (const lockKey of lockKeys) {
+      this.keyLocks.set(lockKey, tail);
+    }
+
+    try {
+      await current;
+    } finally {
+      for (const lockKey of lockKeys) {
+        if (this.keyLocks.get(lockKey) === tail) {
+          this.keyLocks.delete(lockKey);
+        }
+      }
+    }
+  }
+
+  private async _performMultiKeyUpdateWithRetry(
+    keys: string[],
+    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>,
+    maxRetries: number = 3
+  ): Promise<void> {
+    let lastError: Error | null = null;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        await this._performMultiKeyUpdate(keys, modifier);
+        return;
+      } catch (error) {
+        if (error instanceof ModifierCallbackError) {
+          throw error.cause;
+        }
+        lastError = error as Error;
+        if (this.isError(error) && error.name === 'PrematureCommitError' && attempt < maxRetries) {
+          const delay = Math.min(100 * Math.pow(2, attempt - 1), 1000);
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          continue;
+        }
+        throw lastError;
+      }
+    }
+    throw lastError ?? new StorageError('Failed to perform multi-key atomic update', 'write');
+  }
+
+  private async _performMultiKeyUpdate(
+    keys: string[],
+    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
+  ): Promise<void> {
+    let hasModifierError = false;
+    let modifierError: unknown;
+
+    try {
+      await this.db.transaction('rw', this.db.storage, async () => {
+        const records = await this.db.storage.bulkGet(keys);
+        const currentValues: Record<string, unknown> = {};
+        keys.forEach((key, index) => {
+          const record = records[index];
+          currentValues[key] = record?.value ? JSON.parse(record.value) : null;
+        });
+
+        let updates: Record<string, StorageMultiKeyValue>;
+        try {
+          updates = modifier(currentValues);
+        } catch (err) {
+          hasModifierError = true;
+          modifierError = err;
+          throw err;
+        }
+
+        if (!updates || typeof updates !== 'object') return;
+        const now = Date.now();
+        const toPut: StorageRecord[] = [];
+        const toDelete: string[] = [];
+
+        for (const [key, value] of Object.entries(updates)) {
+          if (value === undefined) continue;
+          if (value === STORAGE_REMOVE) {
+            toDelete.push(key);
+            continue;
+          }
+          const serialized = JSON.stringify(value);
+          if (serialized === undefined) {
+            hasModifierError = true;
+            modifierError = new StorageError(`Value for key "${key}" is not JSON serializable`, 'write');
+            throw modifierError;
+          }
+          toPut.push({ key, value: serialized, timestamp: now });
+        }
+
+        if (toPut.length > 0) {
+          await this.db.storage.bulkPut(toPut);
+        }
+        if (toDelete.length > 0) {
+          await this.db.storage.bulkDelete(toDelete);
+        }
+      });
+    } catch (error) {
+      if (hasModifierError) {
+        throw new ModifierCallbackError(modifierError);
+      }
+      if (error instanceof StorageError) throw error;
+      throw new StorageError(`Failed to perform multi-key atomic update: ${keys.join(', ')}`, 'write');
+    }
   }
 
   /**

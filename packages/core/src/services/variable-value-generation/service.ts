@@ -22,8 +22,7 @@ import {
   VariableValueGenerationParseError,
   VariableValueGenerationExecutionError,
 } from './errors';
-import { jsonrepair } from 'jsonrepair';
-import { extractJsonFence } from '../../utils/json-response';
+import { parseStructuredJson } from '../../utils/structured-llm';
 import { toErrorWithCode } from '../../utils/error';
 
 /**
@@ -164,30 +163,13 @@ export class VariableValueGenerationService implements IVariableValueGenerationS
     content: string | { content: string },
     requestedVariables: VariableToGenerate[]
   ): VariableValueGenerationResponse {
-    // 统一处理 content（可能是字符串或对象）
-    const textContent = typeof content === 'string' ? content : content.content;
-
-    // 1. 尝试提取 JSON 代码块
-    const jsonText = extractJsonFence(textContent);
-
-    try {
-      // 2. 使用 jsonrepair 修复可能的格式问题
-      const repaired = jsonrepair(jsonText);
-      const parsed = JSON.parse(repaired);
-
-      // 3. 标准化响应（传递请求的变量列表用于对齐）
-      return this.normalizeGenerationResponse(parsed, requestedVariables);
-    } catch (error) {
-      // 回退：尝试直接解析
-      try {
-        const parsed = JSON.parse(jsonText);
-        return this.normalizeGenerationResponse(parsed, requestedVariables);
-      } catch (fallbackError) {
-        throw new VariableValueGenerationParseError(
+    return parseStructuredJson(content, {
+      validate: (parsed) => this.normalizeGenerationResponse(parsed, requestedVariables),
+      onParseError: (error) =>
+        new VariableValueGenerationParseError(
           `Failed to parse LLM response: ${error instanceof Error ? error.message : String(error)}`
-        );
-      }
-    }
+        ),
+    });
   }
 
   /**

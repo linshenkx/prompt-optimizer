@@ -21,8 +21,7 @@ import {
   VariableExtractionExecutionError,
   VariableExtractionError,
 } from './errors';
-import { jsonrepair } from 'jsonrepair';
-import { extractJsonFence } from '../../utils/json-response';
+import { parseStructuredJson } from '../../utils/structured-llm';
 import { toErrorWithCode } from '../../utils/error';
 
 /**
@@ -158,32 +157,19 @@ export class VariableExtractionService implements IVariableExtractionService {
    * 解析 LLM 返回的 JSON 结果
    */
   private parseExtractionResult(content: string): VariableExtractionResponse {
-    // 1. 尝试提取 JSON 代码块
-    const jsonText = extractJsonFence(content);
-
-    try {
-      // 2. 使用 jsonrepair 修复可能的格式问题
-      const repaired = jsonrepair(jsonText);
-      const parsed = JSON.parse(repaired);
-
-      // 3. 标准化响应
-      return this.normalizeExtractionResponse(parsed);
-    } catch (error) {
-      console.warn(
-        '[VariableExtractionService] Failed to parse JSON:',
-        error instanceof Error ? error.message : String(error)
-      );
-
-      // 尝试直接解析（不通过 jsonrepair）
-      try {
-        const parsed = JSON.parse(jsonText);
-        return this.normalizeExtractionResponse(parsed);
-      } catch (fallbackError) {
-        throw new VariableExtractionParseError(
-          `Failed to parse LLM response: ${error instanceof Error ? error.message : String(error)}. Raw content length: ${content.length} characters.`
+    return parseStructuredJson(content, {
+      validate: (parsed) => this.normalizeExtractionResponse(parsed),
+      onRepairWarn: (error) => {
+        console.warn(
+          '[VariableExtractionService] Failed to parse JSON:',
+          error instanceof Error ? error.message : String(error)
         );
-      }
-    }
+      },
+      onParseError: (error, rawText) =>
+        new VariableExtractionParseError(
+          `Failed to parse LLM response: ${error instanceof Error ? error.message : String(error)}. Raw content length: ${rawText.length} characters.`
+        ),
+    });
   }
 
   /**

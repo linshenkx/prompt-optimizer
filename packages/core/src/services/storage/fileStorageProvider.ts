@@ -1,6 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { IStorageProvider } from './types';
+import { IStorageProvider, STORAGE_REMOVE, type StorageMultiKeyValue } from './types';
 import { StorageError } from './errors';
 
 /**
@@ -431,6 +431,83 @@ export class FileStorageProvider implements IStorageProvider {
       }
       // 只有真正的存储错误才包装为StorageError
       throw new StorageError(`Data update failed: ${key}`, 'write');
+    } finally {
+      resolveLock!();
+    }
+  }
+
+  /**
+   * 多 key 原子更新：在文件更新锁内一次读快照、全量校验后合并写入内存并调度单次落盘。
+   */
+  async updateMany(
+    keys: readonly string[],
+    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
+  ): Promise<void> {
+    await this.ensureInitialized();
+
+    const currentLock = this.updateLock;
+    let resolveLock: () => void;
+    this.updateLock = new Promise<void>((resolve) => {
+      resolveLock = resolve;
+    });
+
+    try {
+      await currentLock;
+
+      if (this.revision !== this.savedRevision) {
+        await this.flush();
+      }
+
+      const uniqueKeys = Array.from(new Set(keys));
+      const currentValues: Record<string, unknown> = {};
+      for (const key of uniqueKeys) {
+        const raw = this.data.get(key);
+        if (!raw) {
+          currentValues[key] = null;
+        } else {
+          try {
+            currentValues[key] = JSON.parse(raw);
+          } catch {
+            currentValues[key] = null;
+          }
+        }
+      }
+
+      const updates = modifier(currentValues);
+      if (!updates || typeof updates !== 'object') return;
+
+      // 先完成全部序列化与合法性校验，确保任一异常都不会修改内存缓存
+      const prepared: Array<{ key: string; remove: boolean; serialized?: string }> = [];
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === undefined) continue;
+        if (value === STORAGE_REMOVE) {
+          prepared.push({ key, remove: true });
+          continue;
+        }
+        this.validateValue(value);
+        const serialized = JSON.stringify(value);
+        if (serialized === undefined) {
+          throw new StorageError(`Value for key "${key}" is not serializable`, 'write');
+        }
+        prepared.push({ key, remove: false, serialized });
+      }
+
+      if (prepared.length === 0) return;
+      for (const entry of prepared) {
+        if (entry.remove) this.data.delete(entry.key);
+        else this.data.set(entry.key, entry.serialized!);
+      }
+      this.scheduleWrite();
+    } catch (error) {
+      if (error instanceof Error &&
+          (error.name.includes('Error') ||
+           error.constructor.name !== 'Error' ||
+           error.message.includes('Model') ||
+           error.message.includes('not found') ||
+           error.message.includes('not exist'))) {
+        throw error;
+      }
+      throw new StorageError(`Multi-key data update failed: ${keys.join(', ')}`, 'write');
     } finally {
       resolveLock!();
     }

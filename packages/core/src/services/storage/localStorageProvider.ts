@@ -1,4 +1,4 @@
-import { IStorageProvider } from './types';
+import { IStorageProvider, STORAGE_REMOVE, type StorageMultiKeyValue } from './types';
 import { StorageError } from './errors';
 
 /**
@@ -132,6 +132,78 @@ export class LocalStorageProvider implements IStorageProvider {
       throw new StorageError(`Failed to update data: ${key}`, 'write');
     } finally {
       release();
+    }
+  }
+
+  /**
+   * 原子多 key 读-改-写：按字典序获取所有 key 锁，失败时回滚已写入项。
+   */
+  public async updateMany(
+    keys: readonly string[],
+    modifier: (currentValues: Record<string, unknown>) => Record<string, StorageMultiKeyValue>
+  ): Promise<void> {
+    const uniqueKeys = Array.from(new Set(keys)).sort();
+    const releases: Array<() => void> = [];
+    for (const key of uniqueKeys) {
+      releases.push(await this.lock.acquire(key));
+    }
+
+    const previousRaw = new Map<string, string | null>();
+    const appliedKeys: string[] = [];
+    try {
+      const currentValues: Record<string, unknown> = {};
+      for (const key of uniqueKeys) {
+        const raw = localStorage.getItem(key);
+        previousRaw.set(key, raw);
+        currentValues[key] = raw ? JSON.parse(raw) : null;
+      }
+
+      const updates = modifier(currentValues);
+      if (!updates || typeof updates !== 'object') return;
+
+      const prepared: Array<{ key: string; remove: boolean; serialized?: string }> = [];
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === undefined) continue;
+        if (!previousRaw.has(key)) {
+          previousRaw.set(key, localStorage.getItem(key));
+        }
+        if (value === STORAGE_REMOVE) {
+          prepared.push({ key, remove: true });
+          continue;
+        }
+        const serialized = JSON.stringify(value);
+        if (serialized === undefined) {
+          throw new StorageError(`Value for key "${key}" is not JSON serializable`, 'write');
+        }
+        prepared.push({ key, remove: false, serialized });
+      }
+
+      for (const entry of prepared) {
+        if (entry.remove) localStorage.removeItem(entry.key);
+        else localStorage.setItem(entry.key, entry.serialized!);
+        appliedKeys.push(entry.key);
+      }
+    } catch (error) {
+      for (const key of appliedKeys.reverse()) {
+        try {
+          const prev = previousRaw.get(key);
+          if (prev === null || prev === undefined) localStorage.removeItem(key);
+          else localStorage.setItem(key, prev);
+        } catch {
+          // 尽力回滚
+        }
+      }
+      if (error instanceof Error &&
+          (error.name.includes('Error') ||
+           error.constructor.name !== 'Error' ||
+           error.message.includes('Model') ||
+           error.message.includes('not found') ||
+           error.message.includes('not exist'))) {
+        throw error;
+      }
+      throw new StorageError(`Failed to update multiple keys: ${uniqueKeys.join(', ')}`, 'write');
+    } finally {
+      releases.forEach((release) => release());
     }
   }
 
