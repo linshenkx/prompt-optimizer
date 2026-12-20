@@ -211,8 +211,8 @@ describe('ModelManager Import/Export', () => {
         }
       ];
 
-      // 模拟addModel错误
-      vi.spyOn(modelManager, 'addModel').mockRejectedValue(new Error('Add model error'));
+      // 模拟存储写入错误
+      vi.spyOn(storageProvider, 'updateData').mockRejectedValueOnce(new Error('Storage write error'));
 
       await expect(modelManager.importData(importData)).rejects.toThrow('Failed to import 1 models');
     });

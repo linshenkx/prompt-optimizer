@@ -4,7 +4,13 @@ import { useToast } from '../ui/useToast'
 import { useI18n } from 'vue-i18n'
 
 import { v4 as uuidv4 } from 'uuid'
-import type { IHistoryManager, PromptRecordChain, PromptRecord } from '@prompt-optimizer/core'
+import {
+  HISTORY_ERROR_CODES,
+  RecordNotFoundError,
+  type IHistoryManager,
+  type PromptRecordChain,
+  type PromptRecord
+} from '@prompt-optimizer/core'
 import type { AppServices } from '../../types/services'
 
 type PromptChain = PromptRecordChain
@@ -39,6 +45,30 @@ export function usePromptHistory(
   // 历史记录管理器引用
   const historyManager = computed(() => services.value?.historyManager)
 
+  const isRecordNotFoundError = (error: unknown): boolean => {
+    if (error instanceof RecordNotFoundError) return true
+    if (!error || typeof error !== 'object') return false
+    const recordError = error as { name?: unknown; code?: unknown; message?: unknown }
+    return (
+      recordError.name === 'RecordNotFoundError' ||
+      recordError.code === HISTORY_ERROR_CODES.RECORD_NOT_FOUND ||
+      (typeof recordError.message === 'string' &&
+        recordError.message.includes(`[${HISTORY_ERROR_CODES.RECORD_NOT_FOUND}]`))
+    )
+  }
+
+  let suppressSelectionRefresh = false
+  const withoutSelectionRefresh = (fn: () => void) => {
+    suppressSelectionRefresh = true
+    try {
+      fn()
+    } finally {
+      queueMicrotask(() => {
+        suppressSelectionRefresh = false
+      })
+    }
+  }
+
   // 创建一个 reactive 状态对象
   const state = reactive({
     history: [] as PromptChain[],
@@ -56,9 +86,11 @@ export function usePromptHistory(
         const existingChain = await historyManager.value!.getChain(chainId)
 
         // 恢复完整的链状态，保持版本历史连贯性
-        currentChainId.value = existingChain.chainId
-        currentVersions.value = existingChain.versions
-        currentVersionId.value = record.id
+        withoutSelectionRefresh(() => {
+          currentChainId.value = existingChain.chainId
+          currentVersions.value = existingChain.versions
+          currentVersionId.value = record.id
+        })
 
         await refreshHistory()
         state.showHistory = false
@@ -75,14 +107,16 @@ export function usePromptHistory(
       await historyManager.value!.clearHistory()
       
       // 清空当前显示的内容
-      prompt.value = '';
-      optimizedPrompt.value = '';
-      currentChainId.value = '';
-      currentVersions.value = [];
-      currentVersionId.value = '';
+      withoutSelectionRefresh(() => {
+        prompt.value = '';
+        optimizedPrompt.value = '';
+        currentChainId.value = '';
+        currentVersions.value = [];
+        currentVersionId.value = '';
+      })
       
       // 立即更新历史记录，确保UI能够反映最新状态
-        state.history = []
+      state.history.splice(0, state.history.length)
       toast.success(t('toast.success.historyClear'))
     } catch (error) {
       console.error(t('toast.error.clearHistoryFailed'), error)
@@ -92,29 +126,27 @@ export function usePromptHistory(
 
     handleDeleteChain: async (chainId: string) => {
     try {
-      // 获取链中的所有记录
-      const allChains = await historyManager.value!.getAllChains()
-      const chain = allChains.find((c) => c.chainId === chainId)
-      
-      if (chain) {
-        // 一次删除整条链，避免中途失败后留下缺少根记录的版本。
-        await historyManager.value!.deleteChain(chainId)
+      // 一次删除整条链，避免中途失败后留下缺少根记录的版本，也避免删除前的冗余全量查询。
+      await historyManager.value!.deleteChain(chainId)
 
-        // 如果当前正在查看的是被删除的链，则清空当前显示
-        if (currentChainId.value === chainId) {
+      // 如果当前正在查看的是被删除的链，则清空当前显示
+      if (currentChainId.value === chainId) {
+        withoutSelectionRefresh(() => {
           prompt.value = '';
           optimizedPrompt.value = '';
           currentChainId.value = '';
           currentVersions.value = [];
           currentVersionId.value = '';
-        }
-        
-        // 立即更新历史记录，确保UI能够反映最新状态
-        const updatedChains = await historyManager.value!.getAllChains()
-          state.history = [...updatedChains]
-        toast.success(t('toast.success.historyChainDeleted'))
+        })
       }
+
+      // 立即更新历史记录，确保UI能够反映最新状态
+      await refreshHistory()
+      toast.success(t('toast.success.historyChainDeleted'))
     } catch (error) {
+      if (isRecordNotFoundError(error)) {
+        return
+      }
       console.error(t('toast.error.historyChainDeleteFailed'), error)
       toast.error(t('toast.error.historyChainDeleteFailed'))
     }
@@ -144,7 +176,8 @@ export function usePromptHistory(
   })
 
   // Watch version and chain changes, update history
-  watch([currentVersions, currentChainId], async (newValues, oldValues) => {
+  watch([currentVersions, currentChainId], async () => {
+    if (suppressSelectionRefresh) return
     await refreshHistory()
   })
 

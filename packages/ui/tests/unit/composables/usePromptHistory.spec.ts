@@ -74,4 +74,20 @@ describe('usePromptHistory.handleDeleteChain', () => {
     expect(ctx.selected.value).toBe('next')
     expect(toast.error).toHaveBeenCalledWith('toast.error.historyChainDeleteFailed')
   })
+
+  it('ignores missing chains without error toast and avoids redundant getAllChains reads', async ({ onTestFinished }) => {
+    const ctx = await setup()
+    onTestFinished(() => ctx.scope.stop())
+    toast.error.mockClear()
+    const listSpy = vi.spyOn(ctx.historyManager, 'getAllChains')
+
+    await ctx.history.handleDeleteChain('missing-chain')
+    await flushPromises()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(listSpy).not.toHaveBeenCalled()
+
+    await ctx.history.handleDeleteChain(ctx.chainId)
+    await flushPromises()
+    expect(listSpy).toHaveBeenCalledTimes(1)
+  })
 })

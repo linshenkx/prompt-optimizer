@@ -886,21 +886,127 @@ export class ModelManager implements IModelManager {
     return selection ? resolveTextModelSelection(normalized, selection, registry) : normalized
   }
 
+  private prepareAddedModelForStorage(
+    key: string,
+    config: TextModelConfig,
+    registry: ITextAdapterRegistry,
+    importing: boolean
+  ) {
+    const normalizedConfig = this.normalizeTextModelConfig(config, registry);
+    this.validateTextModelConfig(normalizedConfig);
+
+    // 保存时移除 customParamOverrides（已合并到 paramOverrides）
+    return {
+      ...normalizedConfig,
+      ...(!importing && getBuiltinModelIds().includes(key) && { activationState: { ...normalizedConfig.activationState, userConfigured: true } }),
+      customParamOverrides: undefined
+    };
+  }
+
+  private prepareUpdatedModelForStorage(
+    models: Record<string, any>,
+    key: string,
+    config: Partial<TextModelConfig>,
+    registry: ITextAdapterRegistry,
+    importing: boolean
+  ) {
+    // 如果模型不存在，检查是否是内置模型
+    let existingConfig = models[key];
+    if (!existingConfig) {
+      const defaults = this.getDefaultModels();
+      if (!defaults[key]) {
+        throw new ModelConfigError(`Model ${key} does not exist`);
+      }
+      // 如果是内置模型但尚未配置，使用初始配置作为基线
+      existingConfig = defaults[key];
+    }
+
+    // 获取现有配置并转换为 TextModelConfig
+    let existingTextModelConfig: TextModelConfig;
+
+    if (isTextModelConfig(existingConfig)) {
+      existingTextModelConfig = existingConfig as TextModelConfig;
+    } else if (isLegacyConfig(existingConfig)) {
+      existingTextModelConfig = convertLegacyToTextModelConfig(key, existingConfig);
+    } else {
+      existingTextModelConfig = convertLegacyToTextModelConfig(key, existingConfig as ModelConfig);
+    }
+
+    existingTextModelConfig = this.migrateConfig(existingTextModelConfig);
+
+    if (
+      !hasExplicitTextModelIdentity(config) &&
+      config.providerMeta &&
+      !config.modelMeta &&
+      hasTextModelMetadataIdentityMismatch(config.providerMeta, existingTextModelConfig.modelMeta)
+    ) {
+      throw new ModelConfigError(
+        `Provider/model metadata mismatch: providerMeta.id '${config.providerMeta.id}' does not match modelMeta.providerId '${existingTextModelConfig.modelMeta?.providerId}'`
+      );
+    }
+
+    // 合并配置
+    const updatedConfig: TextModelConfig = {
+      ...existingTextModelConfig,
+      ...config,
+      ...(!importing && getBuiltinModelIds().includes(key) && { activationState: { ...existingTextModelConfig.activationState, ...config.activationState, userConfigured: true } }),
+      providerId: config.providerId
+        ?? config.providerMeta?.id
+        ?? config.modelMeta?.providerId
+        ?? existingTextModelConfig.providerId
+        ?? existingTextModelConfig.providerMeta?.id
+        ?? existingTextModelConfig.modelMeta?.providerId,
+      modelId: config.modelId
+        ?? config.modelMeta?.id
+        ?? existingTextModelConfig.modelId
+        ?? existingTextModelConfig.modelMeta?.id,
+      // 确保 enabled 属性存在
+      enabled: config.enabled !== undefined ? config.enabled : existingTextModelConfig.enabled,
+      // Deep merge connectionConfig; keys explicitly set to undefined are stripped
+      // so callers that replace the full connection (e.g. official quick setup) can clear stale fields.
+      connectionConfig: Object.fromEntries(
+        Object.entries({
+          ...existingTextModelConfig.connectionConfig,
+          ...(config.connectionConfig || {})
+        }).filter(([, value]) => value !== undefined)
+      ),
+      // 处理 paramOverrides：如果明确传入了 paramOverrides，则直接替换而不是合并
+      // 这样可以确保用户删除的参数不会被错误地保留
+      paramOverrides: config.paramOverrides !== undefined
+        ? config.paramOverrides
+        : existingTextModelConfig.paramOverrides || {}
+    };
+
+    const normalizedConfig = this.normalizeTextModelConfig(updatedConfig, registry);
+
+    // 如果更新了关键字段，需要验证配置
+    if (
+      config.name !== undefined ||
+      config.providerId !== undefined ||
+      config.modelId !== undefined ||
+      config.providerMeta !== undefined ||
+      config.modelMeta !== undefined ||
+      config.connectionConfig !== undefined ||
+      config.paramOverrides !== undefined ||
+      config.enabled
+    ) {
+      this.validateTextModelConfig(normalizedConfig, existingTextModelConfig);
+    }
+
+    // 保存时移除 customParamOverrides（已合并到 paramOverrides）
+    return {
+      ...normalizedConfig,
+      customParamOverrides: undefined
+    };
+  }
+
   /**
    * 添加模型配置（接受 TextModelConfig）
    */
   async addModel(key: string, config: TextModelConfig, importing = false): Promise<void> {
     await this.ensureInitialized();
     const registry = await this.getRegistry();
-    const normalizedConfig = this.normalizeTextModelConfig(config, registry);
-    this.validateTextModelConfig(normalizedConfig);
-
-    // 保存时移除 customParamOverrides（已合并到 paramOverrides）
-    const toStore = {
-      ...normalizedConfig,
-      ...(!importing && getBuiltinModelIds().includes(key) && { activationState: { ...normalizedConfig.activationState, userConfigured: true } }),
-      customParamOverrides: undefined
-    }
+    const toStore = this.prepareAddedModelForStorage(key, config, registry, importing);
 
     await this.storage.updateData<Record<string, any>>(
       this.storageKey,
@@ -932,95 +1038,7 @@ export class ModelManager implements IModelManager {
       (currentModels) => {
         // 使用存储中的数据，如果不存在则使用默认配置
         const models = currentModels || {};
-
-        // 如果模型不存在，检查是否是内置模型
-        if (!models[key]) {
-          const defaults = this.getDefaultModels();
-          if (!defaults[key]) {
-            throw new ModelConfigError(`Model ${key} does not exist`);
-          }
-          // 如果是内置模型但尚未配置，创建初始配置
-          models[key] = defaults[key];
-        }
-
-        // 获取现有配置并转换为 TextModelConfig
-        const existingConfig = models[key];
-        let existingTextModelConfig: TextModelConfig;
-
-        if (isTextModelConfig(existingConfig)) {
-          existingTextModelConfig = existingConfig as TextModelConfig;
-        } else if (isLegacyConfig(existingConfig)) {
-          existingTextModelConfig = convertLegacyToTextModelConfig(key, existingConfig);
-        } else {
-          existingTextModelConfig = convertLegacyToTextModelConfig(key, existingConfig as ModelConfig);
-        }
-
-        existingTextModelConfig = this.migrateConfig(existingTextModelConfig);
-
-        if (
-          !hasExplicitTextModelIdentity(config) &&
-          config.providerMeta &&
-          !config.modelMeta &&
-          hasTextModelMetadataIdentityMismatch(config.providerMeta, existingTextModelConfig.modelMeta)
-        ) {
-          throw new ModelConfigError(
-            `Provider/model metadata mismatch: providerMeta.id '${config.providerMeta.id}' does not match modelMeta.providerId '${existingTextModelConfig.modelMeta?.providerId}'`
-          );
-        }
-
-        // 合并配置
-        const updatedConfig: TextModelConfig = {
-          ...existingTextModelConfig,
-          ...config,
-          ...(!importing && getBuiltinModelIds().includes(key) && { activationState: { ...existingTextModelConfig.activationState, ...config.activationState, userConfigured: true } }),
-          providerId: config.providerId
-            ?? config.providerMeta?.id
-            ?? config.modelMeta?.providerId
-            ?? existingTextModelConfig.providerId
-            ?? existingTextModelConfig.providerMeta?.id
-            ?? existingTextModelConfig.modelMeta?.providerId,
-          modelId: config.modelId
-            ?? config.modelMeta?.id
-            ?? existingTextModelConfig.modelId
-            ?? existingTextModelConfig.modelMeta?.id,
-          // 确保 enabled 属性存在
-          enabled: config.enabled !== undefined ? config.enabled : existingTextModelConfig.enabled,
-          // Deep merge connectionConfig; keys explicitly set to undefined are stripped
-          // so callers that replace the full connection (e.g. official quick setup) can clear stale fields.
-          connectionConfig: Object.fromEntries(
-            Object.entries({
-              ...existingTextModelConfig.connectionConfig,
-              ...(config.connectionConfig || {})
-            }).filter(([, value]) => value !== undefined)
-          ),
-          // 处理 paramOverrides：如果明确传入了 paramOverrides，则直接替换而不是合并
-          // 这样可以确保用户删除的参数不会被错误地保留
-          paramOverrides: config.paramOverrides !== undefined
-            ? config.paramOverrides
-            : existingTextModelConfig.paramOverrides || {}
-        };
-
-        const normalizedConfig = this.normalizeTextModelConfig(updatedConfig, registry);
-
-        // 如果更新了关键字段，需要验证配置
-        if (
-          config.name !== undefined ||
-          config.providerId !== undefined ||
-          config.modelId !== undefined ||
-          config.providerMeta !== undefined ||
-          config.modelMeta !== undefined ||
-          config.connectionConfig !== undefined ||
-          config.paramOverrides !== undefined ||
-          config.enabled
-        ) {
-          this.validateTextModelConfig(normalizedConfig, existingTextModelConfig);
-        }
-
-        // 保存时移除 customParamOverrides（已合并到 paramOverrides）
-        const toStore = {
-          ...normalizedConfig,
-          customParamOverrides: undefined
-        }
+        const toStore = this.prepareUpdatedModelForStorage(models, key, config, registry, importing);
 
         // 返回完整的模型数据，确保所有模型都被保留
         return {
@@ -1274,35 +1292,46 @@ export class ModelManager implements IModelManager {
         );
       }
     }
-    const failedModels: Error[] = [];
+    if (models.length === 0) return;
 
-    for (const textModelConfig of models) {
-      try {
-        const key = textModelConfig.id;
-        // 检查模型是否已存在
-        const existingModel = await this.getModel(key);
+    await this.ensureInitialized();
+    const registry = await this.getRegistry();
 
-        if (existingModel) {
-          // 模型已存在，更新配置
-          await this.updateModel(key, {
-            ...textModelConfig,
-            enabled: textModelConfig.enabled !== undefined ? textModelConfig.enabled : existingModel.enabled
-          }, true);
-          console.log(`Model ${key} already exists, configuration updated`);
-        } else {
-          // 如果模型不存在，添加新模型
-          await this.addModel(key, textModelConfig, true);
-          console.log(`Imported new model ${key}`);
+    // All models live under one storage key, so apply the full import in a single atomic update.
+    try {
+      await this.storage.updateData<Record<string, any>>(
+        this.storageKey,
+        (currentModels) => {
+          const nextModels: Record<string, any> = { ...(currentModels || {}) };
+
+          for (const textModelConfig of models) {
+            const key = textModelConfig.id;
+            if (nextModels[key]) {
+              nextModels[key] = this.prepareUpdatedModelForStorage(
+                nextModels,
+                key,
+                textModelConfig,
+                registry,
+                true
+              );
+            } else {
+              nextModels[key] = this.prepareAddedModelForStorage(
+                key,
+                textModelConfig,
+                registry,
+                true
+              );
+            }
+          }
+
+          return nextModels;
         }
-      } catch (error) {
-        failedModels.push(error as Error);
-      }
-    }
-
-    if (failedModels.length > 0) {
+      );
+    } catch (error) {
       throw new ImportExportError(
-        `Failed to import ${failedModels.length} models`,
-        await this.getDataType(), failedModels[0],
+        `Failed to import ${models.length} models`,
+        await this.getDataType(),
+        error as Error,
       );
     }
   }

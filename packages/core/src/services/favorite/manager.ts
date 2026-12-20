@@ -1,4 +1,5 @@
 import type { IStorageProvider } from '../storage/types';
+import { commitMultiKeyWrites, type MultiKeyWrite } from '../storage/multi-key-commit';
 import type {
   FavoritePrompt,
   FavoriteCategory,
@@ -199,8 +200,6 @@ export class FavoriteManager implements IFavoriteManager {
       });
 
       if (migrated) {
-        // 迁移后更新统计信息
-        await this.updateStats();
         console.info('[FavoriteManager] Legacy data migration completed; favorite entries updated');
       }
     } catch (error) {
@@ -236,21 +235,41 @@ export class FavoriteManager implements IFavoriteManager {
         return; // 已经初始化过,即使用户删光了也不再自动创建
       }
 
-      // ✅ 检查是否已有分类
-      const existingCategories = await this.getCategories();
+      // ✅ 单次原子检查并写入全部默认分类，避免循环写入产生不完整或重复分类
+      let created = false;
+      const now = Date.now();
+      await this.storageProvider.updateData(this.STORAGE_KEYS.CATEGORIES, (categories: FavoriteCategory[] | null) => {
+        const existingCategories = categories || [];
+        if (existingCategories.length > 0) {
+          return existingCategories;
+        }
 
-      if (existingCategories.length === 0) {
-        // ✅ 首次使用,创建默认分类
+        const usedNames = new Set<string>();
+        const initialCategories: FavoriteCategory[] = [];
         for (let i = 0; i < defaultCategories.length; i++) {
           const category = defaultCategories[i];
-          await this.addCategory({
+          if (!category.name?.trim()) {
+            throw new FavoriteValidationError('Category name cannot be empty');
+          }
+          if (usedNames.has(category.name)) {
+            throw new FavoriteValidationError(`Category already exists: ${category.name}`);
+          }
+          usedNames.add(category.name);
+          initialCategories.push({
+            id: `cat_${now}_${i}_${Math.random().toString(36).slice(2, 11)}`,
             name: category.name,
             description: category.description,
             color: category.color,
-            sortOrder: i
+            createdAt: now,
+            sortOrder: i,
           });
         }
 
+        created = true;
+        return initialCategories;
+      });
+
+      if (created) {
         // ✅ 标记已初始化
         await this.storageProvider.setItem('favorite_categories_initialized', 'true');
       }
@@ -323,7 +342,6 @@ export class FavoriteManager implements IFavoriteManager {
         return nextFavoritesList;
       });
 
-      await this.updateStats();
       return id;
     } catch (error) {
       if (error instanceof FavoriteError) {
@@ -458,8 +476,6 @@ export class FavoriteManager implements IFavoriteManager {
 
         return favoritesList;
       });
-
-      await this.updateStats();
     } catch (error) {
       if (error instanceof FavoriteError) {
         throw error;
@@ -513,8 +529,6 @@ export class FavoriteManager implements IFavoriteManager {
 
         return favoritesList;
       });
-
-      await this.updateStats();
     } catch (error) {
       if (error instanceof FavoriteError) {
         throw error;
@@ -573,8 +587,6 @@ export class FavoriteManager implements IFavoriteManager {
 
         return favoritesList;
       });
-
-      await this.updateStats();
     } catch (error) {
       if (error instanceof FavoriteError) {
         throw error;
@@ -597,8 +609,6 @@ export class FavoriteManager implements IFavoriteManager {
 
         return favoritesList.filter(f => f.id !== id);
       });
-
-      await this.updateStats();
     } catch (error) {
       if (error instanceof FavoriteError) {
         throw error;
@@ -619,8 +629,6 @@ export class FavoriteManager implements IFavoriteManager {
 
         return favoritesList.filter(f => !ids.includes(f.id));
       });
-
-      await this.updateStats();
     } catch (error) {
       if (error instanceof FavoriteError) {
         throw error;
@@ -632,7 +640,22 @@ export class FavoriteManager implements IFavoriteManager {
 
   async incrementUseCount(id: string): Promise<void> {
     try {
-      await this.updateFavorite(id, { useCount: (await this.getFavorite(id)).useCount + 1 });
+      await this.ensureInitialized();
+      await this.storageProvider.updateData(this.STORAGE_KEYS.FAVORITES, (favorites: FavoritePrompt[] | null) => {
+        const favoritesList = favorites || [];
+        const index = favoritesList.findIndex(f => f.id === id);
+        if (index === -1) {
+          throw new FavoriteNotFoundError(id);
+        }
+
+        const currentFavorite = favoritesList[index];
+        favoritesList[index] = {
+          ...currentFavorite,
+          useCount: (currentFavorite.useCount ?? 0) + 1,
+          updatedAt: Date.now()
+        };
+        return favoritesList;
+      });
     } catch (error) {
       // 静默处理使用次数增加失败，不影响主要功能
       console.warn('Failed to increment use count:', error);
@@ -714,6 +737,19 @@ export class FavoriteManager implements IFavoriteManager {
     }
   }
 
+  private async readStoredList<T>(key: string): Promise<T[]> {
+    const raw = await this.storageProvider.getItem(key);
+    return raw ? (JSON.parse(raw) as T[]) : [];
+  }
+
+  private async commitFavoriteKeyWrites(writes: MultiKeyWrite[], context: string): Promise<void> {
+    await commitMultiKeyWrites(this.storageProvider, writes, {
+      onConflict: (key) => new FavoriteValidationError(`Favorite data changed during ${context}: ${key}`),
+      onRollbackIncomplete: (failedKeys) =>
+        new FavoriteValidationError(`Favorite ${context} failed; rollback incomplete for ${failedKeys.join(', ')}`),
+    });
+  }
+
   /**
    * 删除分类
    * 会自动清空该分类下所有收藏的分类字段
@@ -725,30 +761,31 @@ export class FavoriteManager implements IFavoriteManager {
     await this.ensureInitialized();
 
     try {
-      // ✅ 获取该分类下的所有收藏
-      const allFavorites = await this.getFavorites();
-      const favoritesInCategory = allFavorites.filter(f => f.category === id);
-
-      // ✅ 清空这些收藏的分类字段(不依赖"未分类"是否存在)
-      for (const favorite of favoritesInCategory) {
-        await this.updateFavorite(favorite.id, {
-          ...favorite,
-          category: undefined // 清空分类
-        });
+      const previousCategories = await this.readStoredList<FavoriteCategory>(this.STORAGE_KEYS.CATEGORIES);
+      if (!previousCategories.some(c => c.id === id)) {
+        throw new FavoriteCategoryNotFoundError(id);
       }
 
-      // ✅ 删除分类
-      await this.storageProvider.updateData(this.STORAGE_KEYS.CATEGORIES, (categories: FavoriteCategory[] | null) => {
-        const categoriesList = categories || [];
-        const index = categoriesList.findIndex(c => c.id === id);
-        if (index === -1) {
-          throw new FavoriteCategoryNotFoundError(id);
-        }
-
-        return categoriesList.filter(c => c.id !== id);
+      const previousFavorites = await this.readStoredList<FavoritePrompt>(this.STORAGE_KEYS.FAVORITES);
+      const now = Date.now();
+      let affectedCount = 0;
+      const nextFavorites = previousFavorites.map(favorite => {
+        if (favorite.category !== id) return favorite;
+        affectedCount++;
+        return {
+          ...favorite,
+          category: undefined,
+          updatedAt: now
+        };
       });
+      const nextCategories = previousCategories.filter(c => c.id !== id);
 
-      return favoritesInCategory.length;
+      await this.commitFavoriteKeyWrites([
+        { key: this.STORAGE_KEYS.CATEGORIES, before: previousCategories, after: nextCategories },
+        { key: this.STORAGE_KEYS.FAVORITES, before: previousFavorites, after: nextFavorites },
+      ], 'category deletion');
+
+      return affectedCount;
     } catch (error) {
       if (error instanceof FavoriteError) {
         throw error;
@@ -760,55 +797,36 @@ export class FavoriteManager implements IFavoriteManager {
 
   async getStats(): Promise<FavoriteStats> {
     try {
-      const stats = await this.storageProvider.getItem(this.STORAGE_KEYS.STATS);
-      if (stats) {
-        return JSON.parse(stats);
-      }
+      const favorites = await this.getFavorites();
+      const categories = await this.getCategories();
 
-      // 如果没有缓存的统计数据，计算并缓存
-      return await this.updateStats();
+      const categoryStats = categories.map(category => ({
+        categoryId: category.id,
+        categoryName: category.name,
+        count: favorites.filter(f => f.category === category.id).length
+      }));
+
+      const tagCounts = new Map<string, number>();
+      favorites.forEach(favorite => {
+        favorite.tags.forEach(tag => {
+          tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+        });
+      });
+
+      const tagStats = Array.from(tagCounts.entries())
+        .map(([tag, count]) => ({ tag, count }))
+        .sort((a, b) => b.count - a.count);
+
+      return {
+        totalFavorites: favorites.length,
+        categoryStats,
+        tagStats,
+        lastUsedAt: Math.max(...favorites.map(f => f.updatedAt), 0)
+      };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       throw new FavoriteStorageError(`Failed to get statistics: ${errorMessage}`);
     }
-  }
-
-  private async updateStats(): Promise<FavoriteStats> {
-    const favorites = await this.getFavorites();
-    const categories = await this.getCategories();
-
-    const categoryStats = categories.map(category => ({
-      categoryId: category.id,
-      categoryName: category.name,
-      count: favorites.filter(f => f.category === category.id).length
-    }));
-
-    const tagCounts = new Map<string, number>();
-    favorites.forEach(favorite => {
-      favorite.tags.forEach(tag => {
-        tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
-      });
-    });
-
-    const tagStats = Array.from(tagCounts.entries())
-      .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count);
-
-    const stats: FavoriteStats = {
-      totalFavorites: favorites.length,
-      categoryStats,
-      tagStats,
-      lastUsedAt: Math.max(...favorites.map(f => f.updatedAt), 0)
-    };
-
-    // 缓存统计数据
-    try {
-      await this.storageProvider.setItem(this.STORAGE_KEYS.STATS, JSON.stringify(stats));
-    } catch (error) {
-      console.warn('Failed to cache statistics:', error);
-    }
-
-    return stats;
   }
 
   async searchFavorites(keyword: string, options?: {
@@ -928,8 +946,6 @@ export class FavoriteManager implements IFavoriteManager {
       throw new FavoriteValidationError('Tag name cannot be empty');
     }
 
-    let added = false;
-
     try {
       await this.storageProvider.updateData(this.STORAGE_KEYS.TAGS, (tags: FavoriteTag[] | null) => {
         const tagsList = tags || [];
@@ -947,14 +963,8 @@ export class FavoriteManager implements IFavoriteManager {
           createdAt: now
         };
 
-        added = true;
         return [...tagsList, newTag];
       });
-
-      // 仅在新增标签时更新统计信息
-      if (added) {
-        await this.updateStats();
-      }
     } catch (error) {
       if (error instanceof FavoriteError) {
         throw error;
@@ -976,61 +986,42 @@ export class FavoriteManager implements IFavoriteManager {
       return 0; // 无需操作
     }
 
-    let affectedCount = 0;
-    let oldTagExistedInIndependentLib = false;
-
     try {
-      // 1. 更新独立标签库:删除旧标签,记录是否存在
-      await this.storageProvider.updateData(this.STORAGE_KEYS.TAGS, (tags: FavoriteTag[] | null) => {
-        const tagsList = tags || [];
+      const previousTags = await this.readStoredList<FavoriteTag>(this.STORAGE_KEYS.TAGS);
+      const previousFavorites = await this.readStoredList<FavoritePrompt>(this.STORAGE_KEYS.FAVORITES);
+      const now = Date.now();
+      const oldTagExistedInIndependentLib = previousTags.some(t => t.tag === oldTag);
 
-        // 检查旧标签是否存在
-        oldTagExistedInIndependentLib = tagsList.some(t => t.tag === oldTag);
-
-        // 删除旧标签
-        return tagsList.filter(t => t.tag !== oldTag);
+      let affectedCount = 0;
+      const nextFavorites = previousFavorites.map(favorite => {
+        const oldTagIndex = favorite.tags.indexOf(oldTag);
+        if (oldTagIndex === -1) return favorite;
+        const nextTags = [...favorite.tags];
+        nextTags.splice(oldTagIndex, 1);
+        if (!nextTags.includes(newTag)) {
+          nextTags.push(newTag);
+        }
+        affectedCount++;
+        return {
+          ...favorite,
+          tags: nextTags,
+          updatedAt: now
+        };
       });
 
-      // 2. 更新收藏列表中的标签
-      await this.storageProvider.updateData(this.STORAGE_KEYS.FAVORITES, (favorites: FavoritePrompt[] | null) => {
-        const favoritesList = favorites || [];
-
-        favoritesList.forEach(favorite => {
-          const oldTagIndex = favorite.tags.indexOf(oldTag);
-          if (oldTagIndex !== -1) {
-            // 移除旧标签
-            favorite.tags.splice(oldTagIndex, 1);
-            // 添加新标签(如果不存在)
-            if (!favorite.tags.includes(newTag)) {
-              favorite.tags.push(newTag);
-            }
-            favorite.updatedAt = Date.now();
-            affectedCount++;
-          }
-        });
-
-        return favoritesList;
-      });
-
-      // 3. 只有当旧标签存在于独立库或被收藏使用时,才添加新标签到独立库
-      if (oldTagExistedInIndependentLib || affectedCount > 0) {
-        await this.storageProvider.updateData(this.STORAGE_KEYS.TAGS, (tags: FavoriteTag[] | null) => {
-          const tagsList = tags || [];
-
-          // 添加新标签(如果不存在)
-          const hasNewTag = tagsList.some(t => t.tag === newTag);
-          if (!hasNewTag) {
-            tagsList.push({
-              tag: newTag,
-              createdAt: Date.now()
-            });
-          }
-
-          return tagsList;
+      const nextTags = previousTags.filter(t => t.tag !== oldTag);
+      if ((oldTagExistedInIndependentLib || affectedCount > 0) && !nextTags.some(t => t.tag === newTag)) {
+        nextTags.push({
+          tag: newTag,
+          createdAt: now
         });
       }
 
-      await this.updateStats();
+      await this.commitFavoriteKeyWrites([
+        { key: this.STORAGE_KEYS.TAGS, before: previousTags, after: nextTags },
+        { key: this.STORAGE_KEYS.FAVORITES, before: previousFavorites, after: nextFavorites },
+      ], 'tag rename');
+
       return affectedCount;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -1047,58 +1038,47 @@ export class FavoriteManager implements IFavoriteManager {
       throw new FavoriteValidationError('Target tag cannot be empty');
     }
 
-    let affectedCount = 0;
-
     try {
-      // 1. 更新独立标签库:删除所有源标签,确保目标标签存在
-      await this.storageProvider.updateData(this.STORAGE_KEYS.TAGS, (tags: FavoriteTag[] | null) => {
-        const tagsList = tags || [];
+      const previousTags = await this.readStoredList<FavoriteTag>(this.STORAGE_KEYS.TAGS);
+      const previousFavorites = await this.readStoredList<FavoritePrompt>(this.STORAGE_KEYS.FAVORITES);
+      const now = Date.now();
 
-        // 删除所有源标签
-        const filteredTags = tagsList.filter(t => !sourceTags.includes(t.tag));
+      const nextTags = previousTags.filter(t => !sourceTags.includes(t.tag));
+      if (!nextTags.some(t => t.tag === targetTag)) {
+        nextTags.push({
+          tag: targetTag,
+          createdAt: now
+        });
+      }
 
-        // 确保目标标签存在
-        const hasTargetTag = filteredTags.some(t => t.tag === targetTag);
-        if (!hasTargetTag) {
-          filteredTags.push({
-            tag: targetTag,
-            createdAt: Date.now()
-          });
-        }
-
-        return filteredTags;
-      });
-
-      // 2. 更新收藏列表中的标签
-      await this.storageProvider.updateData(this.STORAGE_KEYS.FAVORITES, (favorites: FavoritePrompt[] | null) => {
-        const favoritesList = favorites || [];
-
-        favoritesList.forEach(favorite => {
-          let hasSourceTag = false;
-
-          // 移除所有源标签
-          sourceTags.forEach(sourceTag => {
-            const index = favorite.tags.indexOf(sourceTag);
-            if (index !== -1) {
-              favorite.tags.splice(index, 1);
-              hasSourceTag = true;
-            }
-          });
-
-          // 如果存在源标签,添加目标标签(如果不存在)
-          if (hasSourceTag) {
-            if (!favorite.tags.includes(targetTag)) {
-              favorite.tags.push(targetTag);
-            }
-            favorite.updatedAt = Date.now();
-            affectedCount++;
+      let affectedCount = 0;
+      const nextFavorites = previousFavorites.map(favorite => {
+        let hasSourceTag = false;
+        const updatedTags = favorite.tags.filter(tag => {
+          if (sourceTags.includes(tag)) {
+            hasSourceTag = true;
+            return false;
           }
+          return true;
         });
 
-        return favoritesList;
+        if (!hasSourceTag) return favorite;
+        if (!updatedTags.includes(targetTag)) {
+          updatedTags.push(targetTag);
+        }
+        affectedCount++;
+        return {
+          ...favorite,
+          tags: updatedTags,
+          updatedAt: now
+        };
       });
 
-      await this.updateStats();
+      await this.commitFavoriteKeyWrites([
+        { key: this.STORAGE_KEYS.TAGS, before: previousTags, after: nextTags },
+        { key: this.STORAGE_KEYS.FAVORITES, before: previousFavorites, after: nextFavorites },
+      ], 'tag merge');
+
       return affectedCount;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -1111,32 +1091,28 @@ export class FavoriteManager implements IFavoriteManager {
       throw new FavoriteValidationError('Tag name cannot be empty');
     }
 
-    let affectedCount = 0;
-
     try {
-      // 1. 从独立标签中删除
-      await this.storageProvider.updateData(this.STORAGE_KEYS.TAGS, (tags: FavoriteTag[] | null) => {
-        const tagsList = tags || [];
-        return tagsList.filter(t => t.tag !== tag);
+      const previousTags = await this.readStoredList<FavoriteTag>(this.STORAGE_KEYS.TAGS);
+      const previousFavorites = await this.readStoredList<FavoritePrompt>(this.STORAGE_KEYS.FAVORITES);
+      const now = Date.now();
+
+      const nextTags = previousTags.filter(t => t.tag !== tag);
+      let affectedCount = 0;
+      const nextFavorites = previousFavorites.map(favorite => {
+        if (!favorite.tags.includes(tag)) return favorite;
+        affectedCount++;
+        return {
+          ...favorite,
+          tags: favorite.tags.filter(t => t !== tag),
+          updatedAt: now
+        };
       });
 
-      // 2. 从所有收藏项中删除
-      await this.storageProvider.updateData(this.STORAGE_KEYS.FAVORITES, (favorites: FavoritePrompt[] | null) => {
-        const favoritesList = favorites || [];
+      await this.commitFavoriteKeyWrites([
+        { key: this.STORAGE_KEYS.TAGS, before: previousTags, after: nextTags },
+        { key: this.STORAGE_KEYS.FAVORITES, before: previousFavorites, after: nextFavorites },
+      ], 'tag deletion');
 
-        favoritesList.forEach(favorite => {
-          const index = favorite.tags.indexOf(tag);
-          if (index !== -1) {
-            favorite.tags.splice(index, 1);
-            favorite.updatedAt = Date.now();
-            affectedCount++;
-          }
-        });
-
-        return favoritesList;
-      });
-
-      await this.updateStats();
       return affectedCount;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -1208,42 +1184,11 @@ export class FavoriteManager implements IFavoriteManager {
   }> {
     try {
       const plan = await this.prepareImport(data, options);
-      const writes = [
+      await this.commitFavoriteKeyWrites([
         { key: this.STORAGE_KEYS.CATEGORIES, before: plan.previous.categories, after: plan.categories },
         { key: this.STORAGE_KEYS.TAGS, before: plan.previous.tags, after: plan.tags },
         { key: this.STORAGE_KEYS.FAVORITES, before: plan.previous.favorites, after: plan.favorites },
-      ].filter(write => JSON.stringify(write.before) !== JSON.stringify(write.after));
-      const committed: typeof writes = [];
-      try {
-        for (const write of writes) {
-          // Keep the provider's atomic read/modify/write boundary. An edit made
-          // after preflight must be preserved, not replaced with the stale plan.
-          await this.storageProvider.updateData(write.key, current => {
-            if (JSON.stringify(current ?? []) !== JSON.stringify(write.before)) {
-              throw new FavoriteValidationError(`Favorite data changed during import: ${write.key}`);
-            }
-            return write.after;
-          });
-          committed.push(write);
-        }
-      } catch (error) {
-        const rollbackFailures: string[] = [];
-        for (const write of committed.reverse()) {
-          try {
-            await this.storageProvider.updateData(write.key, current => {
-              if (JSON.stringify(current) !== JSON.stringify(write.after)) {
-                throw new FavoriteValidationError('Favorite data changed after import; preserve the new edit');
-              }
-              return write.before;
-            });
-          } catch { rollbackFailures.push(write.key); }
-        }
-        if (rollbackFailures.length) {
-          throw new FavoriteValidationError(`Favorite import failed; rollback incomplete for ${rollbackFailures.join(', ')}`);
-        }
-        throw error;
-      }
-      await this.updateStats();
+      ], 'import');
       return plan.result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

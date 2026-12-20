@@ -157,9 +157,17 @@ export class ContextRepoImpl implements ContextRepo {
         }
       };
 
-      // 立即保存初始文档
-      await this.storage.setItem(CONTEXT_STORE_KEY, JSON.stringify(doc));
-      return doc;
+      // 通过原子 updateData 初始化默认文档，若并发已写入则复用最新存储状态
+      let resolvedDoc: ContextStoreDoc = doc;
+      await this.storage.updateData<ContextStoreDoc>(CONTEXT_STORE_KEY, (currentDoc) => {
+        if (currentDoc && currentDoc.currentId && currentDoc.contexts && typeof currentDoc.contexts === 'object') {
+          resolvedDoc = currentDoc;
+          return currentDoc;
+        }
+        resolvedDoc = doc;
+        return doc;
+      });
+      return resolvedDoc;
     }
 
     try {
@@ -179,12 +187,32 @@ export class ContextRepoImpl implements ContextRepo {
         }
       }
 
-      // 如果有迁移，需要保存回存储
+      // 如果有迁移，通过原子 updateData 在最新文档上补写缺失的 mode 字段，避免覆盖并发写入
       if (migrated) {
-        await this.storage.setItem(CONTEXT_STORE_KEY, JSON.stringify(doc));
+        let persistedDoc: ContextStoreDoc = doc;
+        await this.storage.updateData<ContextStoreDoc>(CONTEXT_STORE_KEY, (currentDoc) => {
+          const latest = currentDoc && currentDoc.contexts && typeof currentDoc.contexts === 'object'
+            ? currentDoc
+            : doc;
+          const nextContexts: Record<string, ContextPackage> = {};
+          for (const [id, ctx] of Object.entries(latest.contexts)) {
+            nextContexts[id] = ctx.mode ? ctx : { ...ctx, mode: DEFAULT_CONTEXT_MODE };
+          }
+          persistedDoc = { ...latest, contexts: nextContexts };
+          return persistedDoc;
+        });
         if (process.env.NODE_ENV === 'development') {
           console.log('[ContextRepo] Migrated contexts to add mode field');
         }
+        if (!persistedDoc.contexts[persistedDoc.currentId]) {
+          const availableIds = Object.keys(persistedDoc.contexts);
+          if (availableIds.length > 0) {
+            persistedDoc.currentId = availableIds[0];
+          } else {
+            throw new ContextError(CONTEXT_ERROR_CODES.INVALID_STORE, 'No contexts available');
+          }
+        }
+        return persistedDoc;
       }
 
       // 确保currentId对应的上下文存在

@@ -268,7 +268,7 @@ describe('ImageModelManager initialization behavior', () => {
       id: 'write-failed', name: 'Valid', providerId: 'openai', modelId: 'gpt-image-2',
       enabled: false, connectionConfig: {}, paramOverrides: {},
     }
-    vi.spyOn(modelManager, 'addConfig').mockRejectedValueOnce(new Error('Storage write failed'))
+    vi.spyOn(storageProvider, 'updateData').mockRejectedValueOnce(new Error('Storage write failed'))
     await expect(modelManager.importData([valid])).rejects.toThrow('Failed to import 1 image model configurations')
     expect(await modelManager.getConfig(valid.id)).toBeNull()
   })
