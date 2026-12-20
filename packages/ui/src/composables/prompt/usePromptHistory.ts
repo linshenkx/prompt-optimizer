@@ -57,16 +57,28 @@ export function usePromptHistory(
     )
   }
 
-  let suppressSelectionRefresh = false
-  const withoutSelectionRefresh = (fn: () => void) => {
-    suppressSelectionRefresh = true
-    try {
-      fn()
-    } finally {
-      queueMicrotask(() => {
-        suppressSelectionRefresh = false
-      })
+  // 记录由内部命令显式写入的选中态快照；仅当 watch 回调看到的仍是同一快照时才跳过冗余刷新，
+  // 若期间被其他并发逻辑改写为新值，watch 会照常刷新，避免 queueMicrotask 布尔开关竞态。
+  let suppressedSelection: { chainId: string; versions: PromptChain['versions'] } | null = null
+  const setSelectionWithoutRefresh = (
+    nextChainId: string,
+    nextVersions: PromptChain['versions'],
+    nextVersionId: string
+  ) => {
+    currentChainId.value = nextChainId
+    currentVersions.value = nextVersions
+    currentVersionId.value = nextVersionId
+    // 在赋值后记录 ref 实际持有的值（含 Vue 对数组包装后的响应式 Proxy 引用）
+    suppressedSelection = {
+      chainId: currentChainId.value,
+      versions: currentVersions.value,
     }
+  }
+
+  const clearSelectionWithoutRefresh = () => {
+    prompt.value = ''
+    optimizedPrompt.value = ''
+    setSelectionWithoutRefresh('', [], '')
   }
 
   // 创建一个 reactive 状态对象
@@ -86,11 +98,7 @@ export function usePromptHistory(
         const existingChain = await historyManager.value!.getChain(chainId)
 
         // 恢复完整的链状态，保持版本历史连贯性
-        withoutSelectionRefresh(() => {
-          currentChainId.value = existingChain.chainId
-          currentVersions.value = existingChain.versions
-          currentVersionId.value = record.id
-        })
+        setSelectionWithoutRefresh(existingChain.chainId, existingChain.versions, record.id)
 
         await refreshHistory()
         state.showHistory = false
@@ -107,13 +115,7 @@ export function usePromptHistory(
       await historyManager.value!.clearHistory()
       
       // 清空当前显示的内容
-      withoutSelectionRefresh(() => {
-        prompt.value = '';
-        optimizedPrompt.value = '';
-        currentChainId.value = '';
-        currentVersions.value = [];
-        currentVersionId.value = '';
-      })
+      clearSelectionWithoutRefresh()
       
       // 立即更新历史记录，确保UI能够反映最新状态
       state.history.splice(0, state.history.length)
@@ -131,13 +133,7 @@ export function usePromptHistory(
 
       // 如果当前正在查看的是被删除的链，则清空当前显示
       if (currentChainId.value === chainId) {
-        withoutSelectionRefresh(() => {
-          prompt.value = '';
-          optimizedPrompt.value = '';
-          currentChainId.value = '';
-          currentVersions.value = [];
-          currentVersionId.value = '';
-        })
+        clearSelectionWithoutRefresh()
       }
 
       // 立即更新历史记录，确保UI能够反映最新状态
@@ -145,6 +141,14 @@ export function usePromptHistory(
       toast.success(t('toast.success.historyChainDeleted'))
     } catch (error) {
       if (isRecordNotFoundError(error)) {
+        // 若该链已在外部被删但 UI 抽屉或当前选中态仍残留幽灵条目，直接本地清理，不触发多余读取或错误提示。
+        const staleIndex = state.history.findIndex((c) => c.chainId === chainId)
+        if (staleIndex !== -1) {
+          state.history.splice(staleIndex, 1)
+        }
+        if (currentChainId.value === chainId) {
+          clearSelectionWithoutRefresh()
+        }
         return
       }
       console.error(t('toast.error.historyChainDeleteFailed'), error)
@@ -177,7 +181,15 @@ export function usePromptHistory(
 
   // Watch version and chain changes, update history
   watch([currentVersions, currentChainId], async () => {
-    if (suppressSelectionRefresh) return
+    if (
+      suppressedSelection &&
+      currentChainId.value === suppressedSelection.chainId &&
+      currentVersions.value === suppressedSelection.versions
+    ) {
+      suppressedSelection = null
+      return
+    }
+    suppressedSelection = null
     await refreshHistory()
   })
 

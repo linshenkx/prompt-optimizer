@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import {
   createHistoryManager,
+  HISTORY_ERROR_CODES,
   MemoryStorageProvider,
   type IModelManager,
   type PromptRecord,
@@ -89,5 +90,53 @@ describe('usePromptHistory.handleDeleteChain', () => {
     await ctx.history.handleDeleteChain(ctx.chainId)
     await flushPromises()
     expect(listSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears stale UI drawer item and selection when IPC reports RecordNotFoundError', async ({ onTestFinished }) => {
+    const ctx = await setup()
+    onTestFinished(() => ctx.scope.stop())
+    toast.error.mockClear()
+    const listSpy = vi.spyOn(ctx.historyManager, 'getAllChains')
+    // Simulate another tab deleting the chain first while current UI still renders it.
+    vi.spyOn(ctx.historyManager, 'deleteChain').mockRejectedValueOnce({
+      code: HISTORY_ERROR_CODES.RECORD_NOT_FOUND,
+      message: `[${HISTORY_ERROR_CODES.RECORD_NOT_FOUND}] Chain already deleted`,
+    })
+
+    await ctx.history.handleDeleteChain(ctx.chainId)
+    await flushPromises()
+
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(listSpy).not.toHaveBeenCalled()
+    expect(ctx.history.history.map(c => c.chainId)).not.toContain(ctx.chainId)
+    expect([ctx.prompt.value, ctx.optimized.value, ctx.current.value, ctx.selected.value]).toEqual(['', '', '', ''])
+    expect(ctx.versions.value).toEqual([])
+  })
+
+  it('does not swallow concurrent currentChainId updates triggered in the same tick', async ({ onTestFinished }) => {
+    const ctx = await setup()
+    onTestFinished(() => ctx.scope.stop())
+    const listSpy = vi.spyOn(ctx.historyManager, 'getAllChains')
+
+    // Start clearing selection via deleteChain, then immediately mutate selection to a new chain
+    // before Vue flushes watchers.
+    await ctx.history.handleDeleteChain(ctx.chainId)
+    expect(listSpy).toHaveBeenCalledTimes(1)
+
+    const concurrent = await ctx.historyManager.createNewChain({
+      originalPrompt: 'concurrent',
+      optimizedPrompt: 'concurrent-res',
+      type: 'optimize',
+      timestamp: 2,
+      modelKey: 'model',
+      modelName: 'Fixture',
+      templateId: 'template',
+      id: 'concurrent-root',
+    })
+    ctx.current.value = concurrent.chainId
+    await flushPromises()
+
+    expect(listSpy).toHaveBeenCalledTimes(2)
+    expect(ctx.history.history.map(c => c.chainId)).toContain(concurrent.chainId)
   })
 })

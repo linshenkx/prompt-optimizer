@@ -54,9 +54,13 @@ function isValidVideoUnderstandingSource(video: unknown): boolean {
   return false;
 }
 
-function extractReplicatedVideoPrompt(content: string): string {
+export function extractReplicatedVideoPrompt(content: string): string {
   const trimmed = content.trim();
   const fenced = extractJsonFence(trimmed, { allowUnlabeled: true }).trim();
+  const hadFence = fenced !== trimmed;
+  if (!hadFence && !trimmed.startsWith('{')) {
+    return trimmed;
+  }
   const candidate = extractBalancedJson(fenced) ?? fenced;
   if (candidate.startsWith('{')) {
     try {

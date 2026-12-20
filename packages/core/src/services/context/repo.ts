@@ -126,6 +126,37 @@ export class ContextRepoImpl implements ContextRepo {
   // === 私有辅助方法 ===
 
   /**
+   * 校验文档结构、补齐缺失的 mode 字段并修正失效的 currentId。
+   */
+  private normalizeStoreDoc(rawDoc: ContextStoreDoc): { doc: ContextStoreDoc; migrated: boolean } {
+    if (!rawDoc || !rawDoc.currentId || !rawDoc.contexts || typeof rawDoc.contexts !== 'object') {
+      throw new ContextError(CONTEXT_ERROR_CODES.INVALID_STORE, 'Invalid document structure');
+    }
+
+    const availableIds = Object.keys(rawDoc.contexts);
+    if (availableIds.length === 0) {
+      throw new ContextError(CONTEXT_ERROR_CODES.INVALID_STORE, 'No contexts available');
+    }
+
+    let migrated = false;
+    const nextContexts: Record<string, ContextPackage> = {};
+    for (const [id, ctx] of Object.entries(rawDoc.contexts)) {
+      if (!ctx.mode) {
+        nextContexts[id] = { ...ctx, mode: DEFAULT_CONTEXT_MODE };
+        migrated = true;
+      } else {
+        nextContexts[id] = ctx;
+      }
+    }
+
+    const currentId = nextContexts[rawDoc.currentId] ? rawDoc.currentId : availableIds[0];
+    const doc: ContextStoreDoc = migrated || currentId !== rawDoc.currentId
+      ? { ...rawDoc, currentId, contexts: nextContexts }
+      : rawDoc;
+    return { doc, migrated };
+  }
+
+  /**
    * 获取存储文档，如果不存在则初始化
    */
   private async getStoreDoc(): Promise<ContextStoreDoc> {
@@ -149,7 +180,7 @@ export class ContextRepoImpl implements ContextRepo {
         meta: {}
       };
 
-      const doc: ContextStoreDoc = {
+      const defaultDoc: ContextStoreDoc = {
         version: CONTEXT_STORE_VERSION,
         currentId: DEFAULT_CONTEXT_CONFIG.id,
         contexts: {
@@ -157,35 +188,22 @@ export class ContextRepoImpl implements ContextRepo {
         }
       };
 
-      // 通过原子 updateData 初始化默认文档，若并发已写入则复用最新存储状态
-      let resolvedDoc: ContextStoreDoc = doc;
+      // 通过原子 updateData 初始化默认文档；若并发已写入则规范化/迁移后复用最新存储状态
+      let resolvedDoc: ContextStoreDoc = defaultDoc;
       await this.storage.updateData<ContextStoreDoc>(CONTEXT_STORE_KEY, (currentDoc) => {
         if (currentDoc && currentDoc.currentId && currentDoc.contexts && typeof currentDoc.contexts === 'object') {
-          resolvedDoc = currentDoc;
-          return currentDoc;
+          resolvedDoc = this.normalizeStoreDoc(currentDoc).doc;
+          return resolvedDoc;
         }
-        resolvedDoc = doc;
-        return doc;
+        resolvedDoc = defaultDoc;
+        return defaultDoc;
       });
       return resolvedDoc;
     }
 
     try {
-      const doc = JSON.parse(data) as ContextStoreDoc;
-
-      // 基础验证
-      if (!doc.currentId || !doc.contexts || typeof doc.contexts !== 'object') {
-        throw new ContextError(CONTEXT_ERROR_CODES.INVALID_STORE, 'Invalid document structure');
-      }
-
-      // 迁移逻辑：为旧文档的上下文补写 mode 字段
-      let migrated = false;
-      for (const ctx of Object.values(doc.contexts)) {
-        if (!ctx.mode) {
-          ctx.mode = DEFAULT_CONTEXT_MODE;
-          migrated = true;
-        }
-      }
+      const parsed = JSON.parse(data) as ContextStoreDoc;
+      const { doc, migrated } = this.normalizeStoreDoc(parsed);
 
       // 如果有迁移，通过原子 updateData 在最新文档上补写缺失的 mode 字段，避免覆盖并发写入
       if (migrated) {
@@ -193,41 +211,21 @@ export class ContextRepoImpl implements ContextRepo {
         await this.storage.updateData<ContextStoreDoc>(CONTEXT_STORE_KEY, (currentDoc) => {
           const latest = currentDoc && currentDoc.contexts && typeof currentDoc.contexts === 'object'
             ? currentDoc
-            : doc;
-          const nextContexts: Record<string, ContextPackage> = {};
-          for (const [id, ctx] of Object.entries(latest.contexts)) {
-            nextContexts[id] = ctx.mode ? ctx : { ...ctx, mode: DEFAULT_CONTEXT_MODE };
-          }
-          persistedDoc = { ...latest, contexts: nextContexts };
+            : parsed;
+          persistedDoc = this.normalizeStoreDoc(latest).doc;
           return persistedDoc;
         });
         if (process.env.NODE_ENV === 'development') {
           console.log('[ContextRepo] Migrated contexts to add mode field');
         }
-        if (!persistedDoc.contexts[persistedDoc.currentId]) {
-          const availableIds = Object.keys(persistedDoc.contexts);
-          if (availableIds.length > 0) {
-            persistedDoc.currentId = availableIds[0];
-          } else {
-            throw new ContextError(CONTEXT_ERROR_CODES.INVALID_STORE, 'No contexts available');
-          }
-        }
         return persistedDoc;
-      }
-
-      // 确保currentId对应的上下文存在
-      if (!doc.contexts[doc.currentId]) {
-        // 修复：选择第一个可用的上下文
-        const availableIds = Object.keys(doc.contexts);
-        if (availableIds.length > 0) {
-          doc.currentId = availableIds[0];
-        } else {
-          throw new ContextError(CONTEXT_ERROR_CODES.INVALID_STORE, 'No contexts available');
-        }
       }
 
       return doc;
     } catch (error) {
+      if (error instanceof ContextError) {
+        throw error;
+      }
       const details = error instanceof Error ? error.message : String(error)
       throw new ContextError(
         CONTEXT_ERROR_CODES.STORAGE_ERROR,

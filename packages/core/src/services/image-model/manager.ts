@@ -244,7 +244,7 @@ export class ImageModelManager implements IImageModelManager {
         const updated: ImageModelConfig = {
           ...data[id],
           ...updates,
-          id: data[id].id // 保护id不被更新
+          id: data[id].id || id // 保护id不被更新，同时兼容缺id旧记录
         }
 
         // 确保更新后的配置是自包含的
@@ -403,7 +403,7 @@ export class ImageModelManager implements IImageModelManager {
               ? this.ensureSelfContained({
                   ...existing,
                   ...completeConfig,
-                  id: existing.id,
+                  id: existing.id || completeConfig.id,
                 })
               : completeConfig
             this.validateConfig(merged)

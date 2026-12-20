@@ -6,6 +6,7 @@ import {
   findBalancedJsonEnd,
   parseModelJsonObject,
 } from '../../../src/utils/json-response';
+import { extractReplicatedVideoPrompt } from '../../../src/services/mcp-business/runs';
 
 describe('json-response unified extractor', () => {
   const embeddedMarkdown = ['```json', '{"message": "Hello"}', '```'].join('\n');
@@ -88,5 +89,113 @@ describe('json-response unified extractor', () => {
     expect(findBalancedJsonEnd(raw, raw.indexOf('{'))).toBe(raw.indexOf('} trailing'));
     expect(extractBalancedJson(raw)).toBe('{"prompt": "use \\"}\\" and {x}"}');
     expect(parseModelJsonObject(raw)).toEqual({ prompt: 'use "}" and {x}' });
+  });
+
+  it('does not let unmatched quotes in unlabeled non-JSON fences or single-quoted JSON swallow closing fences', () => {
+    const unlabeledBeforeJson = [
+      '```',
+      'Note with unmatched " quote',
+      '```',
+      '```json',
+      '{"score": 90, "reason": "Good"}',
+      '```',
+    ].join('\n');
+    expect(JSON.parse(extractJsonFence(unlabeledBeforeJson))).toEqual({
+      score: 90,
+      reason: 'Good',
+    });
+
+    const singleQuotedJson = [
+      '```json',
+      "{'score': 85, 'note': 'Has one \" quote'}",
+      '```',
+      'Summary: "done"',
+    ].join('\n');
+    expect(extractJsonFence(singleQuotedJson)).toBe("{'score': 85, 'note': 'Has one \" quote'}");
+  });
+
+  it('does not let a trailing backslash in prose bypass newline boundary and swallow a JSON fence', () => {
+    const response = [
+      'Path is "C:\\',
+      '```json',
+      '{"a": 1}',
+      '```',
+    ].join('\n');
+
+    expect(extractJsonFence(response)).toBe('{"a": 1}');
+    expect(parseModelJsonObject(response)).toEqual({ a: 1 });
+  });
+
+  it('keeps leading raw JSON instead of being hijacked by a trailing example fence', () => {
+    const root = {
+      variables: [{ name: 'x', value: embeddedMarkdown }],
+      summary: 'Done',
+    };
+    const response = [
+      JSON.stringify(root),
+      '',
+      'Example:',
+      '```json',
+      '{"demo": 1}',
+      '```',
+    ].join('\n');
+
+    expect(extractJsonFence(response)).toBe(response);
+    expect(parseModelJsonObject(response)).toEqual(root);
+  });
+
+  it('prefers non-empty json fences over earlier unlabeled or empty fences', () => {
+    const response = [
+      '```',
+      'Scene 1 -> Scene 2',
+      '```',
+      '```json',
+      '```',
+      '```json',
+      '{"prompt": "cat"}',
+      '```',
+    ].join('\n');
+
+    expect(extractJsonFence(response, { allowUnlabeled: true })).toBe('{"prompt": "cat"}');
+    expect(parseModelJsonObject(response)).toEqual({ prompt: 'cat' });
+  });
+
+  it('ignores stray inline fence mentions in prose before a real JSON fence', () => {
+    const response = [
+      'Use ```json blocks for structured output:',
+      '```json',
+      '{"ok": true}',
+      '```',
+    ].join('\n');
+
+    expect(extractJsonFence(response)).toBe('{"ok": true}');
+    expect(parseModelJsonObject(response)).toEqual({ ok: true });
+  });
+
+  it('keeps Error.cause non-enumerable on invalid JSON', () => {
+    let caught: unknown;
+    try {
+      parseModelJsonObject('not json at all');
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error & { cause?: unknown }).cause).toBeInstanceOf(SyntaxError);
+    expect(Object.keys(caught as object)).not.toContain('cause');
+  });
+
+  it('does not truncate plain-text video prompts containing inline JSON snippets', () => {
+    const plain = 'A cyberpunk monitor displaying {"prompt": "hello world"} in glowing green text.';
+    expect(extractReplicatedVideoPrompt(plain)).toBe(plain);
+
+    const fencedWithProse = [
+      'Here is the replicated prompt:',
+      '```json',
+      '{"prompt": "A slow dolly shot with ```code``` on screen"}',
+      '```',
+    ].join('\n');
+    expect(extractReplicatedVideoPrompt(fencedWithProse)).toBe(
+      'A slow dolly shot with ```code``` on screen'
+    );
   });
 });
