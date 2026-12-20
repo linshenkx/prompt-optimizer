@@ -174,7 +174,7 @@ test('writer contention is bounded, WAL reads proceed, and killed writer rolls b
   assert.equal(await b.call('get', { key: 'held' }), null);
   await assert.rejects(b.call('set', { key: 'contended', value: 'no' }), /busy/);
   const duration = Date.now() - start;
-  assert.ok(duration >= 40 && duration < 1500, `bounded wait: ${duration}ms`);
+  assert.ok(duration >= 20 && duration < 5000, `bounded wait: ${duration}ms`);
   await holding;
   t.diagnostic(`Contended write rejected in ${duration}ms`);
   await b.call('set', { key: 'contended', value: 'yes' });

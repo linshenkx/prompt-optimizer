@@ -339,20 +339,20 @@ describe('AnthropicAdapter', () => {
         }
       };
 
-      // Mock Anthropic SDK's stream
+      // Mock Anthropic SDK's stream using deterministic microtask ordering
+      const handlers: Record<string, ((...args: any[]) => void)[]> = {};
       const mockStream = {
         on: vi.fn((event: string, callback: any) => {
-          if (event === 'text') {
-            // Simulate streaming text content in chunks
-            setTimeout(() => callback('Hello world. '), 10);
-            setTimeout(() => callback('This is Claude.'), 20);
-          } else if (event === 'message') {
-            // Emit final message event
-            setTimeout(() => callback(finalMessage), 30);
-          }
+          (handlers[event] ||= []).push(callback);
           return mockStream;
         }),
-        finalMessage: vi.fn(() => new Promise(resolve => setTimeout(() => resolve(finalMessage), 40)))
+        finalMessage: vi.fn(async () => {
+          await Promise.resolve();
+          handlers.text?.forEach(cb => cb('Hello world. '));
+          handlers.text?.forEach(cb => cb('This is Claude.'));
+          handlers.message?.forEach(cb => cb(finalMessage));
+          return finalMessage;
+        })
       };
 
       const mockStreamFn = vi.fn().mockResolvedValue(mockStream);
@@ -368,9 +368,6 @@ describe('AnthropicAdapter', () => {
       };
 
       await adapter.sendMessageStream(mockMessages, mockConfig, callbacks);
-
-      // Wait a bit for async callbacks to complete
-      await new Promise(resolve => setTimeout(resolve, 50));
 
       expect(mockStreamFn).toHaveBeenCalledTimes(1);
       expect(callbacks.onToken).toHaveBeenCalled();
@@ -402,19 +399,20 @@ describe('AnthropicAdapter', () => {
         }
       };
 
+      const handlers: Record<string, ((...args: any[]) => void)[]> = {};
       const mockStream = {
         on: vi.fn((event: string, callback: any) => {
-          if (event === 'thinking') {
-            setTimeout(() => callback('先观察参考图。'), 5);
-          } else if (event === 'text') {
-            setTimeout(() => callback('视觉'), 10);
-            setTimeout(() => callback('分析结果'), 20);
-          } else if (event === 'message') {
-            setTimeout(() => callback(finalMessage), 30);
-          }
+          (handlers[event] ||= []).push(callback);
           return mockStream;
         }),
-        finalMessage: vi.fn(() => new Promise(resolve => setTimeout(() => resolve(finalMessage), 40)))
+        finalMessage: vi.fn(async () => {
+          await Promise.resolve();
+          handlers.thinking?.forEach(cb => cb('先观察参考图。'));
+          handlers.text?.forEach(cb => cb('视觉'));
+          handlers.text?.forEach(cb => cb('分析结果'));
+          handlers.message?.forEach(cb => cb(finalMessage));
+          return finalMessage;
+        })
       };
 
       const mockStreamFn = vi.fn().mockResolvedValue(mockStream);
@@ -444,8 +442,6 @@ describe('AnthropicAdapter', () => {
         mockConfig,
         callbacks
       );
-
-      await new Promise(resolve => setTimeout(resolve, 50));
 
       expect(mockStreamFn).toHaveBeenCalledWith(
         expect.objectContaining({

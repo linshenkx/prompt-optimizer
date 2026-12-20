@@ -96,7 +96,7 @@ const filtered = computed(() => {
     .sort((a, b) =>
       (b.manifest?.createdAt ?? b.updatedAt ?? b.id).localeCompare(
         a.manifest?.createdAt ?? a.updatedAt ?? a.id,
-      ),
+      ) || b.id.localeCompare(a.id),
     )
 })
 const pageEntries = computed(() =>

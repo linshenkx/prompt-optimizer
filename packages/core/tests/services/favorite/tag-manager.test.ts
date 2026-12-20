@@ -271,13 +271,16 @@ describe('FavoriteManager - 标签管理', () => {
       expect(affectedCount).toBe(2); // 影响了2个收藏（收藏1和收藏2）
 
       const favorites = await manager.getFavorites();
-      expect(favorites[0].tags).toContain('标签C');
-      expect(favorites[0].tags).not.toContain('标签A');
-      expect(favorites[1].tags).toContain('标签C');
-      expect(favorites[1].tags).not.toContain('标签B');
+      const fav1 = favorites.find(f => f.title === '收藏1')!;
+      const fav2 = favorites.find(f => f.title === '收藏2')!;
+      const fav3 = favorites.find(f => f.title === '收藏3')!;
+      expect(fav1.tags).toContain('标签C');
+      expect(fav1.tags).not.toContain('标签A');
+      expect(fav2.tags).toContain('标签C');
+      expect(fav2.tags).not.toContain('标签B');
 
       // 收藏3的标签C不应重复
-      expect(favorites[2].tags).toEqual(['标签C']);
+      expect(fav3.tags).toEqual(['标签C']);
     });
 
     it('应该拒绝空的源标签列表', async () => {

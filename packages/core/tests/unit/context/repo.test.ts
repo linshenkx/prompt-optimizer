@@ -205,15 +205,20 @@ describe('ContextRepo', () => {
     });
 
     it('rename() 应该更新updatedAt时间戳', async () => {
-      const before = await repo.get(DEFAULT_CONTEXT_CONFIG.id);
-      
-      // 等待一毫秒确保时间戳差异
-      await new Promise(resolve => setTimeout(resolve, 1));
-      
-      await repo.rename(DEFAULT_CONTEXT_CONFIG.id, '时间戳测试');
-      
-      const after = await repo.get(DEFAULT_CONTEXT_CONFIG.id);
-      expect(after.updatedAt > before.updatedAt).toBe(true);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+        await repo.rename(DEFAULT_CONTEXT_CONFIG.id, '基准时间');
+        const before = await repo.get(DEFAULT_CONTEXT_CONFIG.id);
+
+        vi.setSystemTime(new Date('2026-01-01T00:00:01.000Z'));
+        await repo.rename(DEFAULT_CONTEXT_CONFIG.id, '时间戳测试');
+
+        const after = await repo.get(DEFAULT_CONTEXT_CONFIG.id);
+        expect(after.updatedAt > before.updatedAt).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('save() 应该保存完整的上下文数据', async () => {

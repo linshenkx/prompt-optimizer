@@ -45,7 +45,7 @@ export function createRunArchive(runs: DesktopRunRepository, comparisons: Compar
         for (const item of page.items) if (!ids.has(item.id)) items.push(header(item))
         cursor = page.nextCursor
       } while (cursor)
-      return items.sort((left, right) => right.createdAt - left.createdAt)
+      return items.sort((left, right) => (right.createdAt - left.createdAt) || left.id.localeCompare(right.id))
     },
     async get(id: string) {
       try { return await runs.get(id) }

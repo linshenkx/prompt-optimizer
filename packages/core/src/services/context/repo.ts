@@ -292,7 +292,7 @@ export class ContextRepoImpl implements ContextRepo {
       id: ctx.id,
       title: ctx.title,
       updatedAt: ctx.updatedAt
-    })).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    })).sort((a, b) => (new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()) || a.id.localeCompare(b.id));
   }
 
   async getCurrentId(): Promise<string> {

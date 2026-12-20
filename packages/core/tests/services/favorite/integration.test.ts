@@ -51,68 +51,75 @@ describe('FavoriteManager - 集成测试', () => {
 
   describe('收藏 CRUD 完整流程', () => {
     it('应该完成完整的增删改查流程', async () => {
-      // 1. 创建分类
-      const categoryId = await manager.addCategory({
-        name: '测试分类',
-        description: '用于集成测试',
-        color: '#FF5722'
-      });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+      try {
+        // 1. 创建分类
+        const categoryId = await manager.addCategory({
+          name: '测试分类',
+          description: '用于集成测试',
+          color: '#FF5722'
+        });
 
-      // 2. 添加收藏
-      const favoriteId = await manager.addFavorite({
-        title: '测试收藏',
-        content: '测试内容',
-        tags: ['测试', '集成'],
-        category: categoryId,
-        functionMode: 'basic',
-        optimizationMode: 'system',
-        metadata: {
-          originalContent: '原始内容',
-          sourceHistoryId: 'history-001'
-        }
-      });
+        // 2. 添加收藏
+        const favoriteId = await manager.addFavorite({
+          title: '测试收藏',
+          content: '测试内容',
+          tags: ['测试', '集成'],
+          category: categoryId,
+          functionMode: 'basic',
+          optimizationMode: 'system',
+          metadata: {
+            originalContent: '原始内容',
+            sourceHistoryId: 'history-001'
+          }
+        });
 
-      expect(favoriteId).toBeTruthy();
+        expect(favoriteId).toBeTruthy();
 
-      // 3. 查询单个收藏
-      const favorite = await manager.getFavorite(favoriteId);
-      expect(favorite.id).toBe(favoriteId);
-      expect(favorite.title).toBe('测试收藏');
-      expect(favorite.tags).toEqual(['测试', '集成']);
-      expect(favorite.category).toBe(categoryId);
-      expect(favorite.functionMode).toBe('basic');
-      expect(favorite.optimizationMode).toBe('system');
-      expect(favorite.metadata?.originalContent).toBe('原始内容');
-      expect(favorite.metadata?.sourceHistoryId).toBe('history-001');
+        // 3. 查询单个收藏
+        const favorite = await manager.getFavorite(favoriteId);
+        expect(favorite.id).toBe(favoriteId);
+        expect(favorite.title).toBe('测试收藏');
+        expect(favorite.tags).toEqual(['测试', '集成']);
+        expect(favorite.category).toBe(categoryId);
+        expect(favorite.functionMode).toBe('basic');
+        expect(favorite.optimizationMode).toBe('system');
+        expect(favorite.metadata?.originalContent).toBe('原始内容');
+        expect(favorite.metadata?.sourceHistoryId).toBe('history-001');
 
-      // 4. 查询列表
-      const favorites = await manager.getFavorites();
-      expect(favorites.length).toBe(1);
-      expect(favorites[0].id).toBe(favoriteId);
+        // 4. 查询列表
+        const favorites = await manager.getFavorites();
+        expect(favorites.length).toBe(1);
+        expect(favorites[0].id).toBe(favoriteId);
 
-      // 5. 更新收藏
-      await manager.updateFavorite(favoriteId, {
-        title: '更新后的标题',
-        tags: ['测试', '集成', '更新'],
-        functionMode: 'context',
-        optimizationMode: 'user'
-      });
+        // 5. 更新收藏（推进模拟时钟，避免同毫秒抖动）
+        vi.setSystemTime(new Date('2026-01-01T00:00:01.000Z'));
+        await manager.updateFavorite(favoriteId, {
+          title: '更新后的标题',
+          tags: ['测试', '集成', '更新'],
+          functionMode: 'context',
+          optimizationMode: 'user'
+        });
 
-      const updated = await manager.getFavorite(favoriteId);
-      expect(updated.title).toBe('更新后的标题');
-      expect(updated.tags).toEqual(['测试', '集成', '更新']);
-      expect(updated.functionMode).toBe('context');
-      expect(updated.optimizationMode).toBe('user');
-      expect(updated.updatedAt).not.toBe(favorite.updatedAt);
+        const updated = await manager.getFavorite(favoriteId);
+        expect(updated.title).toBe('更新后的标题');
+        expect(updated.tags).toEqual(['测试', '集成', '更新']);
+        expect(updated.functionMode).toBe('context');
+        expect(updated.optimizationMode).toBe('user');
+        expect(updated.updatedAt).toBeGreaterThan(favorite.updatedAt);
 
-      // 6. 删除收藏
-      await manager.deleteFavorite(favoriteId);
-      const allFavorites = await manager.getFavorites();
-      expect(allFavorites.length).toBe(0);
+        // 6. 删除收藏
+        await manager.deleteFavorite(favoriteId);
+        const allFavorites = await manager.getFavorites();
+        expect(allFavorites.length).toBe(0);
 
-      // 7. 验证分类仍然存在
-      const categories = await manager.getCategories();
-      expect(categories.find(c => c.id === categoryId)).toBeDefined();
+        // 7. 验证分类仍然存在
+        const categories = await manager.getCategories();
+        expect(categories.find(c => c.id === categoryId)).toBeDefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('应该正确处理多个收藏的关联关系', async () => {

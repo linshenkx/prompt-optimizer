@@ -81,5 +81,5 @@ export const sortPromptAssetVersionsForDisplay = (
 ): PromptContentVersion[] =>
   [...versions].sort((left, right) => {
     if (right.version !== left.version) return right.version - left.version
-    return right.createdAt - left.createdAt
+    return (right.createdAt - left.createdAt) || left.id.localeCompare(right.id)
   })

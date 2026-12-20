@@ -283,7 +283,9 @@ const close = () => {
 
 
 const sortedHistory = computed(() => {
-  return props.history.slice().sort((a, b) => b.currentRecord.timestamp - a.currentRecord.timestamp)
+  return props.history.slice().sort(
+    (a, b) => (b.currentRecord.timestamp - a.currentRecord.timestamp) || a.chainId.localeCompare(b.chainId),
+  )
 })
 
 const filteredHistory = computed(() => {

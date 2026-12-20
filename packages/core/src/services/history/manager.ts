@@ -446,7 +446,7 @@ export class HistoryManager implements IHistoryManager {
     }
     
     // 按照最新记录的时间戳排序，最新的在前
-    results.sort((a, b) => b.currentRecord.timestamp - a.currentRecord.timestamp);
+    results.sort((a, b) => (b.currentRecord.timestamp - a.currentRecord.timestamp) || a.chainId.localeCompare(b.chainId));
     
     return results;
   }

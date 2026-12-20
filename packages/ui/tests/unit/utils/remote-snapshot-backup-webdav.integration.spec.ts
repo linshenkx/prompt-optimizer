@@ -404,37 +404,45 @@ describe('remote snapshot backup with real WebDAV object store', () => {
   })
 
   it('preserves assets referenced by any committed WebDAV snapshot during cleanup', async () => {
-    const first = await createRemoteSnapshotBackup({
-      objectStore,
-      dataManager: {
-        exportAllData: vi.fn(async () => JSON.stringify({ version: 1, data: { snapshot: 1 } })),
-      },
-      favoriteManager: null,
-      imageStorageService: createStorage([createImage('first-image', 'first-snapshot-image')]),
-      favoriteImageStorageService: createStorage([]),
-      sections: {
-        appData: false,
-        favorites: false,
-        imageCache: true,
-        favoriteImages: false,
-      },
-    })
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    const second = await createRemoteSnapshotBackup({
-      objectStore,
-      dataManager: {
-        exportAllData: vi.fn(async () => JSON.stringify({ version: 1, data: { snapshot: 2 } })),
-      },
-      favoriteManager: null,
-      imageStorageService: createStorage([createImage('second-image', 'second-snapshot-image')]),
-      favoriteImageStorageService: createStorage([]),
-      sections: {
-        appData: false,
-        favorites: false,
-        imageCache: true,
-        favoriteImages: false,
-      },
-    })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    let first: Awaited<ReturnType<typeof createRemoteSnapshotBackup>>
+    let second: Awaited<ReturnType<typeof createRemoteSnapshotBackup>>
+    try {
+      vi.setSystemTime(new Date('2026-05-01T00:00:01.000Z'))
+      first = await createRemoteSnapshotBackup({
+        objectStore,
+        dataManager: {
+          exportAllData: vi.fn(async () => JSON.stringify({ version: 1, data: { snapshot: 1 } })),
+        },
+        favoriteManager: null,
+        imageStorageService: createStorage([createImage('first-image', 'first-snapshot-image')]),
+        favoriteImageStorageService: createStorage([]),
+        sections: {
+          appData: false,
+          favorites: false,
+          imageCache: true,
+          favoriteImages: false,
+        },
+      })
+      vi.setSystemTime(new Date('2026-05-01T00:00:02.000Z'))
+      second = await createRemoteSnapshotBackup({
+        objectStore,
+        dataManager: {
+          exportAllData: vi.fn(async () => JSON.stringify({ version: 1, data: { snapshot: 2 } })),
+        },
+        favoriteManager: null,
+        imageStorageService: createStorage([createImage('second-image', 'second-snapshot-image')]),
+        favoriteImageStorageService: createStorage([]),
+        sections: {
+          appData: false,
+          favorites: false,
+          imageCache: true,
+          favoriteImages: false,
+        },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     const orphanPath = 'v1/assets/imageCache/old-orphan.png'
     webdav.setRemoteFile(
       'prompt-optimizer-backups',

@@ -419,19 +419,13 @@ export class FavoriteManager implements IFavoriteManager {
       const sortOrder = options.sortOrder || 'desc';
 
       favoritesList.sort((a, b) => {
-        let aValue: any = a[sortBy];
-        let bValue: any = b[sortBy];
-
-        if (sortBy === 'title') {
-          aValue = aValue.toLowerCase();
-          bValue = bValue.toLowerCase();
+        const aValue = sortBy === 'title' ? a.title.toLowerCase() : a[sortBy];
+        const bValue = sortBy === 'title' ? b.title.toLowerCase() : b[sortBy];
+        const primary = aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
+        if (primary !== 0) {
+          return sortOrder === 'asc' ? primary : -primary;
         }
-
-        if (sortOrder === 'asc') {
-          return aValue > bValue ? 1 : -1;
-        } else {
-          return aValue < bValue ? 1 : -1;
-        }
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
       });
 
       // 分页
@@ -838,7 +832,7 @@ export class FavoriteManager implements IFavoriteManager {
 
       const tagStats = Array.from(tagCounts.entries())
         .map(([tag, count]) => ({ tag, count }))
-        .sort((a, b) => b.count - a.count);
+        .sort((a, b) => (b.count - a.count) || TagTypeConverter.compareTagNames(a.tag, b.tag));
 
       return {
         totalFavorites: favorites.length,

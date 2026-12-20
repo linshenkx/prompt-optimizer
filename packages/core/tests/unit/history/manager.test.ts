@@ -42,7 +42,7 @@ describe('HistoryManager', () => {
     chainId,
     version,
     previousId,
-    timestamp: Date.now() - Math.random() * 1000,
+    timestamp: 1700000000000 + version * 1000,
     modelKey: 'test-model-key',
     modelName: 'Test Model Name',
     templateId: 'test-template-id',

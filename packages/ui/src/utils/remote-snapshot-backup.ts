@@ -542,7 +542,9 @@ export const listRemoteSnapshotBackups = async (
   if (manifests.length > 0 && snapshots.length === 0) {
     throw new UnreadableRemoteSnapshotsError()
   }
-  return snapshots.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+  return snapshots.sort(
+    (a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || b.id.localeCompare(a.id),
+  )
 }
 
 const prepareRemoteSnapshotRestore = async (

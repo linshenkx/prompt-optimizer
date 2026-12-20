@@ -282,7 +282,7 @@ const validateStructuredKey = async (
 }
 
 const sortFavoritesByUpdatedAtDesc = (favorites: FavoritePrompt[]): FavoritePrompt[] =>
-  [...favorites].sort((left, right) => right.updatedAt - left.updatedAt)
+  [...favorites].sort((left, right) => (right.updatedAt - left.updatedAt) || left.id.localeCompare(right.id))
 
 const trimFavoritesToBudget = (favorites: FavoritePrompt[]): FavoritePrompt[] => {
   const kept: FavoritePrompt[] = []

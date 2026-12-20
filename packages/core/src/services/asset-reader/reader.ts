@@ -124,7 +124,11 @@ export function createAssetReadAccess(storage: AssetReadStorage, source: AssetRe
       const description = await assetDescription(favoriteId, raw, asset, selection.expectedRevision)
       const versions = asset.versions
         .map(({ id, version, createdAt }) => ({ versionId: id, version, createdAt }))
-        .sort((a, b) => b.version - a.version || b.createdAt - a.createdAt)
+        .sort((a, b) =>
+          (b.version - a.version) ||
+          (b.createdAt - a.createdAt) ||
+          (a.versionId < b.versionId ? -1 : a.versionId > b.versionId ? 1 : 0)
+        )
       return {
         ...await page(versions, options, description.revision),
         favoriteId,

@@ -827,7 +827,7 @@ abstract class BaseRemoteObjectStore implements RemoteBackupAdapter {
         sizeBytes: entry.sizeBytes,
         updatedAt: entry.updatedAt,
       }))
-      .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+      .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || b.id.localeCompare(a.id))
   }
 
   async uploadBackup(name: string, blob: Blob): Promise<RemoteBackupEntry> {

@@ -311,13 +311,20 @@ describe('存储实现通用测试', () => {
           // 并发添加记录
           await Promise.all(records.map(record => historyManager.addRecord(record)));
 
-          // 验证所有记录都已添加
+          // 验证所有记录都已添加（并发写入顺序不保证，按集合校验）
           const allRecords = await historyManager.getRecords();
           expect(allRecords).toHaveLength(5);
+          expect(new Set(allRecords.map(record => record.id))).toEqual(
+            new Set(records.map(record => record.id))
+          );
 
-          // 验证记录按时间戳排序（最新的在前）
-          for (let i = 0; i < allRecords.length - 1; i++) {
-            expect(allRecords[i].timestamp).toBeGreaterThanOrEqual(allRecords[i + 1].timestamp);
+          // 验证 getAllChains 按时间戳降序返回（最新的在前）
+          const allChains = await historyManager.getAllChains();
+          expect(allChains).toHaveLength(5);
+          for (let i = 0; i < allChains.length - 1; i++) {
+            expect(allChains[i].currentRecord.timestamp).toBeGreaterThanOrEqual(
+              allChains[i + 1].currentRecord.timestamp
+            );
           }
         });
       });

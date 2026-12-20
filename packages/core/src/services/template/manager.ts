@@ -148,7 +148,7 @@ export class TemplateManager implements ITemplateManager {
       if (!a.isBuiltin && !b.isBuiltin) {
         const timeA = a.metadata.lastModified || 0;
         const timeB = b.metadata.lastModified || 0;
-        return timeB - timeA;
+        return (timeB - timeA) || a.id.localeCompare(b.id);
       }
 
       return 0;

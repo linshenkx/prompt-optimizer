@@ -200,4 +200,27 @@ describe('Favorite backup identity and preflight', () => {
     expect((await manager.getCategories())[0].name).toBe('Concurrent category');
     expect((await manager.getFavorite('existing')).title).toBe('Concurrent favorite');
   });
+
+  it('keeps deterministic order for equal-timestamp favorites across sort and export/import round-trips', async () => {
+    const source = setup();
+    const sameTs = 1797770903066;
+    await source.manager.importFavorites(
+      payload([
+        favorite('fav_b', 'second', { createdAt: sameTs, updatedAt: sameTs }),
+        favorite('fav_a', 'first', { createdAt: sameTs, updatedAt: sameTs }),
+      ]),
+      restore
+    );
+    expect((await source.manager.getFavorites()).map(item => item.id)).toEqual(['fav_a', 'fav_b']);
+    expect((await source.manager.getFavorites({ sortBy: 'updatedAt', sortOrder: 'asc' })).map(item => item.id)).toEqual(['fav_a', 'fav_b']);
+
+    const exported = await source.manager.exportFavorites();
+    const target = setup();
+    await target.manager.importFavorites(exported, restore);
+    const reExported = JSON.parse(await target.manager.exportFavorites());
+    const original = JSON.parse(exported);
+    delete reExported.exportDate;
+    delete original.exportDate;
+    expect(reExported).toEqual(original);
+  });
 });
