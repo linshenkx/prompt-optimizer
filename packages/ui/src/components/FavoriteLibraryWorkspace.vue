@@ -24,6 +24,7 @@
         <div v-show="!isMobile || filtersExpanded" class="favorites-manager-filters">
           <CategoryTreeSelect
             v-model="selectedCategory"
+            :categories="categories"
             :style="'width: 100%; min-width: 0;'"
             :placeholder="t('favorites.manager.allCategories')"
             show-all-option
@@ -744,7 +745,11 @@ const openPanel = (mode: WorkspaceMode, favorite?: FavoritePrompt | null) => {
 }
 
 const handleCategoryUpdated = async () => {
-  await loadCategories()
+  await Promise.all([loadCategories(), loadFavorites()])
+  if (selectedCategory.value && !categories.value.some((cat) => cat.id === selectedCategory.value)) {
+    selectedCategory.value = ''
+    handleFilterChange()
+  }
 }
 
 const handleCreateFavorite = () => {
@@ -765,7 +770,7 @@ const handleEditorSaved = async (favoriteId: string) => {
 }
 
 const handleImportCompleted = async () => {
-  await loadFavorites()
+  await Promise.all([loadFavorites(), loadCategories()])
 
   if (!selectedFavorite.value && filteredFavorites.value.length > 0) {
     selectedFavorite.value = filteredFavorites.value[0]

@@ -7,6 +7,7 @@
     :consistent-menu-width="consistentMenuWidth"
     :style="computedStyle"
     @update:value="handleValueChange"
+    @update:show="handleDropdownShow"
   >
     <template v-if="showManageButton" #action>
       <NButton
@@ -61,6 +62,8 @@ interface Props {
   showManageButton?: boolean;
   /** 自定义样式 */
   style?: string;
+  /** 可选外部分类列表；传入时与父组件共享单一数据源，避免初始化竞态与管理弹窗后不同步 */
+  categories?: FavoriteCategory[];
   /** 是否保持菜单宽度一致 */
   consistentMenuWidth?: boolean;
 }
@@ -72,6 +75,7 @@ const props = withDefaults(defineProps<Props>(), {
   showAllOption: false,
   showManageButton: true,
   style: 'min-width: 180px; max-width: 250px;',
+  categories: undefined,
   consistentMenuWidth: true
 });
 
@@ -85,19 +89,24 @@ const services = inject<Ref<AppServices | null> | null>('services', null);
 
 // 内部状态
 const internalValue = ref(props.modelValue);
-const categories = ref<FavoriteCategory[]>([]);
+const internalCategories = ref<FavoriteCategory[]>([]);
 const managerVisible = ref(false);
+
+const effectiveCategories = computed<FavoriteCategory[]>(() =>
+  props.categories !== undefined ? props.categories : internalCategories.value
+);
 
 // 计算树状分类选项
 const treeOptions = computed<TreeSelectOption[]>(() => {
   const buildTree = (parentId?: string): TreeSelectOption[] => {
-    return categories.value
-      .filter(cat => cat.parentId === parentId)
-      .map(cat => ({
-        label: cat.name,
-        key: cat.id,
-        children: buildTree(cat.id)
-      }));
+    return effectiveCategories.value
+      .filter(cat => (parentId === undefined ? !cat.parentId : cat.parentId === parentId))
+      .map(cat => {
+        const children = buildTree(cat.id);
+        return children.length > 0
+          ? { label: cat.name, key: cat.id, children }
+          : { label: cat.name, key: cat.id };
+      });
   };
 
   const tree = buildTree(undefined);
@@ -118,6 +127,10 @@ const computedStyle = computed(() => props.style);
 
 // 加载分类数据
 const loadCategories = async () => {
+  if (props.categories !== undefined) {
+    return;
+  }
+
   const servicesValue = services?.value;
   if (!servicesValue?.favoriteManager) {
     console.warn('Favorite manager is not initialized; skipping category loading.');
@@ -125,7 +138,7 @@ const loadCategories = async () => {
   }
 
   try {
-    categories.value = await servicesValue.favoriteManager.getCategories();
+    internalCategories.value = await servicesValue.favoriteManager.getCategories();
   } catch (error) {
     console.error('Failed to load categories:', error);
   }
@@ -136,6 +149,13 @@ const handleValueChange = (value: string) => {
   internalValue.value = value;
   emit('update:modelValue', value);
   emit('change', value);
+};
+
+// 非受控模式下，打开下拉时同步最新分类列表
+const handleDropdownShow = (show: boolean) => {
+  if (show && props.categories === undefined) {
+    void loadCategories();
+  }
 };
 
 // 打开分类管理器
