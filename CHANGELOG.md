@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.19.2-beta.1] - 2026-12-20
+
+- EN: Disable HTML escaping in Mustache and image reference templates (#393), unify string-aware LLM JSON/Markdown fence parsing (#406), make prompt history chain deletion atomic (#407), harden Favorite/Model/Context storage consistency and dynamic favorite stats, fix Favorites category dropdown sync and editor category visibility, and patch security dependencies with stronger core lint/guardrails. [Release notes](releases/v2.19.2-beta.1.en.md)
+- 中文：关闭 Mustache 与图像参考模板的多余 HTML 转义（#393），统一并加固含 Markdown 代码块的 LLM JSON 围栏解析（#406），将提示词历史链删除改为单次原子更新（#407），加固收藏/模型/上下文存储一致性与收藏实时统计，修复收藏夹分类下拉同步与编辑弹窗分类显示问题，并同步升级安全依赖与核心代码守卫。[版本说明](releases/v2.19.2-beta.1.zh-CN.md)
+
 ## [2.19.1] - 2026-12-16
 
 - EN: Harden access control on Vercel (`middleware.js` / `api/auth.js` full-path protection, HMAC-derived cookies, constant-time checks, same-origin & rate limiting) and Docker `/mcp` (Nginx Basic Auth, no wildcard CORS, loopback binding, DNS-rebinding/Origin checks, bounded TTL session map, and sanitized compose defaults/startup logs), while fixing UTF-8 WebDAV Basic Auth (#403), non-base64/parameterized data URL image downloads (#404), and Vercel passwords containing `=` (#399). Thanks to [Qedix by Qohere](https://qedix.qohere.ai) (`@qedix`) for responsible disclosure. [Release notes](releases/v2.19.1.en.md)
