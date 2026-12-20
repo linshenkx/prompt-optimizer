@@ -223,6 +223,15 @@ export { validateCustomModelConfig } from './utils/environment'
 
 // 导出IPC序列化工具
 export { safeSerializeForIPC, debugIPCSerializability, safeSerializeArgs } from './utils/ipc-serialization'
+export {
+  extractCodeFences,
+  extractJsonFence,
+  findBalancedJsonEnd,
+  extractBalancedJson,
+  parseModelJsonObject,
+  isPlainObject,
+} from './utils/json-response'
+export type { CodeFenceBlock, ExtractJsonFenceOptions } from './utils/json-response'
 export { applyPatchOperationsToText } from './utils/patch-plan'
 export * from './utils/prompt-variables'
 export { VARIABLE_VALIDATION, getVariableNameValidationError, isReservedVariableName } from './utils/variable-validation'

@@ -23,7 +23,7 @@ import {
   VariableValueGenerationExecutionError,
 } from './errors';
 import { jsonrepair } from 'jsonrepair';
-import { extractVariableJson } from '../shared/variable-response';
+import { extractJsonFence } from '../../utils/json-response';
 import { toErrorWithCode } from '../../utils/error';
 
 /**
@@ -168,7 +168,7 @@ export class VariableValueGenerationService implements IVariableValueGenerationS
     const textContent = typeof content === 'string' ? content : content.content;
 
     // 1. 尝试提取 JSON 代码块
-    const jsonText = extractVariableJson(textContent);
+    const jsonText = extractJsonFence(textContent);
 
     try {
       // 2. 使用 jsonrepair 修复可能的格式问题

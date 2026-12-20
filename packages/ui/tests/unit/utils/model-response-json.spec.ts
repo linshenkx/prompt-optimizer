@@ -11,4 +11,19 @@ describe('parseModelJsonObject', () => {
     const raw = 'Result: {"prompt": "use \\"}\\" and {x}"} done'
     expect(parseModelJsonObject(raw)).toEqual({ prompt: 'use "}" and {x}' })
   })
+
+  it('keeps backtick code fences inside fenced JSON string values', () => {
+    const snippet = ['```json', '{"a": 1}', '```'].join('\n')
+    const raw = [
+      'Here is the extracted prompt:',
+      '```json',
+      JSON.stringify({ prompt: `Explain ${snippet}`, style: 'clean' }),
+      '```',
+      'Note: replace {placeholder} before running.',
+    ].join('\n')
+    expect(parseModelJsonObject(raw)).toEqual({
+      prompt: `Explain ${snippet}`,
+      style: 'clean',
+    })
+  })
 })

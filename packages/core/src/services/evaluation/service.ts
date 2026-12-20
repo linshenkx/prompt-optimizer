@@ -56,6 +56,7 @@ import {
   EvaluationParseError,
 } from './errors';
 import { jsonrepair } from 'jsonrepair';
+import { extractCodeFences } from '../../utils/json-response';
 
 type ComparePromptLanguage = 'zh' | 'en';
 
@@ -2990,10 +2991,9 @@ export class EvaluationService implements IEvaluationService {
   private extractJsonCandidates(content: string): string[] {
     const candidates: string[] = [];
 
-    // 1) 优先提取所有 fenced code block（不限语言），只挑看起来像 JSON 的块。
-    const fencedRegex = /```[a-zA-Z0-9_-]*\s*([\s\S]*?)\s*```/g;
-    for (const match of content.matchAll(fencedRegex)) {
-      const block = (match[1] ?? '').trim();
+    // 1) 优先提取所有 fenced code block（不限语言，跳过 JSON 字符串内反引号），只挑看起来像 JSON 的块。
+    for (const fence of extractCodeFences(content)) {
+      const block = fence.content.trim();
       if (!block) continue;
       const head = block.slice(0, 200);
       if (block.startsWith('{') || block.startsWith('[') || /["']score["']\s*:/.test(head)) {

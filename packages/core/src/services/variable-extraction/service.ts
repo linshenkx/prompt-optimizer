@@ -22,7 +22,7 @@ import {
   VariableExtractionError,
 } from './errors';
 import { jsonrepair } from 'jsonrepair';
-import { extractVariableJson } from '../shared/variable-response';
+import { extractJsonFence } from '../../utils/json-response';
 import { toErrorWithCode } from '../../utils/error';
 
 /**
@@ -159,7 +159,7 @@ export class VariableExtractionService implements IVariableExtractionService {
    */
   private parseExtractionResult(content: string): VariableExtractionResponse {
     // 1. 尝试提取 JSON 代码块
-    const jsonText = extractVariableJson(content);
+    const jsonText = extractJsonFence(content);
 
     try {
       // 2. 使用 jsonrepair 修复可能的格式问题
