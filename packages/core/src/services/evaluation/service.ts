@@ -3327,7 +3327,7 @@ export class EvaluationService implements IEvaluationService {
 
       // 纯数字 + /100
       /(\d{1,3})\s*\/\s*100/,
-      /(\d{1,3})\s*[分点](?:\s*[（(]满分100[)）])?/,
+      /(\d{1,3})\s*[分点](?=$|[\s\p{P}])/u,
     ];
 
     let overall: number | null = null;

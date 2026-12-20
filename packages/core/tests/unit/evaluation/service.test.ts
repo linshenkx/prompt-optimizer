@@ -495,5 +495,27 @@ describe('EvaluationService', () => {
       const res = await evaluationService.evaluate(baseRequest)
       expect(res.score.overall).toBe(85)
     })
+
+    it.each([
+      '采用 100 分制，缺少待评估的输出，无法打分。',
+      '没有可评估的内容，以下是 3 点建议。',
+      '还需 5 分钟，暂时无法评分。',
+    ])('does not infer a score from Chinese prose: %s', async (content) => {
+      mockLLMService.sendMessage.mockResolvedValueOnce(content)
+
+      await expect(evaluationService.evaluate(baseRequest)).rejects.toThrow(
+        /no valid score JSON or recognizable overall score/
+      )
+    })
+
+    it.each(['85 分（满分100）', '按 100 分制，最终得分为 85 分。', '85点'])(
+      'finds a standalone score in %s',
+      async (content) => {
+        mockLLMService.sendMessage.mockResolvedValueOnce(content)
+
+        const res = await evaluationService.evaluate(baseRequest)
+        expect(res.score.overall).toBe(85)
+      }
+    )
   })
 })
