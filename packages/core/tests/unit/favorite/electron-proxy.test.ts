@@ -16,18 +16,18 @@ describe('FavoriteManagerElectronProxy', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
-    delete (globalThis as typeof globalThis & { window?: unknown }).window
+    Reflect.deleteProperty(globalThis, 'window')
   })
 
   it('serializes favorite payloads before sending them over Electron IPC', async () => {
     const addFavorite = vi.fn().mockResolvedValue('favorite-1')
-    ;(globalThis as typeof globalThis & { window?: unknown }).window = {
+    vi.stubGlobal('window', {
       electronAPI: {
         favoriteManager: {
           addFavorite,
         },
       },
-    }
+    })
 
     const nonCloneableMetadata = {
       media: {

@@ -316,7 +316,7 @@ export class SiliconFlowImageAdapter extends AbstractImageProviderAdapter {
     const url = this.resolveEndpointUrl(config, endpoint)
     const response = await fetch(url, options)
     if (!response.ok) {
-      let bodyText = ''
+      let bodyText: string
       try {
         bodyText = await response.text()
       } catch {

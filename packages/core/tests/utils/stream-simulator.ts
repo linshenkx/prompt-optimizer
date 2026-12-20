@@ -131,7 +131,7 @@ export class StreamSimulator {
    */
   toReadableStream(): ReadableStream<StreamChunk> {
     return new ReadableStream({
-      async start(controller) {
+      start: async (controller) => {
         try {
           for await (const chunk of this.generate()) {
             controller.enqueue(chunk)

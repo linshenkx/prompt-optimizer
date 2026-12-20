@@ -14,18 +14,22 @@ test('root lint includes isolated UI consumer checks plus existing package lint/
   const rootPackage = readJson('package.json')
 
   assert.equal(typeof rootPackage.scripts?.lint, 'string')
+  assert.match(rootPackage.scripts.lint, /\blint:core\b/)
   assert.match(rootPackage.scripts.lint, /\blint:ui\b/)
   assert.match(rootPackage.scripts.lint, /\btypecheck:ui\b/)
   assert.match(rootPackage.scripts.lint, /\blint:mcp-server\b/)
   assert.match(rootPackage.scripts.lint, /\btypecheck:core\b/)
+  assert.match(rootPackage.scripts.lint, /\btypecheck:core:tests\b/)
   assert.match(rootPackage.scripts.lint, /\btypecheck:mcp-server\b/)
   assert.match(rootPackage.scripts.lint, /\bbuild:ui-types\b/)
   assert.match(rootPackage.scripts.lint, /\btypecheck:web\b/)
   assert.match(rootPackage.scripts.lint, /\btypecheck:extension\b/)
+  assert.equal(typeof rootPackage.scripts?.['lint:core'], 'string')
   assert.equal(typeof rootPackage.scripts?.['lint:ui'], 'string')
   assert.equal(typeof rootPackage.scripts?.['typecheck:ui'], 'string')
   assert.equal(typeof rootPackage.scripts?.['lint:mcp-server'], 'string')
   assert.equal(typeof rootPackage.scripts?.['typecheck:core'], 'string')
+  assert.equal(typeof rootPackage.scripts?.['typecheck:core:tests'], 'string')
   assert.equal(typeof rootPackage.scripts?.['typecheck:mcp-server'], 'string')
   assert.equal(typeof rootPackage.scripts?.['build:ui-types'], 'string')
   assert.equal(typeof rootPackage.scripts?.['typecheck:web'], 'string')
@@ -36,11 +40,13 @@ test('repo gate includes Docker PWA and docs build-context regressions', () => {
   const { scripts } = readJson('package.json')
   const repoCommand = scripts['test:repo'].split(/\s+/)
   for (const spec of [
+    'scripts/check-architecture-guardrails.test.mjs',
     'scripts/docker-pwa.test.mjs',
     'scripts/docker-docs-context.test.mjs',
   ]) {
     assert.ok(repoCommand.includes(spec), `Missing repo gate regression: ${spec}`)
   }
+  assert.match(scripts['test:repo'], /\bpnpm check:architecture\b/)
 })
 
 test('daily gate includes Web/PWA unit tests alongside existing repo, core and UI checks', () => {
@@ -62,6 +68,9 @@ test('core gate includes deterministic storage, IPC, saved model and compare reg
   for (const spec of [
     'tests/unit/utils/vcr.spec.ts',
     'tests/unit/utils/llm-mock-service.spec.ts',
+    'tests/unit/utils/json-response.test.ts',
+    'tests/unit/storage/atomic-writes.test.ts',
+    'tests/unit/variable-value-generation/variable-response.test.ts',
     'tests/unit/preference/read-snapshot.test.ts',
     'tests/unit/preference/compare-and-set.test.ts',
     'tests/unit/preference/indexeddb-compare-and-set.test.ts',

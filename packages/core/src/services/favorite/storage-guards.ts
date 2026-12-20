@@ -178,7 +178,7 @@ export const normalizeFavoriteRecord = (
 
   assertFavoriteMetadataHasNoInlineImages(nextMetadata)
 
-  let functionMode: FavoritePrompt['functionMode'] = isFunctionMode(raw.functionMode)
+  const functionMode: FavoritePrompt['functionMode'] = isFunctionMode(raw.functionMode)
     ? raw.functionMode
     : 'basic'
   let optimizationMode: FavoritePrompt['optimizationMode'] = isOptimizationMode(

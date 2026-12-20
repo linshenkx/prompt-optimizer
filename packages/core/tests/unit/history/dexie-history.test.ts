@@ -45,6 +45,7 @@ describe('HistoryManager with DexieStorageProvider', () => {
       originalPrompt: 'Original',
       optimizedPrompt: 'v1',
       type: 'optimize',
+      timestamp: 1,
       modelKey: 'openai',
       templateId: 'tpl-1',
     });
@@ -73,6 +74,7 @@ describe('HistoryManager with DexieStorageProvider', () => {
       originalPrompt: 'Original',
       optimizedPrompt: 'v1',
       type: 'optimize',
+      timestamp: 1,
       modelKey: 'openai',
       templateId: 'tpl-1',
     });
@@ -118,6 +120,7 @@ describe('HistoryManager with DexieStorageProvider', () => {
       originalPrompt: 'Original A',
       optimizedPrompt: 'v1 A',
       type: 'optimize',
+      timestamp: 1,
       modelKey: 'openai',
       templateId: 'tpl-1',
     });
@@ -126,6 +129,7 @@ describe('HistoryManager with DexieStorageProvider', () => {
       originalPrompt: 'Original B',
       optimizedPrompt: 'v1 B',
       type: 'optimize',
+      timestamp: 2,
       modelKey: 'openai',
       templateId: 'tpl-1',
     });
@@ -163,6 +167,7 @@ describe('HistoryManager with DexieStorageProvider', () => {
       originalPrompt: 'Original A',
       optimizedPrompt: 'A v1',
       type: 'optimize',
+      timestamp: 1,
       modelKey: 'openai',
       templateId: 'tpl-1',
     });
@@ -171,6 +176,7 @@ describe('HistoryManager with DexieStorageProvider', () => {
       originalPrompt: 'Original B',
       optimizedPrompt: 'B v1',
       type: 'optimize',
+      timestamp: 2,
       modelKey: 'openai',
       templateId: 'tpl-1',
     });
@@ -217,6 +223,7 @@ describe('HistoryManager with DexieStorageProvider', () => {
       originalPrompt: 'Original C',
       optimizedPrompt: 'C v1',
       type: 'optimize',
+      timestamp: 3,
       modelKey: 'openai',
       templateId: 'tpl-1',
     });

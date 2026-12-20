@@ -140,12 +140,16 @@ import { template as evaluation_image_multiimage_prompt_only } from './evaluatio
 import { template as evaluation_image_multiimage_prompt_only_en } from './evaluation/image/multiimage/evaluation-prompt-only_en';
 
 // 变量提取模板
-import { variableExtractionTemplate } from './variable-extraction';
-import { variableExtractionTemplateEn } from './variable-extraction';
+import {
+  variableExtractionTemplate,
+  variableExtractionTemplateEn,
+} from './variable-extraction';
 
 // 变量值生成模板
-import { variableValueGenerationTemplate } from './variable-value-generation';
-import { variableValueGenerationTemplateEn } from './variable-value-generation';
+import {
+  variableValueGenerationTemplate,
+  variableValueGenerationTemplateEn,
+} from './variable-value-generation';
 // 基于评估结果的智能改写模板
 import { template as evaluation_rewrite_basic_system } from './evaluation-rewrite/basic-system';
 import { template as evaluation_rewrite_basic_system_en } from './evaluation-rewrite/basic-system_en';
@@ -162,10 +166,14 @@ import { template as evaluation_structured_compare_pair_judge_en } from './evalu
 import { template as evaluation_structured_compare_synthesis } from './evaluation-structured-compare/synthesis';
 import { template as evaluation_structured_compare_synthesis_en } from './evaluation-structured-compare/synthesis_en';
 
-import { imagePromptCompositionTemplate } from './image-prompt-composition';
-import { imagePromptCompositionTemplateEn } from './image-prompt-composition';
-import { imagePromptMigrationTemplate } from './image-prompt-migration';
-import { imagePromptMigrationTemplateEn } from './image-prompt-migration';
+import {
+  imagePromptCompositionTemplate,
+  imagePromptCompositionTemplateEn,
+} from './image-prompt-composition';
+import {
+  imagePromptMigrationTemplate,
+  imagePromptMigrationTemplateEn,
+} from './image-prompt-migration';
 import { template as videoPromptCompositionTemplate } from './video-prompt-composition/composition';
 import { template as videoPromptCompositionTemplateEn } from './video-prompt-composition/composition_en';
 

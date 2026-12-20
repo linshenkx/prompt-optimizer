@@ -1276,7 +1276,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     }
 
     let content = choice.message.content || ''
-    let reasoning = ''
+    let reasoning: string
 
     // 处理推理内容（如果存在）
     // SiliconFlow 等提供商在 choice.message 中并列提供 reasoning_content 字段

@@ -155,6 +155,7 @@ const isValidSettingKey = (key: string): boolean => {
     UI_SETTINGS_KEYS.includes(normalizedKey as any) &&
     normalizedKey.length <= 50 &&
     normalizedKey.length > 0 &&
+    // eslint-disable-next-line no-control-regex
     !/[<>"\\'&\x00-\x1f\x7f-\x9f]/.test(normalizedKey)
   ); // 排除危险字符和控制字符
 };
@@ -166,6 +167,7 @@ const isValidSettingValue = (value: any): value is string => {
   return (
     typeof value === "string" &&
     value.length <= 1000 && // 限制值的长度
+    // eslint-disable-next-line no-control-regex
     !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(value)
   ); // 排除控制字符
 };

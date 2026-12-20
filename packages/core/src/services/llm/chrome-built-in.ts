@@ -110,7 +110,6 @@ export const CHROME_BUILT_IN_DEFAULT_LANGUAGE_OPTIONS: ChromeLanguageModelLangua
 declare global {
   // Chrome Prompt API is browser-provided and absent in most non-Chrome runtimes.
   // Keep the declaration narrow to the API surface this app actually uses.
-  // eslint-disable-next-line no-var
   var LanguageModel: ChromeLanguageModelGlobal | undefined
 }
 

@@ -29,7 +29,6 @@ export interface TemplateContext {
   conversationMessages?: any[]; // 带元数据的消息数组（用于模板循环）
   selectedMessage?: any; // 选中消息的详细信息（用于模板显示）
   // Allow additional properties for template flexibility
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [key: string]: any;
 }
 

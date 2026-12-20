@@ -5,8 +5,7 @@
  */
 
 import type { ILLMService, Message, StreamHandlers } from '../llm/types';
-import type { IModelManager } from '../model/types';
-import type { TextModelConfig } from '../model/types';
+import type { IModelManager, TextModelConfig } from '../model/types';
 import type { ITemplateManager, Template } from '../template/types';
 import { TemplateProcessor, type TemplateContext } from '../template/processor';
 import type { IImageStorageService } from '../image/types';
@@ -485,7 +484,7 @@ export class EvaluationService implements IEvaluationService {
         }
         break;
 
-      case 'compare':
+      case 'compare': {
         if (!request.target?.workspacePrompt?.trim()) {
           throw new EvaluationValidationError('Workspace prompt must not be empty.');
         }
@@ -531,6 +530,7 @@ export class EvaluationService implements IEvaluationService {
           }
         }
         break;
+      }
 
       case 'prompt-only':
         if (!request.target?.workspacePrompt?.trim()) {

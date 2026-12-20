@@ -7,10 +7,9 @@ import {
   ToolDefinition,
 } from "./types";
 import { Message, StreamHandlers, ILLMService } from "../llm/types";
-import { PromptRecord } from "../history/types";
+import { PromptRecord, IHistoryManager } from "../history/types";
 import { IModelManager } from "../model/types";
 import { ITemplateManager } from "../template/types";
-import { IHistoryManager } from "../history/types";
 import type { IImageUnderstandingService } from "../image-understanding/types";
 import type { ImageInputRef } from "../image/types";
 import {

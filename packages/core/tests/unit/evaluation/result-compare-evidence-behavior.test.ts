@@ -176,6 +176,10 @@ class CapturingEvaluationLLM implements ILLMService {
   async fetchModelList(_provider: string, _customConfig?: any): Promise<ModelOption[]> {
     return []
   }
+
+  async sendVideoUnderstanding(): Promise<never> {
+    throw new Error('CapturingEvaluationLLM.sendVideoUnderstanding is not used in this test')
+  }
 }
 
 const createService = (

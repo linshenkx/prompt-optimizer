@@ -197,6 +197,7 @@ describe('rewrite-from-evaluation', () => {
             stopRecommendation: 'continue',
           },
           compareInsights: {
+            pairHighlights: [],
             learnableSignals: ['结构信号'],
             overfitWarnings: ['样例拟合风险'],
             conflictSignals: ['sampleOverfitRiskVisible'],
@@ -239,6 +240,7 @@ describe('rewrite-from-evaluation', () => {
             stopRecommendation: 'continue',
           },
           compareInsights: {
+            pairHighlights: [],
             conflictSignals: ['sampleOverfitRiskVisible'],
           },
         },
@@ -271,6 +273,7 @@ describe('rewrite-from-evaluation', () => {
             stopRecommendation: 'review',
           },
           compareInsights: {
+            pairHighlights: [],
             conflictSignals: ['sampleOverfitRiskVisible'],
           },
         },
@@ -303,6 +306,7 @@ describe('rewrite-from-evaluation', () => {
             stopRecommendation: 'review',
           },
           compareInsights: {
+            pairHighlights: [],
             conflictSignals: [
               'improvementUnstableAcrossReplicas',
               'sampleOverfitRiskVisible',

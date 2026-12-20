@@ -52,11 +52,11 @@ describe('FavoriteManager - 扩展功能', () => {
   describe('addFavorite - functionMode 验证', () => {
     it('应该拒绝缺少 functionMode 的收藏', async () => {
       await expect(
+        // @ts-expect-error 故意省略 functionMode 测试验证
         manager.addFavorite({
           title: '测试',
           content: '内容',
           tags: [],
-          // @ts-expect-error 故意省略 functionMode 测试验证
           optimizationMode: 'system'
         })
       ).rejects.toThrow(FavoriteValidationError);
@@ -670,9 +670,9 @@ describe('FavoriteManager - 扩展功能', () => {
   describe('分类管理 - reorderCategories', () => {
     it('应该能重新排序分类', async () => {
       // 创建测试分类
-      const cat1Id = await manager.addCategory({ name: '分类1', color: '#ff0000' });
-      const cat2Id = await manager.addCategory({ name: '分类2', color: '#00ff00' });
-      const cat3Id = await manager.addCategory({ name: '分类3', color: '#0000ff' });
+      const cat1Id = await manager.addCategory({ name: '分类1', color: '#ff0000', sortOrder: 0 });
+      const cat2Id = await manager.addCategory({ name: '分类2', color: '#00ff00', sortOrder: 1 });
+      const cat3Id = await manager.addCategory({ name: '分类3', color: '#0000ff', sortOrder: 2 });
 
       // 重新排序：3, 1, 2
       await manager.reorderCategories([cat3Id, cat1Id, cat2Id]);
@@ -693,7 +693,7 @@ describe('FavoriteManager - 扩展功能', () => {
     });
 
     it('应该过滤不存在的分类ID', async () => {
-      const cat1Id = await manager.addCategory({ name: '分类1', color: '#ff0000' });
+      const cat1Id = await manager.addCategory({ name: '分类1', color: '#ff0000', sortOrder: 0 });
 
       // 包含不存在的ID
       await manager.reorderCategories(['non-existent', cat1Id]);
@@ -712,7 +712,7 @@ describe('FavoriteManager - 扩展功能', () => {
 
   describe('分类管理 - getCategoryUsage', () => {
     it('应该返回分类的使用次数', async () => {
-      const catId = await manager.addCategory({ name: '测试分类', color: '#ff0000' });
+      const catId = await manager.addCategory({ name: '测试分类', color: '#ff0000', sortOrder: 0 });
 
       // 添加3个收藏使用该分类
       await manager.addFavorite({
@@ -747,7 +747,7 @@ describe('FavoriteManager - 扩展功能', () => {
     });
 
     it('应该返回0对于未使用的分类', async () => {
-      const catId = await manager.addCategory({ name: '未使用分类', color: '#ff0000' });
+      const catId = await manager.addCategory({ name: '未使用分类', color: '#ff0000', sortOrder: 0 });
 
       const usage = await manager.getCategoryUsage(catId);
       expect(usage).toBe(0);
@@ -759,8 +759,8 @@ describe('FavoriteManager - 扩展功能', () => {
     });
 
     it('不同分类应该独立计数', async () => {
-      const cat1Id = await manager.addCategory({ name: '分类1', color: '#ff0000' });
-      const cat2Id = await manager.addCategory({ name: '分类2', color: '#00ff00' });
+      const cat1Id = await manager.addCategory({ name: '分类1', color: '#ff0000', sortOrder: 0 });
+      const cat2Id = await manager.addCategory({ name: '分类2', color: '#00ff00', sortOrder: 1 });
 
       // 分类1: 2个收藏
       await manager.addFavorite({
@@ -801,7 +801,7 @@ describe('FavoriteManager - 扩展功能', () => {
 
   describe('分类管理 - deleteCategory', () => {
     it('删除分类时应清空收藏的分类字段并返回受影响数量', async () => {
-      const catId = await manager.addCategory({ name: '测试分类', color: '#ff0000' });
+      const catId = await manager.addCategory({ name: '测试分类', color: '#ff0000', sortOrder: 0 });
 
       // 添加2个使用该分类的收藏
       const fav1Id = await manager.addFavorite({
@@ -840,7 +840,7 @@ describe('FavoriteManager - 扩展功能', () => {
     });
 
     it('删除空分类应该返回0', async () => {
-      const catId = await manager.addCategory({ name: '空分类', color: '#ff0000' });
+      const catId = await manager.addCategory({ name: '空分类', color: '#ff0000', sortOrder: 0 });
 
       const affectedCount = await manager.deleteCategory(catId);
 
@@ -895,7 +895,7 @@ describe('FavoriteManager - 扩展功能', () => {
 
     it('已有分类时不应重复创建', async () => {
       // 先手动创建一个分类
-      await manager.addCategory({ name: 'Existing', color: '#000000' });
+      await manager.addCategory({ name: 'Existing', color: '#000000', sortOrder: 0 });
 
       // 调用 ensureDefaultCategories 不应创建新分类
       await manager.ensureDefaultCategories([

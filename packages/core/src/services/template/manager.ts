@@ -1,8 +1,7 @@
-import { ITemplateManager, Template, TemplateType } from './types';
+import { ITemplateManager, Template, TemplateType, templateSchema } from './types';
 import { IStorageProvider } from '../storage/types';
 import { StaticLoader } from './static-loader';
 import { TemplateError, TemplateValidationError, TemplateStorageError } from './errors';
-import { templateSchema } from './types';
 import { BuiltinTemplateLanguage, ITemplateLanguageService } from './languageService';
 import { CORE_SERVICE_KEYS } from '../../constants/storage-keys';
 import { ImportExportError } from '../../interfaces/import-export';
