@@ -6,6 +6,7 @@ import {
   findBalancedJsonEnd,
   parseModelJsonObject,
 } from '../../../src/utils/json-response';
+import { parseStructuredJson } from '../../../src/utils/structured-llm';
 import { extractReplicatedVideoPrompt } from '../../../src/services/mcp-business/runs';
 
 describe('json-response unified extractor', () => {
@@ -140,8 +141,67 @@ describe('json-response unified extractor', () => {
       '```',
     ].join('\n');
 
-    expect(extractJsonFence(response)).toBe(response);
+    expect(extractJsonFence(response)).toBe(JSON.stringify(root));
+    expect(parseStructuredJson(response)).toEqual(root);
     expect(parseModelJsonObject(response)).toEqual(root);
+  });
+
+  it('does not mistake non-JSON bracket/brace prefixes like [Analysis] or {Step 1} for leading JSON', () => {
+    const withBracketTag = [
+      '[分析]',
+      '```json',
+      '{"variables": [], "summary": "OK"}',
+      '```',
+    ].join('\n');
+    expect(extractJsonFence(withBracketTag)).toBe('{"variables": [], "summary": "OK"}');
+    expect(parseStructuredJson(withBracketTag)).toEqual({ variables: [], summary: 'OK' });
+    expect(parseModelJsonObject(withBracketTag)).toEqual({ variables: [], summary: 'OK' });
+
+    const withBraceTag = [
+      '{Step 1} Output:',
+      '```json',
+      '{"prompt": "a cat"}',
+      '```',
+    ].join('\n');
+    expect(extractJsonFence(withBraceTag)).toBe('{"prompt": "a cat"}');
+    expect(parseModelJsonObject(withBraceTag)).toEqual({ prompt: 'a cat' });
+
+    const withNumericTag = [
+      '[1]',
+      '```json',
+      '{"variables": [], "summary": "Numbered"}',
+      '```',
+    ].join('\n');
+    expect(extractJsonFence(withNumericTag)).toBe('{"variables": [], "summary": "Numbered"}');
+  });
+
+  it('extracts multi-line fences opened after prose on the same line and ignores inline backticks in earlier non-JSON fences', () => {
+    const midLineOpen = [
+      '输出如下：```json',
+      '{"variables": [], "summary": "OK"}',
+      '```',
+    ].join('\n');
+    expect(extractJsonFence(midLineOpen)).toBe('{"variables": [], "summary": "OK"}');
+
+    const inlineTicksInEarlierFence = [
+      '```markdown',
+      'Use inline ```code``` here.',
+      '```',
+      '```json',
+      '{"variables": [], "summary": "AfterMarkdown"}',
+      '```',
+    ].join('\n');
+    expect(extractJsonFence(inlineTicksInEarlierFence)).toBe(
+      '{"variables": [], "summary": "AfterMarkdown"}'
+    );
+
+    const trailingBackslashInUnclosedJsonString = [
+      '```json',
+      '{"path": "C:\\',
+      '```',
+      'Summary: "done"',
+    ].join('\n');
+    expect(extractJsonFence(trailingBackslashInUnclosedJsonString)).toBe('{"path": "C:\\');
   });
 
   it('prefers non-empty json fences over earlier unlabeled or empty fences', () => {
@@ -187,6 +247,9 @@ describe('json-response unified extractor', () => {
   it('does not truncate plain-text video prompts containing inline JSON snippets', () => {
     const plain = 'A cyberpunk monitor displaying {"prompt": "hello world"} in glowing green text.';
     expect(extractReplicatedVideoPrompt(plain)).toBe(plain);
+
+    const unlabeledFencedPlain = ['```', plain, '```'].join('\n');
+    expect(extractReplicatedVideoPrompt(unlabeledFencedPlain)).toBe(unlabeledFencedPlain);
 
     const fencedWithProse = [
       'Here is the replicated prompt:',

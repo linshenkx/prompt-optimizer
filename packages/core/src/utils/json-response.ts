@@ -39,6 +39,12 @@ function isAtLineStart(text: string, index: number): boolean {
   return true;
 }
 
+function isOnlyHorizontalWhitespaceToEol(text: string, start: number): boolean {
+  let i = start;
+  while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++;
+  return i >= text.length || text[i] === '\n' || text[i] === '\r';
+}
+
 /**
  * 检查从 lineStart 起是否为独立的行首闭合围栏（允许前导与尾随水平空白）。
  */
@@ -47,9 +53,7 @@ function isStandaloneClosingFenceLine(text: string, lineStart: number, minTicks:
   while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++;
   const ticks = countBackticks(text, i);
   if (ticks < minTicks) return false;
-  i += ticks;
-  while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++;
-  return i >= text.length || text[i] === '\n' || text[i] === '\r';
+  return isOnlyHorizontalWhitespaceToEol(text, i + ticks);
 }
 
 /**
@@ -92,7 +96,11 @@ function scanQuotedStringEnd(
     const ch = text[i];
     if (ch === '\\') {
       const next = text[i + 1];
-      if (stopAtNewline && (next === '\n' || next === '\r')) return -1;
+      if (next === '\n' || next === '\r') {
+        if (stopAtNewline) return -1;
+        // 不跳过换行符本身，确保下一轮迭代能执行行首闭合围栏检测
+        continue;
+      }
       i++;
       continue;
     }
@@ -143,8 +151,36 @@ export function findBalancedJsonEnd(text: string, start: number): number {
   return -1;
 }
 
+function isValidOrRepairableLeadingJson(slice: string, hasTrailingContent: boolean): boolean {
+  try {
+    const parsed: unknown = JSON.parse(slice);
+    if (isPlainObject(parsed)) return true;
+    if (Array.isArray(parsed)) {
+      // 顶层数组若后面紧跟其他内容（如 `[1]\n```json\n{...}\n``` `），仅当数组本身含结构化对象/围栏时视作响应主体
+      if (!hasTrailingContent) return true;
+      return slice.includes('{') || slice.includes('```');
+    }
+    return false;
+  } catch {
+    // 允许带轻度语法错误（如尾随逗号）的顶层 JSON 对象，但拒绝 `[Analysis]` / `[分析]` / `{Step 1}` 等非 JSON 标签
+    if (slice.startsWith('{')) {
+      const afterBrace = slice.slice(1).trimStart();
+      if (!afterBrace.startsWith('"')) return false;
+      const keyEnd = scanQuotedStringEnd(afterBrace, 0, true);
+      if (keyEnd < 0) return false;
+      return afterBrace.slice(keyEnd + 1).trimStart().startsWith(':');
+    }
+    if (slice.startsWith('[')) {
+      const afterBracket = slice.slice(1).trimStart();
+      return afterBracket.startsWith('{') || (!hasTrailingContent && (afterBracket.startsWith('[') || afterBracket.startsWith('"')));
+    }
+    return false;
+  }
+}
+
 /**
- * 若文本去掉前导空白后直接以完整的顶层 JSON 对象或数组开头，返回其 `[start, end]` 闭区间。
+ * 若文本去掉前导空白后直接以合法（或仅含轻度语法错误的）顶层 JSON 对象/数组开头，返回其 `[start, end]` 闭区间。
+ * 拒绝 `[Analysis]`、`[分析]`、`{Step 1}` 等非 JSON 标签前缀，避免误跳过后续 ` ```json ` 围栏。
  */
 function findLeadingBalancedJsonRange(text: string): [number, number] | null {
   let start = 0;
@@ -152,7 +188,10 @@ function findLeadingBalancedJsonRange(text: string): [number, number] | null {
   if (start >= text.length) return null;
   if (text[start] !== '{' && text[start] !== '[') return null;
   const end = findBalancedJsonEnd(text, start);
-  return end >= 0 ? [start, end] : null;
+  if (end < 0) return null;
+  const slice = text.slice(start, end + 1);
+  const hasTrailingContent = text.slice(end + 1).trim().length > 0;
+  return isValidOrRepairableLeadingJson(slice, hasTrailingContent) ? [start, end] : null;
 }
 
 /**
@@ -197,6 +236,7 @@ export function extractCodeFences(content: string): CodeFenceBlock[] {
     language: string;
     bodyStart: number;
     jsonLike: boolean;
+    sameLine: boolean;
   } | null = null;
 
   while (i < content.length) {
@@ -209,8 +249,8 @@ export function extractCodeFences(content: string): CodeFenceBlock[] {
         const endQuote = scanQuotedStringEnd(
           content,
           i,
-          activeFence === null,
-          activeFence?.len
+          activeFence === null || activeFence.sameLine,
+          activeFence && !activeFence.sameLine ? activeFence.len : undefined
         );
         if (endQuote >= 0) {
           i = endQuote + 1;
@@ -229,18 +269,23 @@ export function extractCodeFences(content: string): CodeFenceBlock[] {
           while (langEnd < content.length && isLanguageChar(content[langEnd])) {
             langEnd++;
           }
-          if (isAtLineStart(content, i) || hasSameLineClosingFence(content, langEnd, tickCount)) {
+          const opensAtEol = isOnlyHorizontalWhitespaceToEol(content, langEnd);
+          const sameLine = !opensAtEol && hasSameLineClosingFence(content, langEnd, tickCount);
+          if (isAtLineStart(content, i) || opensAtEol || sameLine) {
             const language = content.slice(i + tickCount, langEnd).toLowerCase();
             const firstBodyChar = firstNonWhitespaceChar(content, langEnd);
             const jsonLike =
               language === 'json' ||
               (language === '' && (firstBodyChar === '{' || firstBodyChar === '['));
-            activeFence = { len: tickCount, language, bodyStart: langEnd, jsonLike };
+            activeFence = { len: tickCount, language, bodyStart: langEnd, jsonLike, sameLine };
             i = langEnd;
             continue;
           }
         }
-      } else if (tickCount >= activeFence.len) {
+      } else if (
+        tickCount >= activeFence.len &&
+        (activeFence.sameLine || (isAtLineStart(content, i) && isOnlyHorizontalWhitespaceToEol(content, i + tickCount)))
+      ) {
         blocks.push({
           language: activeFence.language,
           content: content.slice(activeFence.bodyStart, i).trim(),
@@ -261,15 +306,16 @@ export function extractCodeFences(content: string): CodeFenceBlock[] {
 
 /**
  * 提取首个非空 JSON 代码块内容；
- * - 若响应本身直接以完整的顶层 JSON 开头，则保留原始内容不被尾部说明用示例围栏劫持；
+ * - 若响应本身直接以完整的顶层 JSON 开头，则精确返回该顶层 JSON 切片，避免被尾部说明文字或示例围栏干扰；
  * - 若不存在符合条件的非空围栏，返回原始内容。
  */
 export function extractJsonFence(
   content: string,
   options: ExtractJsonFenceOptions = {}
 ): string {
-  if (findLeadingBalancedJsonRange(content)) {
-    return content;
+  const leadingJson = findLeadingBalancedJsonRange(content);
+  if (leadingJson) {
+    return content.slice(leadingJson[0], leadingJson[1] + 1);
   }
 
   const { allowUnlabeled = false } = options;

@@ -57,21 +57,18 @@ function isValidVideoUnderstandingSource(video: unknown): boolean {
 export function extractReplicatedVideoPrompt(content: string): string {
   const trimmed = content.trim();
   const fenced = extractJsonFence(trimmed, { allowUnlabeled: true }).trim();
-  const hadFence = fenced !== trimmed;
-  if (!hadFence && !trimmed.startsWith('{')) {
+  if (!fenced.startsWith('{')) {
     return trimmed;
   }
   const candidate = extractBalancedJson(fenced) ?? fenced;
-  if (candidate.startsWith('{')) {
+  try {
+    const parsed = JSON.parse(candidate) as { prompt?: unknown };
+    if (typeof parsed?.prompt === 'string' && parsed.prompt.trim()) return parsed.prompt.trim();
+  } catch {
     try {
-      const parsed = JSON.parse(candidate) as { prompt?: unknown };
+      const parsed = JSON.parse(jsonrepair(candidate)) as { prompt?: unknown };
       if (typeof parsed?.prompt === 'string' && parsed.prompt.trim()) return parsed.prompt.trim();
-    } catch {
-      try {
-        const parsed = JSON.parse(jsonrepair(candidate)) as { prompt?: unknown };
-        if (typeof parsed?.prompt === 'string' && parsed.prompt.trim()) return parsed.prompt.trim();
-      } catch { /* Fall back to raw trimmed response text. */ }
-    }
+    } catch { /* Fall back to raw trimmed response text. */ }
   }
   return trimmed;
 }

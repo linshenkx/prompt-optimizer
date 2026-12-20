@@ -198,6 +198,23 @@ describe('atomic storage writes and multi-key rollback', () => {
       expect((await manager.getCategories()).map((c) => c.name)).toEqual(['Cat 1', 'Cat 2', 'Cat 3']);
     });
 
+    it('skips write transaction in ensureDefaultCategories when categories already exist without init flag', async () => {
+      const storage = new MemoryStorageProvider();
+      await storage.setItem(
+        'favorite_categories',
+        JSON.stringify([{ id: 'restored-1', name: 'Restored', sortOrder: 0, createdAt: 1 }])
+      );
+      const manager = new FavoriteManager(storage);
+      const updateSpy = vi.spyOn(storage, 'updateData');
+
+      await manager.ensureDefaultCategories([
+        { name: 'Default 1', description: 'd1', color: '#111' },
+      ]);
+
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect((await manager.getCategories()).map((c) => c.name)).toEqual(['Restored']);
+    });
+
     it('increments useCount in a single updateData call', async () => {
       const storage = new MemoryStorageProvider();
       const manager = new FavoriteManager(storage);

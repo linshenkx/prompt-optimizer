@@ -222,6 +222,7 @@
       @edit="handleEditFavorite"
       @delete="handleDeleteFavorite"
       @favorite-updated="handleFavoriteDetailUpdated"
+      @category-updated="handleCategoryUpdated"
       @saved="handleEditorSaved"
       @imported="handleImportCompleted"
     />
@@ -761,7 +762,7 @@ const openImportPanel = () => {
 }
 
 const handleEditorSaved = async (favoriteId: string) => {
-  await loadFavorites()
+  await Promise.all([loadFavorites(), loadCategories()])
   const updatedFavorite = favorites.value.find((favorite) => favorite.id === favoriteId) || null
   selectedFavorite.value = updatedFavorite
   workspaceMode.value = 'detail'

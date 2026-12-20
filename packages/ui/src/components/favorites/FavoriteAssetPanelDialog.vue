@@ -30,6 +30,7 @@
         :favorite="favorite || undefined"
         @cancel="close"
         @saved="handleSaved"
+        @category-updated="$emit('category-updated')"
       />
 
       <FavoriteEditorForm
@@ -39,6 +40,7 @@
         mode="create"
         @cancel="close"
         @saved="handleSaved"
+        @category-updated="$emit('category-updated')"
       />
 
       <FavoriteImportPanel
@@ -83,6 +85,7 @@ const emit = defineEmits<{
   'edit': [favorite: FavoritePrompt]
   'delete': [favorite: FavoritePrompt]
   'favorite-updated': [favoriteId: string]
+  'category-updated': []
   'saved': [favoriteId: string]
   'imported': []
 }>()

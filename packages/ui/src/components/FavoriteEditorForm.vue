@@ -56,6 +56,7 @@
                       v-model="formData.category"
                       :placeholder="t('favorites.dialog.categoryPlaceholder')"
                       :show-all-option="false"
+                      @category-updated="emit('category-updated')"
                     />
                   </NFormItem>
                 </NGridItem>
@@ -484,6 +485,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   'cancel': []
   'saved': [favoriteId: string]
+  'category-updated': []
 }>()
 
 type FavoriteReproducibilityExamplePreviews = {
