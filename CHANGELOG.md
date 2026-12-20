@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.19.2] - 2026-12-20
+
+- EN: Integrate native window controls into the desktop app header with live theme sync and fullscreen recovery, disable HTML escaping in Mustache and image reference templates (#393), unify string-aware LLM JSON/Markdown fence parsing (#406), stop Chinese evaluation fallback from misreading prose units like "100 分制" as scores (#408), make prompt history chain deletion atomic (#407), harden Favorite/Model/Context storage consistency and dynamic favorite stats, fix Favorites category dropdown sync and editor category visibility, and patch security dependencies with stronger core guardrails. [Release notes](releases/v2.19.2.en.md)
+- 中文：桌面端新增一体化标题栏并支持深浅主题实时同步与全屏恢复，关闭 Mustache 与图像参考模板的多余 HTML 转义（#393），统一并加固含 Markdown 代码块的 LLM JSON 围栏解析（#406），修复中文评估文本降级解析将「100 分制」误当满分的问题（#408），将提示词历史链删除改为单次原子更新（#407），加固收藏/模型/上下文存储一致性与收藏实时统计，修复收藏夹分类下拉同步与编辑弹窗分类显示问题，并同步升级安全依赖与核心代码守卫。[版本说明](releases/v2.19.2.zh-CN.md)
+
 ## [2.19.2-beta.1] - 2026-12-20
 
 - EN: Disable HTML escaping in Mustache and image reference templates (#393), unify string-aware LLM JSON/Markdown fence parsing (#406), make prompt history chain deletion atomic (#407), harden Favorite/Model/Context storage consistency and dynamic favorite stats, fix Favorites category dropdown sync and editor category visibility, and patch security dependencies with stronger core lint/guardrails. [Release notes](releases/v2.19.2-beta.1.en.md)
