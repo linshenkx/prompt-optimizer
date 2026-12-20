@@ -10,7 +10,10 @@ import type { IStorageProvider } from '../../../src/services/storage/types';
 import { FavoriteManager } from '../../../src/services/favorite/manager';
 import { FavoriteCategoryNotFoundError } from '../../../src/services/favorite/errors';
 import { createModelManager } from '../../../src/services/model/manager';
+import type { TextModelConfig } from '../../../src/services/model/types';
+import { TextAdapterRegistry } from '../../../src/services/llm/adapters/registry';
 import { createImageModelManager } from '../../../src/services/image-model/manager';
+import { getDefaultImageModels } from '../../../src/services/image-model/defaults';
 import { createImageAdapterRegistry } from '../../../src/services/image/adapters/registry';
 import { createContextRepo } from '../../../src/services/context/repo';
 import { CONTEXT_STORE_KEY } from '../../../src/services/context/constants';
@@ -220,14 +223,25 @@ describe('atomic storage writes and multi-key rollback', () => {
   describe('ModelManager.importData & ImageModelManager.importData', () => {
     it('imports multiple text models in a single storage update', async () => {
       const storage = new MemoryStorageProvider();
+      const registry = new TextAdapterRegistry();
       const manager = createModelManager(storage);
       await manager.ensureInitialized();
 
-      const existing = await manager.getAllModels();
-      const base = existing.find((m) => m.providerMeta && m.modelMeta) ?? existing[0];
-      expect(base).toBeDefined();
+      const adapter = registry.getAdapter('openai');
+      const base: TextModelConfig = {
+        id: 'base-atomic',
+        name: 'Base Atomic',
+        enabled: true,
+        providerMeta: adapter.getProvider(),
+        modelMeta: adapter.buildDefaultModel('gpt-4o-mini'),
+        connectionConfig: {
+          apiKey: 'test-key',
+          baseURL: 'https://api.example.com/v1',
+        },
+        paramOverrides: {},
+      };
 
-      const imported = [
+      const imported: TextModelConfig[] = [
         { ...base, id: 'custom-atomic-1', name: 'Atomic 1', enabled: true },
         { ...base, id: 'custom-atomic-2', name: 'Atomic 2', enabled: false },
       ];
@@ -246,8 +260,7 @@ describe('atomic storage writes and multi-key rollback', () => {
       const manager = createImageModelManager(storage, registry);
       await manager.ensureInitialized();
 
-      const existing = await manager.getAllConfigs();
-      const base = existing[0];
+      const base = getDefaultImageModels(registry, () => '')['image-seedream'];
       expect(base).toBeDefined();
 
       const imported = [
@@ -269,7 +282,8 @@ describe('atomic storage writes and multi-key rollback', () => {
       const manager = createImageModelManager(storage, registry);
       await manager.ensureInitialized();
 
-      const base = (await manager.getAllConfigs())[0];
+      const base = getDefaultImageModels(registry, () => '')['image-seedream'];
+      expect(base).toBeDefined();
       const legacyWithoutId = { ...base, id: undefined } as unknown as typeof base;
       await storage.setItem(
         CORE_SERVICE_KEYS.IMAGE_MODELS,
