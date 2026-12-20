@@ -50,7 +50,7 @@
                   </NFormItem>
                 </NGridItem>
 
-                <NGridItem v-show="!isCompact || metadataExpanded" :span="isCompact ? 2 : 1">
+                <NGridItem v-if="!isCompact || metadataExpanded" :span="isCompact ? 2 : 1">
                   <NFormItem :show-feedback="!isCompact" :label="t('favorites.dialog.categoryLabel')">
                     <CategoryTreeSelect
                       v-model="formData.category"
