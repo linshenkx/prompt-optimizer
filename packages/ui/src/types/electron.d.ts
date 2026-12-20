@@ -29,12 +29,30 @@ interface ElectronResponse<T = unknown> {
   error?: string | ElectronErrorPayload
 }
 
+interface DesktopWindowChromeThemePayload {
+  selectedThemeId?: string
+  themeId: string
+  isDark: boolean
+  backgroundColor?: string
+  surfaceColor?: string
+  symbolColor?: string
+}
+
+interface DesktopWindowChromeAPI {
+  integratedTitleBar: boolean
+  platform: string
+  overlayHeight?: number
+  onFullscreenChange?(handler: (isFullscreen: boolean) => void): () => void
+}
+
 // 应用相关API
 interface AppAPI {
   onWorkspaceSaveRequest?(save: () => Promise<boolean>): () => void
   getVersion(): Promise<string>
   /** Sync UI locale to Electron main process (for localized native menus, etc.) */
   setLocale(locale: string): Promise<void>
+  /** Sync UI theme to Electron main process (for nativeTheme and titleBarOverlay) */
+  setTheme?(theme: DesktopWindowChromeThemePayload): Promise<void>
   getPath(name: string): Promise<string>
   quit(): Promise<void>
 }
@@ -232,6 +250,7 @@ export interface ChatGPTSubscriptionStatus {
 }
 
 interface ElectronAPI {
+  windowChrome?: DesktopWindowChromeAPI
   chatgptSubscription?: {
     status(): Promise<ChatGPTSubscriptionStatus>
     connect(newAccount?: boolean): Promise<ChatGPTSubscriptionStatus>
@@ -320,6 +339,8 @@ interface DownloadResult {
 // 导出类型（可选，用于其他文件引用）
 export type {
   ElectronResponse,
+  DesktopWindowChromeThemePayload,
+  DesktopWindowChromeAPI,
   AppAPI,
   UpdaterAPI,
   ShellAPI,

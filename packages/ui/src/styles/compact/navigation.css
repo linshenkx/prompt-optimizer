@@ -386,3 +386,31 @@
   }
 
 }
+
+html[data-desktop-titlebar="integrated"] .compact-header .compact-navigation {
+  box-sizing: border-box;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+html[data-desktop-titlebar="integrated"] .compact-header .compact-navigation :where(
+  button,
+  a,
+  .n-button,
+  #compact-workspace-tools
+) {
+  -webkit-app-region: no-drag;
+}
+
+html[data-desktop-titlebar="integrated"] .workspace-compact .compact-mode-button {
+  flex: 0 1 auto;
+  margin-right: auto;
+}
+
+html[data-desktop-titlebar="integrated"]:not([data-desktop-platform="darwin"]):not([data-desktop-fullscreen="true"]) .compact-header .compact-navigation {
+  padding-right: max(150px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 12px));
+}
+
+html[data-desktop-titlebar="integrated"][data-desktop-platform="darwin"]:not([data-desktop-fullscreen="true"]) .compact-header .compact-navigation {
+  padding-left: max(84px, env(titlebar-area-x, 84px));
+}

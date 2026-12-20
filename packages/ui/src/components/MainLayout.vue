@@ -342,4 +342,106 @@ const openBrandWebsite = async () => {
     padding-left: var(--ui-space-2);
   }
 }
+
+/* Desktop Electron integrated titlebar (titleBarStyle: 'hidden' + titleBarOverlay / traffic lights) */
+html[data-desktop-titlebar="integrated"] .theme-header.nav-header-enhanced {
+  box-sizing: border-box;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+html[data-desktop-titlebar="integrated"] .theme-header.nav-header-enhanced :where(
+  .brand-link,
+  .core-navigation,
+  .nav-actions > *,
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  .n-button,
+  .n-badge
+) {
+  -webkit-app-region: no-drag;
+}
+
+html[data-desktop-titlebar="integrated"]:not([data-desktop-platform="darwin"]):not([data-desktop-fullscreen="true"]) .theme-header.nav-header-enhanced {
+  padding-right: max(148px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 10px));
+}
+
+html[data-desktop-titlebar="integrated"][data-desktop-platform="darwin"]:not([data-desktop-fullscreen="true"]) .theme-header.nav-header-enhanced {
+  padding-left: max(84px, env(titlebar-area-x, 84px));
+}
+
+@media (max-width: 1420px) {
+  html[data-desktop-titlebar="integrated"] .nav-content:lang(en) .theme-title {
+    display: none;
+  }
+}
+
+@media (max-width: 1360px) {
+  html[data-desktop-titlebar="integrated"] .theme-header.nav-header-enhanced {
+    padding-top: var(--ui-space-2);
+    padding-bottom: var(--ui-space-2);
+    padding-left: var(--ui-space-3);
+  }
+
+  html[data-desktop-titlebar="integrated"][data-desktop-platform="darwin"]:not([data-desktop-fullscreen="true"]) .theme-header.nav-header-enhanced {
+    padding-left: max(84px, env(titlebar-area-x, 84px));
+  }
+
+  html[data-desktop-titlebar="integrated"] .nav-primary {
+    max-width: calc(100% - 356px);
+  }
+
+  html[data-desktop-titlebar="integrated"] .core-navigation {
+    margin-left: var(--ui-space-2);
+    padding-left: var(--ui-space-2);
+  }
+
+  html[data-desktop-titlebar="integrated"] .app-core-nav {
+    gap: 4px;
+  }
+
+  html[data-desktop-titlebar="integrated"] .app-core-nav .nav-mode-selector .n-radio-button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions,
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .n-flex {
+    gap: 4px !important;
+  }
+
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .aux-icon-group,
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .page-destination-group,
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .modal-action-group {
+    gap: 2px;
+  }
+
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .page-destination-group {
+    padding-right: 4px;
+  }
+
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .n-divider--vertical {
+    margin: 0 2px;
+  }
+
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .nav-config-action,
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .modal-action-group,
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .page-destination-group {
+    --nav-label-display: none;
+    --nav-icon-margin: 0px;
+    --nav-action-width: 28px;
+  }
+}
+
+@media (max-width: 1120px) {
+  html[data-desktop-titlebar="integrated"]:not([data-desktop-fullscreen="true"]) .theme-title {
+    display: none;
+  }
+}
 </style>

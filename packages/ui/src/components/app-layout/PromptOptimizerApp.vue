@@ -255,6 +255,7 @@ import {
 import { RouterView } from "vue-router";
 import { setLucideProps } from '@lucide/vue';
 import { createProductResourceHandler, startDesktopResourceWorker } from '../../utils/desktop-resource-worker';
+import { initDesktopWindowChrome } from '../../utils/desktop-window-chrome';
 import { APP_ICON_DEFAULTS } from '../../config/icons';
 
 setLucideProps(APP_ICON_DEFAULTS);
@@ -2260,6 +2261,7 @@ const refreshDataBackupReminder = () => {
 }
 
 let stopDesktopSaveRequest: (() => void) | undefined
+const stopDesktopWindowChrome = initDesktopWindowChrome()
 onMounted(() => {
   stopDesktopSaveRequest = window.electronAPI?.app?.onWorkspaceSaveRequest?.(async () => {
     await nextTick()
@@ -2313,6 +2315,7 @@ onMounted(() => {
 
 // 应用卸载前清理并保存所有会话
 onBeforeUnmount(async () => {
+  stopDesktopWindowChrome()
   stopDesktopSaveRequest?.()
   window.removeEventListener('beforeunload', warnBeforeUnload);
   isAppUnmounted = true;
@@ -2370,5 +2373,15 @@ onBeforeUnmount(async () => {
     font-size: 1.2rem;
     color: var(--n-text-color);
     background-color: var(--n-body-color, var(--n-color));
+}
+
+:global(html[data-desktop-titlebar="integrated"]) .loading-container {
+    -webkit-app-region: drag;
+    user-select: none;
+}
+
+:global(html[data-desktop-titlebar="integrated"]) .loading-container :deep(button),
+:global(html[data-desktop-titlebar="integrated"]) .loading-container :deep(a) {
+    -webkit-app-region: no-drag;
 }
 </style>

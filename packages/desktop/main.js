@@ -29,7 +29,7 @@ console.info('[prompt-optimizer/runtime]', {
   electron: process.versions.electron,
 });
 
-const { app, BrowserWindow, ipcMain, shell, session, Menu, nativeImage, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, Menu, nativeImage, nativeTheme, dialog, safeStorage } = require('electron');
 const { ChatGPTSubscription } = require('./config/chatgpt-subscription');
 const { ChatGPTSessionStore } = require('./config/chatgpt-session-store');
 const { autoUpdater } = require('electron-updater');
@@ -55,6 +55,12 @@ const {
   buildAppMenuTemplate,
   getPageZoomShortcutAction,
 } = require('./config/app-menu');
+const {
+  resolveInitialThemePreference,
+  resolveThemeSyncPayload,
+  buildMainWindowChromeOptions,
+  applyWindowChromeTheme,
+} = require('./config/window-chrome');
 const {
   DEFAULT_PAGE_ZOOM_LEVEL,
   VISUAL_ZOOM_LIMITS,
@@ -110,6 +116,7 @@ const {
   CUSTOM_API_PATTERN,
   SUFFIX_PATTERN,
   MAX_SUFFIX_LENGTH,
+  GLOBAL_SETTINGS_STORAGE_KEY,
 } = require('@prompt-optimizer/core');
 const {
   openDesktopStorage,
@@ -143,6 +150,8 @@ let storageProvider; // 全局存储提供器引用，用于退出时保存数�
 // 说明：Electron 默认不会为输入框提供浏览器那种右键编辑菜单，
 // 我们在主进程中自行弹出菜单，并用该 locale 来决定菜单文案。
 let uiLocale = null;
+let currentWindowThemeSync = null;
+let nativeThemeSyncBound = false;
 
 const SUPPORTED_UI_LOCALES = new Set(['zh-CN', 'zh-TW', 'en-US']);
 
@@ -428,7 +437,46 @@ function setupPreferenceHandlers() {
   });
 }
 
-function createWindow() {
+async function resolveStartupWindowTheme() {
+  if (currentWindowThemeSync) {
+    return currentWindowThemeSync;
+  }
+
+  let rawGlobalSettings = null;
+  if (preferenceService && typeof preferenceService.get === 'function') {
+    try {
+      rawGlobalSettings = await preferenceService.get(GLOBAL_SETTINGS_STORAGE_KEY, null);
+    } catch (error) {
+      console.warn('[Main Process] Failed to read saved theme preference for startup chrome:', error);
+    }
+  }
+
+  currentWindowThemeSync = resolveInitialThemePreference(
+    rawGlobalSettings,
+    Boolean(nativeTheme?.shouldUseDarkColors),
+  );
+  return currentWindowThemeSync;
+}
+
+function bindNativeThemeAutoSync() {
+  if (nativeThemeSyncBound || !nativeTheme || typeof nativeTheme.on !== 'function') return;
+  nativeThemeSyncBound = true;
+  nativeTheme.on('updated', () => {
+    if (!currentWindowThemeSync || currentWindowThemeSync.selectedThemeId !== 'auto') return;
+    currentWindowThemeSync = resolveThemeSyncPayload(
+      { selectedThemeId: 'auto' },
+      Boolean(nativeTheme.shouldUseDarkColors),
+    );
+    applyWindowChromeTheme({
+      win: mainWindow,
+      nativeTheme,
+      platform: process.platform,
+      themeSync: currentWindowThemeSync,
+    });
+  });
+}
+
+async function createWindow() {
   // Create the browser window.
   // 根据平台选择合适的图标文件
   let iconPath;
@@ -453,16 +501,37 @@ function createWindow() {
     console.warn('[Main Process] Icon file not found:', iconPath);
   }
 
+  const initialTheme = await resolveStartupWindowTheme();
+  if (nativeTheme && typeof initialTheme.nativeThemeSource === 'string') {
+    nativeTheme.themeSource = initialTheme.nativeThemeSource;
+  }
+  bindNativeThemeAutoSync();
+
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     icon: iconPath, // 设置窗口图标
+    ...buildMainWindowChromeOptions({
+      platform: process.platform,
+      palette: initialTheme,
+    }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
     },
   });
+
+  if (process.platform !== 'darwin' && typeof mainWindow.setMenuBarVisibility === 'function') {
+    mainWindow.setMenuBarVisibility(false);
+  }
+
+  const notifyFullscreenChange = (isFullscreen) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('window-fullscreen-changed', Boolean(isFullscreen));
+  };
+  mainWindow.on('enter-full-screen', () => notifyFullscreenChange(true));
+  mainWindow.on('leave-full-screen', () => notifyFullscreenChange(false));
 
   const handlePageZoomAction = (action, targetWebContents = mainWindow?.webContents) => {
     applyPageZoomAction(targetWebContents, action);
@@ -2488,6 +2557,26 @@ function setupIPC() {
     }
   });
 
+  // UI theme sync (renderer -> main)
+  // Keeps nativeTheme, window backgroundColor, and titleBarOverlay symbols aligned with app theme.
+  ipcMain.handle('app-set-theme', (_event, payload) => {
+    try {
+      currentWindowThemeSync = resolveThemeSyncPayload(
+        payload,
+        Boolean(nativeTheme?.shouldUseDarkColors),
+      );
+      applyWindowChromeTheme({
+        win: mainWindow,
+        nativeTheme,
+        platform: process.platform,
+        themeSync: currentWindowThemeSync,
+      });
+      return createSuccessResponse(null);
+    } catch (error) {
+      return createErrorResponse(error);
+    }
+  });
+
   // 日志相关处理器
   ipcMain.handle('logs-get-paths', () => {
     try {
@@ -2541,13 +2630,13 @@ app.whenReady().then(async () => {
   // 以防止窗口中的代码在监听器准备好之前就发送IPC消息
   setupIPC();
   require('./config/desktop-resources').installDesktopResources(ipcMain, storageProvider);
-  createWindow();
+  await createWindow();
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+      void createWindow();
     }
   });
 });

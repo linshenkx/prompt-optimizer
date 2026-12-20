@@ -1261,6 +1261,28 @@ const resolveAppliedThemeId = (selectedThemeId: string): string => {
   return selectedThemeId
 }
 
+const syncDesktopWindowTheme = (
+  selectedThemeId: string,
+  appliedThemeId: string,
+  isDark: boolean
+): void => {
+  if (typeof window === 'undefined') return
+  const setTheme = window.electronAPI?.app?.setTheme
+  if (typeof setTheme !== 'function') return
+
+  const common = naiveThemeConfigs[appliedThemeId]?.themeOverrides?.common
+  void setTheme({
+    selectedThemeId,
+    themeId: appliedThemeId,
+    isDark,
+    backgroundColor: common?.bodyColor,
+    surfaceColor: common?.cardColor,
+    symbolColor: common?.textColor2,
+  }).catch((error) => {
+    console.warn('[Theme] Failed to sync desktop window chrome theme:', error)
+  })
+}
+
 const applyThemeId = (selectedThemeId: string): boolean => {
   const applied = resolveAppliedThemeId(selectedThemeId)
   if (!naiveThemeConfigs[applied]) {
@@ -1269,15 +1291,17 @@ const applyThemeId = (selectedThemeId: string): boolean => {
   }
   currentThemeId.value = applied
 
+  const isDark = naiveThemeConfigs[applied]?.naiveTheme === darkTheme
   try {
     if (typeof document !== 'undefined' && document.documentElement) {
-      const isDark = naiveThemeConfigs[applied]?.naiveTheme === darkTheme
       document.documentElement.classList.toggle('dark', Boolean(isDark))
       document.documentElement.dataset.uiTheme = applied
     }
   } catch (error) {
     console.warn('[Theme] Failed to sync DOM theme attributes:', error)
   }
+
+  syncDesktopWindowTheme(selectedThemeId, applied, Boolean(isDark))
   return true
 }
 

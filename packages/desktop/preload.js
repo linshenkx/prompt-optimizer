@@ -147,6 +147,17 @@ ipcRenderer.on('workspace-save-request', async (_event, requestId) => {
 });
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  windowChrome: {
+    integratedTitleBar: true,
+    platform: process.platform,
+    overlayHeight: 55,
+    onFullscreenChange: handler => {
+      if (typeof handler !== 'function') return () => {};
+      const listener = (_event, isFullscreen) => handler(Boolean(isFullscreen));
+      ipcRenderer.on('window-fullscreen-changed', listener);
+      return () => ipcRenderer.removeListener('window-fullscreen-changed', listener);
+    },
+  },
   chatgptSubscription: {
     status: () => invokeResult('chatgpt-subscription', 'status'),
     connect: newAccount => invokeResult('chatgpt-subscription', 'connect', newAccount === true),
@@ -1206,6 +1217,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     setLocale: async (locale) => {
       const result = await withTimeout(
         ipcRenderer.invoke('app-set-locale', locale),
+        5000
+      );
+      if (!result.success) {
+        throw createIpcError(result.error);
+      }
+    },
+
+    // Sync UI theme (renderer -> main) so nativeTheme, window background, and
+    // Windows/Linux titleBarOverlay symbols match the active app theme.
+    setTheme: async (theme) => {
+      const result = await withTimeout(
+        ipcRenderer.invoke('app-set-theme', theme),
         5000
       );
       if (!result.success) {
