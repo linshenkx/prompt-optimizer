@@ -36,11 +36,14 @@ describe('mobile text model list', () => {
     }
     compact.value = false
     await nextTick()
-    expect(wrapper.findAll('.model-config-card')).toHaveLength(2)
+    expect(wrapper.findAll('.model-config-card')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="text-model-search"] input').element).toHaveProperty('value', 'team-model-c')
     compact.value = true
     await nextTick()
     expect(wrapper.findAllComponents(Row)).toHaveLength(1)
     expect(wrapper.get('[data-testid="text-model-search"] input').element).toHaveProperty('value', 'team-model-c')
+    await wrapper.get('[data-testid="text-model-search"] input').setValue('')
+    expect(wrapper.findAllComponents(Row)).toHaveLength(2)
     wrapper.unmount()
   })
 
