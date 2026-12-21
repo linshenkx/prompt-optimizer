@@ -36,50 +36,50 @@
   --ui-duration-fast: 140ms;
   --ui-duration-base: 180ms;
 
-  /* Theme 1 — Light: Precision Paper (cool alabaster + crisp paper + airy indigo tint) */
-  --ui-bg: #f4f5f8;
-  --ui-surface: #ffffff;
-  --ui-surface-subtle: #f8f9fc;
-  --ui-surface-well: #f2f4f8;
-  --ui-surface-muted: #eef0f6;
-  --ui-surface-hover: #e7eaf2;
-  --ui-surface-active: #dfe3ee;
+  /* Theme 1 — Light: Soft Alabaster Paper (low-glare cool paper + calm slate backdrop + airy indigo tint) */
+  --ui-bg: #eaecef;
+  --ui-surface: #f5f6f9;
+  --ui-surface-subtle: #eff1f6;
+  --ui-surface-well: #e9ecf2;
+  --ui-surface-muted: #e3e6ee;
+  --ui-surface-hover: #dadfe9;
+  --ui-surface-active: #d1d7e4;
 
   /* Borders & Dividers */
-  --ui-border: #e3e6ef;
-  --ui-border-strong: #cdd3e1;
-  --ui-divider: #eceff5;
+  --ui-border: #d6dbe6;
+  --ui-border-strong: #bfc6d6;
+  --ui-divider: #e2e6ef;
 
   /* Text Hierarchy */
-  --ui-text-1: #111420;
+  --ui-text-1: #1d2331;
   --ui-text-2: #475065;
-  --ui-text-3: #5d667b;
-  --ui-text-disabled: #8f98a8;
+  --ui-text-3: #586176;
+  --ui-text-disabled: #8791a3;
 
   /* Brand & Airy Soft-Tinted Primary */
-  --ui-primary: #eef0fe;
-  --ui-primary-hover: #e2e6fd;
-  --ui-primary-pressed: #d5dbfb;
-  --ui-primary-border: #cbd1f8;
-  --ui-primary-fg: #3f35b8;
+  --ui-primary: #e4e7fb;
+  --ui-primary-hover: #d7dcf9;
+  --ui-primary-pressed: #c9d0f7;
+  --ui-primary-border: #bcc5f3;
+  --ui-primary-fg: #3b31b0;
   --ui-accent: #4c40d4;
-  --ui-accent-soft: #eef0fe;
-  --ui-accent-border: #cbd1f8;
+  --ui-accent-soft: #e4e7fb;
+  --ui-accent-border: #bcc5f3;
   --ui-focus-ring: 0 0 0 2px rgba(76, 64, 212, 0.16);
 
   /* Status (WCAG AA compliant on light surfaces) */
   --ui-success: #047857;
-  --ui-success-soft: #ecfdf3;
+  --ui-success-soft: #e4f7ee;
   --ui-warning: #a15407;
-  --ui-warning-soft: #fffbeb;
+  --ui-warning-soft: #fcf3db;
   --ui-error: #c81e1e;
-  --ui-error-soft: #fef2f2;
+  --ui-error-soft: #fceaea;
   --ui-info: #1d4ed8;
-  --ui-info-soft: #eff6ff;
+  --ui-info-soft: #e8f1fe;
 
   /* Elevation & Depth */
-  --ui-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --ui-shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.025);
+  --ui-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.50);
+  --ui-shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.045), 0 4px 12px rgba(15, 23, 42, 0.03);
   --ui-shadow-control: 0 1px 2px rgba(15, 23, 42, 0.05);
   --ui-shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.05);
   --ui-shadow-modal: 0 20px 48px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
@@ -146,72 +146,82 @@
   --ui-scrollbar-thumb-hover: rgba(255, 255, 255, 0.30);
 }
 
-/* Theme 3 — Classic: Warm Parchment (archival linen + warm paper + terracotta tint) */
+/* Theme 3 — Classic: Warm Parchment (low-glare archival linen + soft warm paper + terracotta tint) */
 :root[data-ui-theme="classic"] {
-  --ui-bg: #f1ebe0;
-  --ui-surface: #fbf8f2;
-  --ui-surface-subtle: #f5efe4;
-  --ui-surface-well: #efe8da;
-  --ui-surface-muted: #ebe2d2;
-  --ui-surface-hover: #e3d7c3;
-  --ui-surface-active: #dacbb4;
+  --ui-bg: #ebe3d5;
+  --ui-surface: #f4eee3;
+  --ui-surface-subtle: #ede6d9;
+  --ui-surface-well: #e8dfd0;
+  --ui-surface-muted: #e2d8c7;
+  --ui-surface-hover: #d9ccb8;
+  --ui-surface-active: #cfc0a9;
 
-  --ui-border: #dfd3bf;
-  --ui-border-strong: #c8b89d;
-  --ui-divider: #ebe2d3;
+  --ui-border: #d6c9b4;
+  --ui-border-strong: #c0af95;
+  --ui-divider: #e3d9c8;
 
-  --ui-text-1: #2a2118;
-  --ui-text-2: #584b3d;
-  --ui-text-3: #6d5f4e;
-  --ui-text-disabled: #9b8c79;
+  --ui-text-1: #352b21;
+  --ui-text-2: #584b3c;
+  --ui-text-3: #665847;
+  --ui-text-disabled: #958673;
 
-  --ui-primary: #f4e4d8;
-  --ui-primary-hover: #ecd5c4;
-  --ui-primary-pressed: #e3c5af;
-  --ui-primary-border: #debba2;
-  --ui-primary-fg: #8f3d1b;
-  --ui-accent: #9c441f;
-  --ui-accent-soft: #f4e4d8;
-  --ui-accent-border: #debba2;
-  --ui-focus-ring: 0 0 0 2px rgba(156, 68, 31, 0.16);
+  --ui-primary: #ecdac9;
+  --ui-primary-hover: #e3cbb5;
+  --ui-primary-pressed: #d9bba0;
+  --ui-primary-border: #d2ad8e;
+  --ui-primary-fg: #833616;
+  --ui-accent: #94401c;
+  --ui-accent-soft: #ecdac9;
+  --ui-accent-border: #d2ad8e;
+  --ui-focus-ring: 0 0 0 2px rgba(148, 64, 28, 0.16);
 
-  --ui-card-inset: inset 0 1px 0 rgba(255, 252, 245, 0.9);
-  --ui-shadow-panel: 0 1px 2px rgba(60, 42, 20, 0.045), 0 4px 12px rgba(60, 42, 20, 0.03);
+  --ui-success-soft: #e2f3ea;
+  --ui-warning-soft: #f8edd4;
+  --ui-error-soft: #f9e6e6;
+  --ui-info-soft: #e7effa;
+
+  --ui-card-inset: inset 0 1px 0 rgba(255, 250, 240, 0.45);
+  --ui-shadow-panel: 0 1px 2px rgba(60, 42, 20, 0.05), 0 4px 12px rgba(60, 42, 20, 0.035);
   --ui-scrollbar-thumb: rgba(93, 76, 58, 0.22);
   --ui-scrollbar-thumb-hover: rgba(93, 76, 58, 0.38);
 }
 
-/* Theme 4 — Blue: Nordic Cobalt (arctic mist + porcelain + crisp Swiss cobalt tint) */
+/* Theme 4 — Blue: Nordic Cobalt (low-glare arctic mist + soft porcelain + Swiss cobalt tint) */
 :root[data-ui-theme="blue"] {
-  --ui-bg: #ebf1f9;
-  --ui-surface: #fafcff;
-  --ui-surface-subtle: #f0f5fc;
-  --ui-surface-well: #e8f0fa;
-  --ui-surface-muted: #e2ecf8;
-  --ui-surface-hover: #d8e5f5;
-  --ui-surface-active: #ccddf2;
+  --ui-bg: #e2ebf6;
+  --ui-surface: #eff4fb;
+  --ui-surface-subtle: #e7eef8;
+  --ui-surface-well: #dfe9f5;
+  --ui-surface-muted: #d7e3f2;
+  --ui-surface-hover: #cddcef;
+  --ui-surface-active: #c1d3eb;
 
-  --ui-border: #cfe0f2;
-  --ui-border-strong: #b0c9e6;
-  --ui-divider: #e3edf8;
+  --ui-border: #c2d5eb;
+  --ui-border-strong: #a3bee0;
+  --ui-divider: #d7e4f3;
 
-  --ui-text-1: #0d1d36;
-  --ui-text-2: #364f71;
-  --ui-text-3: #4c6585;
-  --ui-text-disabled: #8098b5;
+  --ui-text-1: #162742;
+  --ui-text-2: #375072;
+  --ui-text-3: #476081;
+  --ui-text-disabled: #7992b0;
 
-  --ui-primary: #e3ecfe;
-  --ui-primary-hover: #d4e2fd;
-  --ui-primary-pressed: #c2d6fc;
-  --ui-primary-border: #b8cff8;
-  --ui-primary-fg: #1a49c4;
-  --ui-accent: #1e52d8;
-  --ui-accent-soft: #e3ecfe;
-  --ui-accent-border: #b8cff8;
-  --ui-focus-ring: 0 0 0 2px rgba(30, 82, 216, 0.16);
+  --ui-primary: #d7e4fc;
+  --ui-primary-hover: #c7d9fb;
+  --ui-primary-pressed: #b6cdf9;
+  --ui-primary-border: #a4c0f5;
+  --ui-primary-fg: #1642b5;
+  --ui-accent: #1d4ed8;
+  --ui-accent-soft: #d7e4fc;
+  --ui-accent-border: #a4c0f5;
+  --ui-focus-ring: 0 0 0 2px rgba(29, 78, 216, 0.16);
 
-  --ui-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --ui-shadow-panel: 0 1px 2px rgba(15, 35, 70, 0.045), 0 4px 12px rgba(15, 35, 70, 0.03);
+  --ui-success-soft: #e2f5ec;
+  --ui-warning-soft: #faf1d8;
+  --ui-error-soft: #fae8e8;
+  --ui-info-soft: #e4eefc;
+
+  --ui-card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.50);
+  --ui-shadow-panel: 0 1px 2px rgba(15, 35, 70, 0.05), 0 4px 12px rgba(15, 35, 70, 0.035);
   --ui-scrollbar-thumb: rgba(29, 95, 209, 0.20);
   --ui-scrollbar-thumb-hover: rgba(29, 95, 209, 0.36);
 }

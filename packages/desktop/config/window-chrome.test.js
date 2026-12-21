@@ -79,13 +79,13 @@ test('resolveThemeSyncPayload preserves system themeSource for auto mode and san
       selectedThemeId: 'blue',
       themeId: 'blue',
       isDark: false,
-      backgroundColor: '#ebf1f9',
-      symbolColor: '#364f71',
+      backgroundColor: '#e2ebf6',
+      symbolColor: '#375072',
     },
     true,
   );
   assert.equal(explicitLight.nativeThemeSource, 'light');
-  assert.equal(explicitLight.symbolColor, '#364f71');
+  assert.equal(explicitLight.symbolColor, '#375072');
 });
 
 test('applyWindowChromeTheme updates nativeTheme, backgroundColor, and non-mac titleBarOverlay', () => {

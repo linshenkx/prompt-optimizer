@@ -7,8 +7,8 @@ const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const THEME_WINDOW_CHROME_PALETTES = Object.freeze({
   light: Object.freeze({
     isDark: false,
-    backgroundColor: '#f4f5f8',
-    surfaceColor: '#ffffff',
+    backgroundColor: '#eaecef',
+    surfaceColor: '#f5f6f9',
     symbolColor: '#475065',
   }),
   dark: Object.freeze({
@@ -19,15 +19,15 @@ const THEME_WINDOW_CHROME_PALETTES = Object.freeze({
   }),
   classic: Object.freeze({
     isDark: false,
-    backgroundColor: '#f1ebe0',
-    surfaceColor: '#fbf8f2',
-    symbolColor: '#584b3d',
+    backgroundColor: '#ebe3d5',
+    surfaceColor: '#f4eee3',
+    symbolColor: '#584b3c',
   }),
   blue: Object.freeze({
     isDark: false,
-    backgroundColor: '#ebf1f9',
-    surfaceColor: '#fafcff',
-    symbolColor: '#364f71',
+    backgroundColor: '#e2ebf6',
+    surfaceColor: '#eff4fb',
+    symbolColor: '#375072',
   }),
   green: Object.freeze({
     isDark: true,
