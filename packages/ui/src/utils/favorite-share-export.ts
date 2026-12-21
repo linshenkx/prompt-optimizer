@@ -714,54 +714,54 @@ export const createFavoriteShareHtml = async (
   <style>
     :root {
       color-scheme: light;
-      --color-primary: #2563eb;
-      --color-accent: #d97706;
-      --color-background: #f8fafc;
-      --color-foreground: #0f172a;
-      --color-muted: #f1f5fd;
-      --color-border: #dbe7fb;
-      --color-surface: #ffffff;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --color-primary: #545bb8;
+      --color-primary-hover: #464da8;
+      --color-accent: #9b5332;
+      --color-background: #eaecef;
+      --color-foreground: #1d2331;
+      --color-foreground-muted: #556074;
+      --color-muted: #e6e9f9;
+      --color-muted-hover: #d8ddf6;
+      --color-border: #d6dbe6;
+      --color-surface: #f5f6f9;
+      --color-surface-elevated: #eff1f6;
+      --color-accent-surface: #f4eee3;
+      --color-accent-border: #d9cbb6;
+      --color-accent-foreground: #6e3a21;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", ui-sans-serif, system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--color-background); color: var(--color-foreground); }
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background:
-        linear-gradient(135deg, rgba(37, 99, 235, 0.12), transparent 34%),
-        radial-gradient(circle at 86% 12%, rgba(217, 119, 6, 0.16), transparent 26%);
-    }
-    main { position: relative; width: min(960px, 100%); margin: 0 auto; padding: 42px 20px 52px; }
+    body { margin: 0; background: var(--color-background); color: var(--color-foreground); -webkit-font-smoothing: antialiased; }
+    main { position: relative; width: min(920px, 100%); margin: 0 auto; padding: 36px 20px 52px; }
     header {
       border: 1px solid var(--color-border);
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.92);
-      padding: clamp(24px, 5vw, 48px);
+      border-radius: 10px;
+      background: var(--color-surface);
+      padding: clamp(24px, 4.5vw, 40px);
+      box-shadow: 0 1px 2px rgba(20, 26, 40, 0.04);
     }
     .eyebrow {
       display: inline-flex;
       align-items: center;
-      min-height: 32px;
-      border: 1px solid rgba(37, 99, 235, 0.24);
+      min-height: 28px;
+      border: 1px solid rgba(84, 91, 184, 0.22);
       border-radius: 999px;
       background: var(--color-muted);
-      padding: 0 12px;
+      padding: 0 11px;
       color: var(--color-primary);
-      font-size: 13px;
-      font-weight: 700;
+      font-size: 12px;
+      font-weight: 600;
     }
-    h1 { margin: 18px 0 0; max-width: 820px; font-size: clamp(32px, 7vw, 72px); line-height: 1.02; letter-spacing: 0; }
-    .meta { margin-top: 16px; color: #475569; font-size: 15px; line-height: 1.6; }
+    h1 { margin: 14px 0 0; max-width: 780px; font-size: clamp(26px, 5vw, 44px); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+    .meta { margin-top: 12px; color: var(--color-foreground-muted); font-size: 14px; line-height: 1.6; }
     .import-note {
-      margin-top: 18px;
-      border-left: 4px solid var(--color-accent);
-      background: #fff7ed;
-      padding: 12px 14px;
-      color: #7c2d12;
-      font-size: 14px;
+      margin-top: 16px;
+      border: 1px solid var(--color-accent-border);
+      border-radius: 8px;
+      background: var(--color-accent-surface);
+      padding: 11px 14px;
+      color: var(--color-accent-foreground);
+      font-size: 13.5px;
       line-height: 1.55;
     }
     .hero-media {
@@ -780,49 +780,52 @@ export const createFavoriteShareHtml = async (
       object-fit: cover;
     }
     .section {
-      margin-top: 18px;
+      margin-top: 16px;
       border: 1px solid var(--color-border);
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.94);
-      padding: clamp(18px, 3vw, 28px);
+      border-radius: 10px;
+      background: var(--color-surface);
+      padding: clamp(18px, 3vw, 26px);
+      box-shadow: 0 1px 2px rgba(20, 26, 40, 0.03);
     }
-    h2 { margin: 0 0 12px; color: var(--color-primary); font-size: 14px; font-weight: 800; letter-spacing: 0; text-transform: uppercase; }
+    h2 { margin: 0 0 12px; color: var(--color-primary); font-size: 13px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
     h3 { margin: 16px 0 8px; font-size: 16px; }
-    h4 { margin: 14px 0 8px; font-size: 13px; color: #475569; text-transform: uppercase; letter-spacing: 0; }
+    h4 { margin: 14px 0 8px; font-size: 12.5px; color: var(--color-foreground-muted); text-transform: uppercase; letter-spacing: 0.02em; }
     p, li { line-height: 1.7; }
-    .muted { color: #64748b; }
+    .muted { color: var(--color-foreground-muted); }
     .copyable-block { position: relative; }
     .copy-button {
       position: absolute;
       top: 10px;
       right: 10px;
-      min-height: 30px;
-      border: 1px solid #bfdbfe;
+      min-height: 28px;
+      border: 1px solid rgba(84, 91, 184, 0.24);
       border-radius: 6px;
-      background: #eff6ff;
-      color: #1d4ed8;
+      background: var(--color-muted);
+      color: var(--color-primary);
       padding: 0 10px;
       font: inherit;
-      font-size: 13px;
-      font-weight: 750;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
     }
-    .copy-button:hover { background: #dbeafe; }
+    .copy-button:hover { background: var(--color-muted-hover); color: var(--color-primary-hover); }
     pre {
       overflow: auto;
       white-space: pre-wrap;
       word-break: break-word;
-      border: 1px solid #c9d8f4;
-      background: #f8fbff;
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-elevated);
       border-radius: 8px;
-      padding: 16px;
-      color: #172033;
+      padding: 15px 16px;
+      color: var(--color-foreground);
+      font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13.5px;
       line-height: 1.65;
     }
     .copyable-block pre { padding-right: 78px; }
     .example {
       margin-top: 12px;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid var(--color-border);
       padding-top: 12px;
     }
     .example:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
@@ -843,19 +846,19 @@ export const createFavoriteShareHtml = async (
     }
     .example-images--input img { aspect-ratio: 4 / 3; object-fit: contain; }
     .import-guide {
-      margin-top: 18px;
-      border: 1px solid #fed7aa;
-      border-radius: 8px;
-      background: #fff7ed;
-      padding: clamp(18px, 3vw, 28px);
-      color: #7c2d12;
+      margin-top: 16px;
+      border: 1px solid var(--color-accent-border);
+      border-radius: 10px;
+      background: var(--color-accent-surface);
+      padding: clamp(18px, 3vw, 26px);
+      color: var(--color-accent-foreground);
     }
-    .import-guide h2 { color: #b45309; }
+    .import-guide h2 { color: var(--color-accent); }
     .import-guide p { margin: 8px 0 0; }
     .tags { display: flex; flex-wrap: wrap; gap: 8px; }
-    .tags span { border: 1px solid #bfdbfe; border-radius: 999px; padding: 6px 12px; background: #eff6ff; color: #1d4ed8; font-weight: 650; }
-    .tags--mode span { border-color: #fed7aa; background: #fff7ed; color: #b45309; }
-    footer { margin-top: 22px; color: #475569; font-size: 13px; line-height: 1.6; }
+    .tags span { border: 1px solid rgba(84, 91, 184, 0.22); border-radius: 999px; padding: 5px 11px; background: var(--color-muted); color: var(--color-primary); font-size: 13px; font-weight: 600; }
+    .tags--mode span { border-color: var(--color-accent-border); background: var(--color-accent-surface); color: var(--color-accent); }
+    footer { margin-top: 22px; color: var(--color-foreground-muted); font-size: 13px; line-height: 1.6; }
     @media (max-width: 520px) {
       main { padding: 20px 12px 32px; }
       header, .section { padding: 18px; }
@@ -1155,26 +1158,26 @@ export const createFavoriteSharePng = async (
 
   canvas.width = width
   canvas.height = Math.max(760, Math.ceil(height))
-  context.fillStyle = '#f8fafc'
+  context.fillStyle = '#eaecef'
   context.fillRect(0, 0, canvas.width, canvas.height)
 
-  context.fillStyle = '#dbeafe'
-  context.fillRect(0, 0, canvas.width, 18)
-  context.fillStyle = '#2563eb'
-  context.fillRect(0, 0, 280, 18)
-  context.fillStyle = '#d97706'
-  context.fillRect(280, 0, 140, 18)
+  context.fillStyle = '#d6dbe6'
+  context.fillRect(0, 0, canvas.width, 14)
+  context.fillStyle = '#545bb8'
+  context.fillRect(0, 0, 280, 14)
+  context.fillStyle = '#9b5332'
+  context.fillRect(280, 0, 140, 14)
 
   let y = padding
-  context.fillStyle = '#eff6ff'
+  context.fillStyle = '#e6e9f9'
   context.fillRect(padding, y, 328, 42)
   context.font = '700 20px sans-serif'
-  context.fillStyle = '#1d4ed8'
+  context.fillStyle = '#545bb8'
   context.fillText(labels.pngHeaderBadge, padding + 18, y + 28)
   y += 82
 
   context.font = '700 56px sans-serif'
-  context.fillStyle = '#0f172a'
+  context.fillStyle = '#1d2331'
   for (const line of titleLines) {
     context.fillText(line, padding, y)
     y += 72
@@ -1187,7 +1190,7 @@ export const createFavoriteSharePng = async (
     const imageHeight = 210
     previewImages.forEach((image, index) => {
       const x = padding + index * (imageWidth + gap)
-      context.fillStyle = '#ffffff'
+      context.fillStyle = '#f5f6f9'
       context.fillRect(x, y, imageWidth, imageHeight)
       drawImageCover(context, image, x, y, imageWidth, imageHeight)
     })
@@ -1195,15 +1198,15 @@ export const createFavoriteSharePng = async (
   }
 
   for (const block of measuredBlocks) {
-    context.fillStyle = '#ffffff'
+    context.fillStyle = '#f5f6f9'
     context.fillRect(padding, y, maxWidth, block.height)
-    context.fillStyle = block.tone === 'amber' ? '#d97706' : '#2563eb'
-    context.fillRect(padding, y, 8, block.height)
+    context.fillStyle = block.tone === 'amber' ? '#9b5332' : '#545bb8'
+    context.fillRect(padding, y, 6, block.height)
     context.font = '800 20px sans-serif'
-    context.fillStyle = block.tone === 'amber' ? '#b45309' : '#1d4ed8'
+    context.fillStyle = block.tone === 'amber' ? '#9b5332' : '#545bb8'
     context.fillText(block.label.toUpperCase(), padding + 28, y + 34)
     context.font = '400 25px sans-serif'
-    context.fillStyle = '#172033'
+    context.fillStyle = '#1d2331'
     let lineY = y + 76
     for (const line of block.lines) {
       context.fillText(line, padding + 28, lineY)
@@ -1216,7 +1219,7 @@ export const createFavoriteSharePng = async (
       const imageWidth = Math.min(180, (maxWidth - 56 - gap * (maxImageCount - 1)) / maxImageCount)
       block.images.slice(0, 3).forEach((image, index) => {
         const imageX = padding + 28 + index * (imageWidth + gap)
-        context.fillStyle = '#f8fafc'
+        context.fillStyle = '#eff1f6'
         context.fillRect(imageX, imageY, imageWidth, block.imageHeight)
         drawImageCover(context, image, imageX, imageY, imageWidth, block.imageHeight)
       })
@@ -1226,7 +1229,7 @@ export const createFavoriteSharePng = async (
 
   if (watermarkText) {
     context.font = '500 20px sans-serif'
-    context.fillStyle = '#475569'
+    context.fillStyle = '#556074'
     context.fillText(watermarkText, padding, y + 28)
   }
 

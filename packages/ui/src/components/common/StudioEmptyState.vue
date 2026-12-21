@@ -92,6 +92,7 @@ withDefaults(
   line-height: 1.4;
   color: var(--ui-text-1);
   max-width: 300px;
+  text-wrap: balance;
 }
 
 .studio-empty-state--compact .studio-empty-state__title {
@@ -104,6 +105,7 @@ withDefaults(
   line-height: 1.55;
   color: var(--ui-text-3);
   max-width: 320px;
+  text-wrap: balance;
 }
 
 .studio-empty-state--compact .studio-empty-state__description {

@@ -21,7 +21,6 @@
 </template>
 
 <script setup lang="ts">
-import { Sun, Moon, Snowflake, Palette, Leaf, Bot } from '@lucide/vue'
 import { computed, h } from 'vue'
 
 import { useI18n } from 'vue-i18n'
@@ -32,22 +31,36 @@ const { t } = useI18n()
 
 const { themeId, availableThemes, changeTheme } = useNaiveTheme()
 
-// Theme choices share Lucide geometry and retain their identifying colors.
-const themeIcons = {
-  light: { icon: Sun, color: '#a16207' },
-  dark: { icon: Moon, color: '#60a5fa' },
-  blue: { icon: Snowflake, color: '#2563eb' },
-  classic: { icon: Palette, color: '#8c5a32' },
-  green: { icon: Leaf, color: '#16a34a' },
-  purple: { icon: Bot, color: '#a855f7' },
-}
-const createThemeIcon = (id: string, isColored = false) => {
-  const theme = themeIcons[id as keyof typeof themeIcons]
-  if (!theme) return null
-  return h(theme.icon, { size: 16, color: isColored ? theme.color : 'currentColor', 'aria-hidden': true })
+// Two-tone swatches mirror each theme's surface polarity and primary accent.
+const themeSwatches = {
+  light: { surface: '#f5f6f9', accent: '#545bb8', border: '#c5cbd8' },
+  dark: { surface: '#12151e', accent: '#7c86f5', border: '#3c455d' },
+  blue: { surface: '#eff4fb', accent: '#2e5fc2', border: '#b8cae6' },
+  classic: { surface: '#f4eee3', accent: '#9b5332', border: '#d2c3ad' },
+  green: { surface: '#0e1d18', accent: '#22a67d', border: '#274d40' },
+  purple: { surface: '#141024', accent: '#8e71e8', border: '#3e3361' },
+} as const
+
+const createThemeSwatch = (id: string) => {
+  const swatch = themeSwatches[id as keyof typeof themeSwatches]
+  if (!swatch) return null
+  return h('span', {
+    'aria-hidden': 'true',
+    class: 'theme-swatch-dot',
+    style: {
+      display: 'inline-block',
+      width: '14px',
+      height: '14px',
+      borderRadius: '999px',
+      flexShrink: '0',
+      boxSizing: 'border-box',
+      border: `1px solid ${swatch.border}`,
+      background: `linear-gradient(135deg, ${swatch.surface} 0% 52%, ${swatch.accent} 52% 100%)`,
+    },
+  })
 }
 
-const currentThemeIcon = computed(() => createThemeIcon(themeId.value, true))
+const currentThemeIcon = computed(() => createThemeSwatch(themeId.value))
 
 const currentThemeLabel = computed(() => {
   return t(`theme.${themeId.value}`)
@@ -57,7 +70,7 @@ const dropdownOptions = computed<DropdownOption[]>(() => {
   return availableThemes.map(theme => ({
     key: theme.id,
     label: t(`theme.${theme.id}`),
-    icon: () => createThemeIcon(theme.id, true)
+    icon: () => createThemeSwatch(theme.id)
   }))
 })
 

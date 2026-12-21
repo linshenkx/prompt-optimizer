@@ -152,15 +152,10 @@
               :compact="isMobile"
               :description="searchKeyword ? t('favorites.manager.emptySearchResult') : t('favorites.manager.emptyDescription')"
             >
-              <template #extra>
-                <NSpace justify="center" :size="8">
-                  <NButton secondary @click="openImportPanel">
-                    {{ t('favorites.manager.import') }}
-                  </NButton>
-                  <NButton secondary @click="handleCreateFavorite">
-                    {{ t('favorites.manager.add') }}
-                  </NButton>
-                </NSpace>
+              <template v-if="isMobile && !searchKeyword && favorites.length === 0" #extra>
+                <NButton secondary size="small" @click="openImportPanel">
+                  {{ t('favorites.manager.import') }}
+                </NButton>
               </template>
             </StudioEmptyState>
           </div>
