@@ -18,6 +18,7 @@ const messages = {
     "test": "測試",
     "enable": "啟用",
     "disable": "停用",
+    "all": "全部",
     "enabled": "已啟用",
     "disabled": "已停用",
     "add": "新增",

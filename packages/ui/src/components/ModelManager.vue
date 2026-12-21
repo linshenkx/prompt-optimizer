@@ -352,7 +352,7 @@ if (typeof window !== 'undefined') {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--ui-radius-lg);
 }
 
 .model-manager-shell.model-manager-shell--desktop {

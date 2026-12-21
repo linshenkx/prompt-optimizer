@@ -20,6 +20,7 @@ const messages = {
     "test": "Test",
     "enable": "Enable",
     "disable": "Disable",
+    "all": "All",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "add": "Add",

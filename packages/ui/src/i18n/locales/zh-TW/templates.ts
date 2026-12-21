@@ -17,6 +17,16 @@ const messages = {
     "imageText2ImageTemplates": "圖像 · 文生圖範本",
     "imageImage2ImageTemplates": "圖像 · 圖生圖範本",
     "imageIterateTemplates": "圖像 · 迭代範本",
+    "sidebar": {
+      "systemOptimize": "系統提示詞",
+      "userOptimize": "使用者提示詞",
+      "iterate": "迭代優化",
+      "imageText2Image": "文生圖",
+      "imageImage2Image": "圖生圖",
+      "imageIterate": "圖像迭代",
+      "videoOptimize": "提示詞生成",
+      "videoIterate": "按回饋迭代"
+    },
     "addTemplate": "新增",
     "editTemplate": "編輯",
     "deleteTemplate": "刪除",

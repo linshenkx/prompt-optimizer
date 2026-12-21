@@ -1,6 +1,6 @@
 <template>
-  <span v-if="presentation === 'summary'" class="model-parameter-summary" :title="summary">{{ summary }}</span>
-  <div v-else class="local-model-parameters" role="group" :aria-label="t('localParameters.title')" :style="{ '--parameter-label': theme.textColor2 }">
+  <span v-if="presentation === 'summary' && summary" class="model-parameter-summary" :title="summary">{{ summary }}</span>
+  <div v-else-if="presentation !== 'summary'" class="local-model-parameters" role="group" :aria-label="t('localParameters.title')" :style="{ '--parameter-label': theme.textColor2 }">
     <small class="local-model-parameters__scope">{{ t('localParameters.scope') }}</small>
     <div v-if="hasReasoningControl" class="local-model-parameters__quick">
       <span>{{ t(effortDefinition ? 'localParameters.reasoning' : 'localParameters.thinking') }}</span>
@@ -115,18 +115,22 @@ function valueLabel(definition: UnifiedParameterDefinition, value: unknown) {
   return String(value)
 }
 const summary = computed(() => {
-  if (hasReasoningControl.value) return t('localParameters.thinking') + ' · ' + reasoningSummary.value
+  if (hasReasoningControl.value) {
+    if (thinkingDisabled.value) return ''
+    const labelText = reasoningSummary.value
+    if (labelText === t('localParameters.default') || labelText === t('localParameters.effort.none')) return ''
+    return t('localParameters.thinking') + ' · ' + labelText
+  }
   if (props.mode === 'text') {
     const definition = primaryDefinition.value
-    if (!definition) return t('localParameters.more')
-    const value = valueLabel(definition, effective.value[definition.name])
-    return `${label(definition)} · ${value}`
+    if (!definition || effective.value[definition.name] === undefined) return ''
+    return `${label(definition)} · ${valueLabel(definition, effective.value[definition.name])}`
   }
   return quickDefinitions.value.flatMap(definition => {
     const value = effective.value[definition.name]
     if (value === undefined || value === 'auto') return []
     return [definition.name === 'output_format' ? String(value).toUpperCase() : valueLabel(definition, value)]
-  }).join(' · ') || t('localParameters.more')
+  }).join(' · ')
 })
 function reasoningLabel(values: Record<string, unknown>) {
   const toggle = toggleDefinition.value
@@ -200,7 +204,11 @@ watch(() => props.modelKey, () => { advancedOpen.value = false })
 
 <style scoped>
 .local-model-parameters__scope { color: var(--local-muted, inherit); font-size: 12px; }
-.model-parameter-summary { white-space: nowrap; }
+.model-parameter-summary {
+  white-space: nowrap;
+  color: var(--ui-primary-fg);
+  font-weight: 500;
+}
 .local-model-parameters { min-width: 0; }
 .local-model-parameters__quick { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 8px; font-size: 13px; }
 .local-model-parameters__quick > span { color: var(--parameter-label); }

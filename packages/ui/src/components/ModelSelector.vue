@@ -236,7 +236,7 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
   .text-model-selector:not(.has-shared-model-name) :is(.text-model-selector__config, .text-model-selector__separator) { display: none; }
 }
 @container (max-width: 240px) {
-  .text-model-selector--small .text-model-selector__detail { display: none; }
+  .text-model-selector .text-model-selector__detail { display: none; }
 }
 @container (max-width: 360px) {
   .text-model-selector--with-detail:not(.has-shared-model-name) :is(.text-model-selector__config, .text-model-selector__separator) { display: none; }
@@ -300,9 +300,13 @@ watch(() => props.disabled, disabled => { if (disabled) open.value = false })
 .text-model-selector__detail {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 45%;
+  max-width: 38%;
   color: var(--ui-text-2);
   font-size: var(--ui-text-xs);
+}
+
+.text-model-selector__detail:empty {
+  display: none;
 }
 
 .text-model-selector__chevron,

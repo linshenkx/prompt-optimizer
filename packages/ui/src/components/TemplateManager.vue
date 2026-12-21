@@ -42,11 +42,13 @@
             quaternary
             size="small"
             class="template-category-button"
+            :aria-label="category.label"
+            :title="category.label"
             :aria-pressed="category.active ?? (currentCategory === category.value)"
             @click="currentCategory = category.value"
           >
             <template #icon><component :is="category.icon" /></template>
-            {{ category.label }}
+            {{ category.sidebarLabel || category.label }}
           </NButton>
         </div>
       </nav>
@@ -82,10 +84,10 @@
             >
               <template #header>
                 <div class="desktop-template-summary">
-                  <NText strong>{{ template.name }}</NText>
-                  <NText depth="3" class="desktop-template-description" :title="template.metadata.description">
+                  <span class="desktop-template-name">{{ template.name }}</span>
+                  <span class="desktop-template-description" :title="template.metadata.description">
                     {{ template.metadata.description || t('common.noDescription') }}
-                  </NText>
+                  </span>
                 </div>
               </template>
 
@@ -196,7 +198,7 @@
                     {{ t('template.selected') }}
                   </NTag>
                 </NSpace>
-                <NText depth="3" class="desktop-template-meta">
+                <NText v-if="!template.isBuiltin && template.metadata.lastModified" depth="3" class="desktop-template-meta">
                   {{ t('common.lastModified') }}: {{ formatDate(template.metadata.lastModified) }}
                 </NText>
               </div>
@@ -1441,6 +1443,7 @@ const close = () => {
 interface TemplateCategory {
   value: string
   label: string
+  sidebarLabel?: string
   icon: typeof CategoryTarget
   mobileOnly?: boolean
   active?: boolean
@@ -1448,25 +1451,25 @@ interface TemplateCategory {
 
 const categoryGroups = computed<{ heading: string; options: TemplateCategory[] }[]>(() => [
   { heading: 'nav.basicMode', options: [
-    { value: 'system-optimize', label: t('templateManager.optimizeTemplates'), icon: CategoryTarget },
-    { value: 'user-optimize', label: t('templateManager.userOptimizeTemplates'), icon: CategoryUser },
-    { value: props.basicSubMode === 'system' ? 'basic-system-iterate' : 'basic-user-iterate', label: t('templateManager.iterateTemplates'), icon: CategoryRefreshCw,
+    { value: 'system-optimize', label: t('templateManager.optimizeTemplates'), sidebarLabel: t('templateManager.sidebar.systemOptimize'), icon: CategoryTarget },
+    { value: 'user-optimize', label: t('templateManager.userOptimizeTemplates'), sidebarLabel: t('templateManager.sidebar.userOptimize'), icon: CategoryUser },
+    { value: props.basicSubMode === 'system' ? 'basic-system-iterate' : 'basic-user-iterate', label: t('templateManager.iterateTemplates'), sidebarLabel: t('templateManager.sidebar.iterate'), icon: CategoryRefreshCw,
       active: currentCategory.value === 'basic-system-iterate' || currentCategory.value === 'basic-user-iterate' },
   ] },
   { heading: 'nav.contextMode', options: [
-    { value: 'context-system-optimize', label: t('templateManager.optimizeTemplatesContext'), icon: CategoryTarget },
-    { value: 'context-user-optimize', label: t('templateManager.userOptimizeTemplatesContext'), icon: CategoryUser },
-    { value: 'context-iterate', label: t('templateManager.iterateTemplatesContext'), icon: CategoryRefreshCw },
+    { value: 'context-system-optimize', label: t('templateManager.optimizeTemplatesContext'), sidebarLabel: t('templateManager.sidebar.systemOptimize'), icon: CategoryTarget },
+    { value: 'context-user-optimize', label: t('templateManager.userOptimizeTemplatesContext'), sidebarLabel: t('templateManager.sidebar.userOptimize'), icon: CategoryUser },
+    { value: 'context-iterate', label: t('templateManager.iterateTemplatesContext'), sidebarLabel: t('templateManager.sidebar.iterate'), icon: CategoryRefreshCw },
   ] },
   { heading: 'nav.imageMode', options: [
-    { value: 'image-text2image-optimize', label: t('templateManager.imageText2ImageTemplates'), icon: CategoryImage },
-    { value: 'image-image2image-optimize', label: t('templateManager.imageImage2ImageTemplates'), icon: CategoryCamera },
+    { value: 'image-text2image-optimize', label: t('templateManager.imageText2ImageTemplates'), sidebarLabel: t('templateManager.sidebar.imageText2Image'), icon: CategoryImage },
+    { value: 'image-image2image-optimize', label: t('templateManager.imageImage2ImageTemplates'), sidebarLabel: t('templateManager.sidebar.imageImage2Image'), icon: CategoryCamera },
     { value: 'image-multiimage-optimize', label: t('imageMode.multiimage'), icon: CategoryImage, mobileOnly: true },
-    { value: 'image-iterate', label: t('templateManager.imageIterateTemplates'), icon: CategoryRefreshCw },
+    { value: 'image-iterate', label: t('templateManager.imageIterateTemplates'), sidebarLabel: t('templateManager.sidebar.imageIterate'), icon: CategoryRefreshCw },
   ] },
   { heading: 'nav.videoMode', options: [
-    { value: 'video-optimize', label: t('templateManager.videoOptimizeTemplates'), icon: CategoryVideo },
-    { value: 'video-iterate', label: t('templateManager.videoIterateTemplates'), icon: CategoryRefreshCw },
+    { value: 'video-optimize', label: t('templateManager.videoOptimizeTemplates'), sidebarLabel: t('templateManager.sidebar.videoOptimize'), icon: CategoryVideo },
+    { value: 'video-iterate', label: t('templateManager.videoIterateTemplates'), sidebarLabel: t('templateManager.sidebar.videoIterate'), icon: CategoryRefreshCw },
   ] },
 ])
 const mobileCategoryOptions = computed(() => categoryGroups.value.flatMap(group =>
@@ -1596,10 +1599,15 @@ const mobileFilteredTemplates = computed(() => {
 
 .desktop-template-summary {
   display: grid;
-  gap: 2px;
-  font-size: var(--ui-text-base);
-  line-height: 1.4;
+  gap: 3px;
   overflow-wrap: anywhere;
+}
+
+.desktop-template-name {
+  color: var(--ui-text-1);
+  font-size: var(--ui-text-md);
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .desktop-template-description {
@@ -1609,7 +1617,8 @@ const mobileFilteredTemplates = computed(() => {
   -webkit-box-orient: vertical;
   color: var(--ui-text-2);
   font-size: var(--ui-text-sm);
-  line-height: 1.4;
+  font-weight: 400;
+  line-height: 1.45;
 }
 
 .desktop-template-details {

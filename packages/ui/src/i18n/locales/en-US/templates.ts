@@ -17,6 +17,16 @@ const messages = {
     "imageText2ImageTemplates": "Image · Text-to-Image Templates",
     "imageImage2ImageTemplates": "Image · Image-to-Image Templates",
     "imageIterateTemplates": "Image · Iterate Templates",
+    "sidebar": {
+      "systemOptimize": "System Prompt",
+      "userOptimize": "User Prompt",
+      "iterate": "Iteration",
+      "imageText2Image": "Text-to-Image",
+      "imageImage2Image": "Image-to-Image",
+      "imageIterate": "Image Iteration",
+      "videoOptimize": "Prompt Generation",
+      "videoIterate": "Revision"
+    },
     "addTemplate": "Add",
     "editTemplate": "Edit",
     "deleteTemplate": "Delete",
