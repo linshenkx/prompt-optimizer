@@ -74,7 +74,8 @@ test('replicates a URL or file in the selected template language and keeps only 
   await submit.click()
   await expect(brief).toHaveValue(englishBrief)
 
-  await page.getByTestId('header-modal-actions').getByRole('button', { name: /Templates/ }).click()
+  await page.getByTestId('header-tools-menu-trigger').click()
+  await page.getByTestId('header-tools-templates').click()
   const language = page.getByTitle('Switch built-in template language')
   await expect(language).toHaveText('English')
   await language.click()

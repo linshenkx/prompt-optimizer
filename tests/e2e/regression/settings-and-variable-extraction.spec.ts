@@ -9,7 +9,8 @@ async function openDataManager(page: Page, compact: boolean) {
     await page.getByTestId('compact-global-menu').click()
     await page.getByTestId('compact-menu-data').click()
   } else {
-    await page.getByTestId('header-modal-actions').getByRole('button', { name: /Data Manager|数据管理/ }).click()
+    await page.getByTestId('header-tools-menu-trigger').click()
+    await page.getByTestId('header-tools-data').click()
   }
   await expect(page.locator('.data-manager-modal')).toBeVisible()
 }

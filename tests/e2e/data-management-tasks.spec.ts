@@ -8,7 +8,7 @@ async function openData(page: Page) {
   await expect(
     page
       .getByTestId('compact-global-menu')
-      .or(page.getByRole('button', { name: /数据管理|Data Manager/, exact: false }).first())
+      .or(page.getByTestId('header-tools-menu-trigger'))
       .filter({ visible: true })
       .first(),
   ).toBeVisible()
@@ -16,10 +16,8 @@ async function openData(page: Page) {
     await page.getByTestId('compact-global-menu').click()
     await page.getByTestId('compact-menu-data').click()
   } else {
-    await page
-      .getByRole('button', { name: /数据管理|Data Manager/, exact: false })
-      .first()
-      .click()
+    await page.getByTestId('header-tools-menu-trigger').click()
+    await page.getByTestId('header-tools-data').click()
   }
   await expect(page.getByTestId('device-storage-total')).toHaveAttribute(
     'aria-label',

@@ -187,6 +187,7 @@
                     <!-- 顶部：列数与全局操作 -->
                     <TestWorkspaceToolbar v-model:count="testColumnCountModel"
                       :compact="isCompact" :running="isAnyVariantRunning" :can-use-four-columns="canUseFourColumns"
+                      :run-disabled="!hasAnyTestPrompt" :run-secondary="true"
                       run-test-id="basic-system-test-run-all"
                       @run="runAllVariants">
                       <template #actions>
@@ -302,7 +303,7 @@
                     </template>
                     <template #config-actions>
                         <div class="test-run-controls">
-                            <NButton type="primary" :loading="isAnyVariantRunning" :disabled="isAnyVariantRunning"
+                            <NButton type="primary" :loading="isAnyVariantRunning" :disabled="isAnyVariantRunning || !hasAnyTestPrompt"
                                 data-testid="basic-system-test-run-all" @click="runAllVariants">
                                 {{ t('test.layout.runAll') }}
                             </NButton>
@@ -325,7 +326,7 @@
                                     :label="getVariantLabel(id)" :version="variantVersionModels[id].value" :version-options="versionOptions"
                                     :model-key="variantModelKeyModels[id].value" :options="modelSelection.textModelOptions.value" :refresh-models="modelSelection.refreshTextModels"
                                     :running="variantRunning[id]" :disabled="isAnyVariantRunning"
-                                    :run-disabled="isAnyVariantRunning && !variantRunning[id]"
+                                    :run-disabled="(isAnyVariantRunning && !variantRunning[id]) || !hasVariantPrompt(id)"
                                     :feedback-tone="variantSourceFeedback[id].tone" :feedback-key="variantSourceFeedback[id].key"
                                     :version-test-id="getVariantVersionTestId(id)" :model-test-id="getVariantModelTestId(id)" :run-test-id="getVariantRunTestId(id)"
                                     @update:version="handleVariantVersionChange(id, $event)"
@@ -1049,6 +1050,13 @@ const getVariantTestInput = (id: TestVariantId): VariantTestInput | null => {
     resolvedVersion: resolved.resolvedVersion,
   }
 }
+
+const hasVariantPrompt = (id: TestVariantId): boolean =>
+  Boolean(resolveTestPrompt(variantVersionModels[id].value).text.trim())
+
+const hasAnyTestPrompt = computed(() =>
+  activeVariantIds.value.some((id) => hasVariantPrompt(id))
+)
 
 const runVariant = async (
   id: TestVariantId,

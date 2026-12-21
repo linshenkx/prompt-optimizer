@@ -164,6 +164,7 @@ const messages = {
     "favorites": "收藏",
     "advancedMode": "進階模式",
     "variableManager": "變數管理",
+    "tools": "設定",
     "about": "關於",
     "basicMode": "基礎",
     "contextMode": "情境",

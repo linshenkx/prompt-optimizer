@@ -9,8 +9,9 @@ vi.mock('naive-ui', async (importOriginal) => {
     ...actual,
     NButton: defineComponent({
       name: 'NButton',
-      setup(_, { slots, attrs }) {
-        return () => h('button', attrs, slots.default?.())
+      props: ['type', 'secondary', 'quaternary'],
+      setup(props, { slots, attrs }) {
+        return () => h('button', { ...attrs, 'data-type': props.type }, slots.default?.())
       },
     }),
     NBadge: defineComponent({
@@ -88,9 +89,10 @@ describe('AppHeaderActions about menu layout hooks', () => {
     expect(wrapper.findAll('.about-chip')).toHaveLength(0)
     expect(wrapper.find('.about-panel').exists()).toBe(true)
     expect(wrapper.find('.about-version-tag').text()).toContain('v2.7.0')
-    expect(wrapper.findAll('.about-link-button')).toHaveLength(2)
+    expect(wrapper.findAll('.about-link-button')).toHaveLength(3)
     expect(wrapper.text()).toContain('always200.com')
     expect(wrapper.text()).toContain('docs.always200.com')
+    expect(wrapper.text()).toContain('View on GitHub')
   })
 
   it('separates the favorites page destination from modal actions and marks it active', async () => {
@@ -210,13 +212,15 @@ describe('AppHeaderActions about menu layout hooks', () => {
       },
     })
 
-    const dataManagerAction = wrapper.findAll('button').find((button) => button.text() === 'Data Manager')
+    const toolsTrigger = wrapper.find('[data-testid="header-tools-menu-trigger"]')
+    const dataManagerAction = wrapper.find('[data-testid="header-tools-data"]')
 
     expect(wrapper.find('.n-badge-stub[data-show="true"]').exists()).toBe(true)
-    expect(dataManagerAction?.attributes('data-type')).toBe('warning')
-    expect(dataManagerAction?.attributes('title')).toBe('No data export in over 10 days. Export a local copy.')
+    expect(toolsTrigger.attributes('data-type')).toBe('warning')
+    expect(dataManagerAction.attributes('data-type')).toBe('warning')
+    expect(dataManagerAction.attributes('title')).toBe('No data export in over 10 days. Export a local copy.')
 
-    await dataManagerAction!.trigger('click')
+    await dataManagerAction.trigger('click')
 
     expect(wrapper.emitted('open-data-manager')).toHaveLength(1)
   })

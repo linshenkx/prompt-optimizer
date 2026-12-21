@@ -170,17 +170,17 @@ const handleImageSubModeChange = (mode: ImageSubMode) => {
     box-shadow: var(--ui-focus-ring);
 }
 
-.app-core-nav--inactive :deep(.nav-mode-selector .n-radio-button.n-radio-button--checked) {
-    background-color: transparent;
-    border-color: transparent;
-    box-shadow: none;
-    color: var(--ui-text-2);
+.app-core-nav--inactive :deep(.nav-mode-selector.n-radio-group--button-group .n-radio-button.n-radio-button--checked) {
+    background-color: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--ui-text-2) !important;
     font-weight: 500;
 }
 
-.app-core-nav--inactive :deep(.nav-mode-selector .n-radio-button.n-radio-button--checked:hover) {
-    background-color: var(--ui-surface-hover);
-    color: var(--ui-text-1);
+.app-core-nav--inactive :deep(.nav-mode-selector.n-radio-group--button-group .n-radio-button.n-radio-button--checked:hover) {
+    background-color: var(--ui-surface-hover) !important;
+    color: var(--ui-text-1) !important;
 }
 
 @media (max-width: 1180px) {

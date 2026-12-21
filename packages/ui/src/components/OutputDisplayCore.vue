@@ -65,7 +65,9 @@
           <NButton
             v-if="isActionEnabled('favorite')"
             :aria-label="t('favorites.dialog.saveTitle')"
+            :title="t('favorites.dialog.saveTitle')"
             :data-testid="testId ? `${testId}-favorite` : 'output-favorite'"
+            :disabled="!hasContent"
             @click="handleFavorite"
             size="small"
             quaternary

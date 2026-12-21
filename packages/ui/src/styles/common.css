@@ -138,6 +138,19 @@ svg.app-icon {
   box-shadow: var(--ui-shadow-control) !important;
 }
 
+.app-core-nav--inactive .n-radio-group.n-radio-group--button-group .n-radio-button.n-radio-button--checked {
+  background-color: transparent !important;
+  color: var(--ui-text-2) !important;
+  font-weight: 500;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-core-nav--inactive .n-radio-group.n-radio-group--button-group .n-radio-button.n-radio-button--checked:hover {
+  background-color: var(--ui-surface-hover) !important;
+  color: var(--ui-text-1) !important;
+}
+
 .n-radio-group.n-radio-group--button-group .n-radio-button.n-radio-button--disabled {
   color: var(--ui-text-disabled);
   opacity: 0.55;

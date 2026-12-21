@@ -172,7 +172,7 @@ const openBrandWebsite = async () => {
 
 .nav-primary {
   min-width: 0;
-  max-width: calc(100% - 410px);
+  flex: 0 1 auto;
 }
 
 .nav-primary .core-navigation,
@@ -187,7 +187,7 @@ const openBrandWebsite = async () => {
 /* Measure the space left after the brand and mode selectors, not the viewport. */
 .nav-header-enhanced .nav-actions .action-button {
   width: var(--nav-action-width, auto);
-  padding-inline: 5px;
+  padding-inline: 6px;
 }
 
 .nav-header-enhanced .nav-actions .action-button-label {
@@ -198,57 +198,49 @@ const openBrandWebsite = async () => {
   margin-right: var(--nav-icon-margin, 5px);
 }
 
-@container header-actions (max-width: 1000px) {
-  .nav-header-enhanced .nav-actions .theme-toggle {
-    width: 28px;
-    padding: 0;
-  }
-  .nav-header-enhanced .nav-actions .theme-toggle-label {
-    display: none;
-  }
-  .nav-header-enhanced .nav-actions .theme-toggle .n-button__icon {
-    margin-right: 0;
-  }
+/* Keep the theme toggle compact inside the aux icon group so primary nav actions retain labels. */
+.nav-header-enhanced .nav-actions .theme-toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.nav-header-enhanced .nav-actions .theme-toggle-label {
+  display: none;
+}
+.nav-header-enhanced .nav-actions .theme-toggle .n-button__icon {
+  margin-right: 0;
 }
 
-/* Configuration labels yield before the frequent favorites/templates/history. */
-@container header-actions (max-width: 1000px) {
+/* Collapse labels only when the right-hand container is genuinely tight. */
+@container header-actions (max-width: 440px) {
   .nav-header-enhanced .nav-actions:lang(en) .nav-config-action {
     --nav-label-display: none;
     --nav-icon-margin: 0px;
-    --nav-action-width: 36px;
+    --nav-action-width: 32px;
   }
 }
 
-@container header-actions (max-width: 640px) {
+@container header-actions (max-width: 365px) {
   .nav-header-enhanced .nav-actions .nav-config-action {
     --nav-label-display: none;
     --nav-icon-margin: 0px;
-    --nav-action-width: 34px;
+    --nav-action-width: 30px;
   }
 }
 
-@container header-actions (max-width: 680px) {
-  .nav-header-enhanced .nav-actions:lang(en) .modal-action-group {
+@container header-actions (max-width: 325px) {
+  .nav-header-enhanced .nav-actions .modal-action-group .action-button {
     --nav-label-display: none;
     --nav-icon-margin: 0px;
-    --nav-action-width: 36px;
+    --nav-action-width: 30px;
   }
 }
 
-@container header-actions (max-width: 555px) {
-  .nav-header-enhanced .nav-actions .modal-action-group {
-    --nav-label-display: none;
-    --nav-icon-margin: 0px;
-    --nav-action-width: 36px;
-  }
-}
-
-@container header-actions (max-width: 500px) {
+@container header-actions (max-width: 270px) {
   .nav-header-enhanced .nav-actions .page-destination-group {
     --nav-label-display: none;
     --nav-icon-margin: 0px;
-    --nav-action-width: 36px;
+    --nav-action-width: 30px;
   }
 }
 
@@ -260,13 +252,9 @@ const openBrandWebsite = async () => {
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1120px) {
   .theme-header.nav-header-enhanced {
     padding: var(--ui-space-2) var(--ui-space-3);
-  }
-
-  .nav-primary {
-    max-width: calc(100% - 304px);
   }
 
   .core-navigation {
@@ -276,17 +264,7 @@ const openBrandWebsite = async () => {
 
   .nav-header-enhanced .nav-actions,
   .nav-header-enhanced .nav-actions .n-flex {
-    gap: 2px !important;
-  }
-
-  .nav-header-enhanced .nav-actions .n-divider--vertical {
-    margin: 0 2px;
-  }
-
-  .nav-header-enhanced .nav-actions:lang(en) .nav-config-action,
-  .nav-header-enhanced .nav-actions:lang(en) .modal-action-group,
-  .nav-header-enhanced .nav-actions:lang(en) .page-destination-group {
-    --nav-action-width: 28px;
+    gap: 4px !important;
   }
 }
 
@@ -382,7 +360,7 @@ html[data-desktop-titlebar="integrated"][data-desktop-platform="darwin"]:not([da
   }
 }
 
-@media (max-width: 1360px) {
+@media (max-width: 1220px) {
   html[data-desktop-titlebar="integrated"] .theme-header.nav-header-enhanced {
     padding-top: var(--ui-space-2);
     padding-bottom: var(--ui-space-2);
@@ -391,10 +369,6 @@ html[data-desktop-titlebar="integrated"][data-desktop-platform="darwin"]:not([da
 
   html[data-desktop-titlebar="integrated"][data-desktop-platform="darwin"]:not([data-desktop-fullscreen="true"]) .theme-header.nav-header-enhanced {
     padding-left: max(84px, env(titlebar-area-x, 84px));
-  }
-
-  html[data-desktop-titlebar="integrated"] .nav-primary {
-    max-width: calc(100% - 356px);
   }
 
   html[data-desktop-titlebar="integrated"] .core-navigation {
@@ -416,26 +390,12 @@ html[data-desktop-titlebar="integrated"][data-desktop-platform="darwin"]:not([da
     gap: 4px !important;
   }
 
-  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .aux-icon-group,
-  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .page-destination-group,
-  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .modal-action-group {
-    gap: 2px;
-  }
-
   html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .page-destination-group {
     padding-right: 4px;
   }
 
-  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .n-divider--vertical {
-    margin: 0 2px;
-  }
-
-  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .nav-config-action,
-  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .modal-action-group,
-  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .page-destination-group {
-    --nav-label-display: none;
-    --nav-icon-margin: 0px;
-    --nav-action-width: 28px;
+  html[data-desktop-titlebar="integrated"] .nav-header-enhanced .nav-actions .aux-icon-group {
+    padding-left: 4px;
   }
 }
 

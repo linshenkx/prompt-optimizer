@@ -13,7 +13,7 @@
       </div></slot>
       <div v-if="!compact && $slots.comparison" class="test-comparison-entry"><slot name="comparison" /></div>
       <div v-if="!compact" class="test-global-actions">
-        <NButton type="primary" size="small" :loading="running" :disabled="running || runDisabled"
+        <NButton type="primary" :secondary="runSecondary" size="small" :loading="running" :disabled="running || runDisabled"
           :data-testid="runTestId" @click="emit('run')">{{ runText || t('test.layout.runAll') }}</NButton>
         <slot name="actions" />
         <slot name="evaluation" />
@@ -44,6 +44,7 @@ withDefaults(defineProps<{
   canUseFourColumns?: boolean
   runText?: string
   runDisabled?: boolean
+  runSecondary?: boolean
   runTestId: string
   columnTestIdPrefix?: string
   helpTopic?: DocHelpTopic | false

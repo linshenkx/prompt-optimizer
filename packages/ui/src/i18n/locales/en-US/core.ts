@@ -164,6 +164,7 @@ const messages = {
     "favorites": "Favorite Library",
     "advancedMode": "Advanced Mode",
     "variableManager": "Variable Manager",
+    "tools": "Tools",
     "about": "About",
     "basicMode": "Basic",
     "contextMode": "Context",
