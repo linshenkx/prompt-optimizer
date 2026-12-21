@@ -643,19 +643,33 @@ watch(
 }
 
 .conversation-manager--desktop .message-card {
-    padding: var(--ui-space-2);
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius-md);
-    background: var(--ui-surface);
+    padding: var(--ui-space-2) var(--ui-space-1);
+    border: 1px solid transparent;
+    border-bottom-color: var(--ui-divider);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transition:
+        background-color var(--ui-duration-fast) var(--ui-ease),
+        border-color var(--ui-duration-fast) var(--ui-ease);
 }
 
-.conversation-manager--desktop .conversation-message-item + .conversation-message-item,
+.conversation-manager--desktop .conversation-message-item:last-child .message-card:not(.message-card-selected) {
+    border-bottom-color: transparent;
+}
+
+.conversation-manager--desktop .conversation-message-item + .conversation-message-item {
+    margin-top: 2px;
+}
+
 .add-row {
     margin-top: var(--ui-space-2);
 }
 
 .conversation-content .conversation-message-item .message-card-selected {
-    border-color: var(--ui-accent-border);
+    padding: var(--ui-space-2);
+    border: 1px solid var(--ui-accent-border);
+    border-radius: var(--ui-radius-md);
     background-color: var(--ui-accent-soft);
 }
 

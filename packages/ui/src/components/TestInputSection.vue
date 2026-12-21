@@ -3,11 +3,16 @@
     <NSpace vertical :size="8">
       <!-- 标题和控制区域 -->
       <NFlex v-if="showHeader" :justify="showLabel ? 'space-between' : 'end'" align="center" :wrap="false">
-        <span v-if="showLabel" class="test-input-section__label ui-section-label">
-          {{ label }}
-        </span>
+        <div v-if="showLabel" class="test-input-section__heading">
+          <span class="test-input-section__label ui-panel-title">
+            {{ label }}
+          </span>
+          <span v-if="isCollapsed && collapsedSummary" class="test-input-section__summary" :title="modelValue">
+            {{ collapsedSummary }}
+          </span>
+        </div>
         <div
-          v-if="$slots['header-actions'] || enableFullscreen"
+          v-if="$slots['header-actions'] || enableFullscreen || collapsible"
           class="test-input-section__header-actions"
         >
           <slot name="header-actions" />
@@ -24,28 +29,47 @@
               </NIcon>
             </template>
           </NButton>
+          <NButton
+            v-if="collapsible"
+            quaternary
+            size="small"
+            data-testid="test-input-collapse-toggle"
+            :aria-expanded="!isCollapsed"
+            :aria-label="isCollapsed ? t('common.expand') : t('common.collapse')"
+            :title="isCollapsed ? t('common.expand') : t('common.collapse')"
+            @click="isCollapsed = !isCollapsed"
+          >
+            <template #icon>
+              <NIcon :size="16">
+                <UiChevronDown v-if="isCollapsed" />
+                <UiChevronUp v-else />
+              </NIcon>
+            </template>
+          </NButton>
         </div>
       </NFlex>
 
-      <!-- 输入区域 -->
-      <NInput
-        :value="modelValue"
-        @update:value="$emit('update:modelValue', $event)"
-        type="textarea"
-        :placeholder="placeholder"
-        :disabled="disabled"
-        :autosize="autosizeConfig"
-        clearable
-        show-count
-        :size="size"
-        :data-testid="props.testId"
-        :input-props="{ 'aria-label': label }"
-      />
+      <!-- 输入与帮助区域（折叠时隐藏，同时保留组件挂载） -->
+      <div v-show="!isCollapsed" class="test-input-section__body">
+        <NInput
+          :value="modelValue"
+          @update:value="$emit('update:modelValue', $event)"
+          type="textarea"
+          :placeholder="placeholder"
+          :disabled="disabled"
+          :autosize="autosizeConfig"
+          clearable
+          show-count
+          :size="size"
+          :data-testid="props.testId"
+          :input-props="{ 'aria-label': label }"
+        />
 
-      <!-- 帮助文本 -->
-      <NText v-if="helpText" :depth="3" class="test-input-section__help">
-        {{ helpText }}
-      </NText>
+        <!-- 帮助文本 -->
+        <NText v-if="helpText" :depth="3" class="test-input-section__help">
+          {{ helpText }}
+        </NText>
+      </div>
       <slot name="footer" :open-fullscreen="openFullscreen" />
     </NSpace>
 
@@ -65,8 +89,8 @@
 </template>
 
 <script setup lang="ts">
-import { Maximize2 as UiMaximize2 } from '@lucide/vue'
-import { computed } from 'vue'
+import { ChevronDown as UiChevronDown, ChevronUp as UiChevronUp, Maximize2 as UiMaximize2 } from '@lucide/vue'
+import { computed, ref, watch } from 'vue'
 
 import { useI18n } from 'vue-i18n'
 import { NSpace, NFlex, NText, NButton, NIcon, NInput } from 'naive-ui'
@@ -86,6 +110,7 @@ interface Props {
   size?: 'small' | 'medium' | 'large'
   mode?: 'compact' | 'normal'
   enableFullscreen?: boolean
+  collapsible?: boolean
   minRows?: number
   maxRows?: number
 
@@ -102,6 +127,7 @@ const props = withDefaults(defineProps<Props>(), {
   size: 'medium',
   mode: 'normal',
   enableFullscreen: true,
+  collapsible: false,
   minRows: 3,
   maxRows: 8,
   testId: undefined
@@ -110,6 +136,12 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
+
+const isCollapsed = ref(false)
+watch(() => props.collapsible, (allowed) => {
+  if (!allowed) isCollapsed.value = false
+})
+const collapsedSummary = computed(() => props.modelValue.replace(/\s+/g, ' ').trim())
 
 // autosize 配置
 const autosizeConfig = computed(() => {
@@ -129,8 +161,31 @@ const { isFullscreen, fullscreenValue, openFullscreen } = useFullscreen(
 </script>
 
 <style scoped>
-.test-input-section__label {
+.test-input-section__heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-space-2);
   min-width: 0;
+  flex: 1;
+}
+
+.test-input-section__label {
+  flex-shrink: 0;
+}
+
+.test-input-section__summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-text-3);
+  font-size: var(--ui-text-xs);
+}
+
+.test-input-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
 }
 
 .test-input-section__help {

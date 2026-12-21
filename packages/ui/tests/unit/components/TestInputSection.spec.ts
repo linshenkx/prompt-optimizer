@@ -185,6 +185,26 @@ describe('TestInputSection', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([['updated']])
   })
 
+  it('supports desktop collapse toggle with a single-line summary while keeping the textarea mounted', async () => {
+    const wrapper = mountInputSection({
+      props: { testId: 'basic-system-test-input', collapsible: true, modelValue: 'First line\nSecond line' },
+    })
+
+    const toggle = wrapper.get('[data-testid="test-input-collapse-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.find('.test-input-section__summary').exists()).toBe(false)
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('.test-input-section__summary').text()).toBe('First line Second line')
+    expect(wrapper.get('.test-input-section__body').attributes('style')).toContain('display: none')
+    expect(wrapper.find('[data-testid="basic-system-test-input"]').exists()).toBe(true)
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('.test-input-section__body').attributes('style') || '').not.toContain('display: none')
+  })
+
   it('keeps shared fullscreen editing available from a footer without a header row', async () => {
     const wrapper = mountInputSection({
       props: { showHeader: false, testId: 'footer-input' },

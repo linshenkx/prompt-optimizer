@@ -171,6 +171,7 @@
                             :disabled="isAnyVariantRunning"
                             :mode="isCompact ? 'compact' : 'normal'"
                             :enable-fullscreen="true"
+                            :collapsible="!isCompact"
                             test-id="basic-system-test-input"
                         >
                             <template #header-actions>

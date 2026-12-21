@@ -283,3 +283,11 @@ svg.app-icon {
   display: flex;
   align-items: center;
 }
+
+/* Keep bottom-right Naive UI textarea word-count badge clear of placeholder and last-line text. */
+@supports selector(:has(*)) {
+  :where(.n-input.n-input--textarea:has(.n-input__word-count) .n-input__textarea-el),
+  :where(.n-input.n-input--textarea:has(.n-input__word-count) .n-input__placeholder) {
+    padding-bottom: 22px;
+  }
+}
