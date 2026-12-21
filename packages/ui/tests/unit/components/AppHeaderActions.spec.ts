@@ -216,8 +216,9 @@ describe('AppHeaderActions about menu layout hooks', () => {
     const dataManagerAction = wrapper.find('[data-testid="header-tools-data"]')
 
     expect(wrapper.find('.n-badge-stub[data-show="true"]').exists()).toBe(true)
-    expect(toolsTrigger.attributes('data-type')).toBe('warning')
-    expect(dataManagerAction.attributes('data-type')).toBe('warning')
+    expect(wrapper.find('[data-testid="header-tools-data-dot"]').exists()).toBe(true)
+    expect(toolsTrigger.attributes('data-type')).toBeUndefined()
+    expect(dataManagerAction.attributes('data-type')).toBeUndefined()
     expect(dataManagerAction.attributes('title')).toBe('No data export in over 10 days. Export a local copy.')
 
     await dataManagerAction.trigger('click')

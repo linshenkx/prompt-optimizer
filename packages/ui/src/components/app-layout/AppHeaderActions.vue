@@ -49,11 +49,9 @@
             :show-arrow="false"
         >
             <template #trigger>
-                <NBadge :show="backupReminderDue" dot processing>
+                <NBadge :show="backupReminderDue" dot type="warning">
                     <NButton
-                        :type="backupReminderDue ? 'warning' : 'default'"
-                        :secondary="backupReminderDue"
-                        :quaternary="!backupReminderDue"
+                        quaternary
                         size="small"
                         class="header-tools-trigger"
                         data-testid="header-tools-menu-trigger"
@@ -93,9 +91,7 @@
                     <span class="header-tools-item-label">{{ $t('nav.variableManager') }}</span>
                 </NButton>
                 <NButton
-                    :type="backupReminderDue ? 'warning' : 'default'"
-                    :secondary="backupReminderDue"
-                    :quaternary="!backupReminderDue"
+                    quaternary
                     block
                     size="small"
                     class="header-tools-item"
@@ -105,6 +101,14 @@
                 >
                     <template #icon><Database :size="15" aria-hidden="true" /></template>
                     <span class="header-tools-item-label">{{ $t('nav.dataManager') }}</span>
+                    <NBadge
+                        v-if="backupReminderDue"
+                        :show="true"
+                        dot
+                        type="warning"
+                        class="header-tools-item-dot"
+                        data-testid="header-tools-data-dot"
+                    />
                 </NButton>
             </div>
         </NPopover>
@@ -290,8 +294,19 @@ const handleOpenGithub = () => {
     border-radius: var(--ui-radius-sm);
 }
 
+.header-tools-item :deep(.n-button__content) {
+    width: 100%;
+    display: flex;
+    align-items: center;
+}
+
 .header-tools-item-label {
     font-size: var(--ui-text-sm);
+}
+
+.header-tools-item-dot {
+    margin-left: auto;
+    flex-shrink: 0;
 }
 
 .about-panel {

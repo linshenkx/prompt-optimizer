@@ -275,7 +275,16 @@ const messages = {
     },
     "title": "Data Manager",
     "backupReminder": {
-      "tooltip": "No data export in over 10 days. Export a local copy."
+      "tooltip": "Saved assets changed since your last backup. Consider backing up.",
+      "bannerCloud": "Your last cloud backup was {days} days ago, and your favorites, custom templates, or model connections have changed.",
+      "bannerLocal": "Your last local export was {days} days ago, and your favorites, custom templates, or model connections have changed.",
+      "bannerGeneric": "Your last backup was {days} days ago, and your favorites, custom templates, or model connections have changed.",
+      "lastBackupLabel": "Last backup: {date}",
+      "lastBackupWithKind": "Last backup: {date} ({kind})",
+      "neverBackedUp": "No backup recorded yet",
+      "kindCloud": "Cloud",
+      "kindLocal": "Local",
+      "toggleLabel": "30-day backup reminder"
     },
     "export": {
       "title": "Export Data",

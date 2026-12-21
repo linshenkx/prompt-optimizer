@@ -275,7 +275,16 @@ const messages = {
     },
     "title": "資料管理",
     "backupReminder": {
-      "tooltip": "已超過 10 天未匯出資料，建議匯出一份本機副本"
+      "tooltip": "長期資產自上次備份後有更新，建議備份",
+      "bannerCloud": "距上次雲端備份已過去 {days} 天，收藏夾、自訂範本或模型連線已有更新，建議備份一份最新副本。",
+      "bannerLocal": "距上次本機匯出已過去 {days} 天，收藏夾、自訂範本或模型連線已有更新，建議備份一份最新副本。",
+      "bannerGeneric": "距上次備份已過去 {days} 天，收藏夾、自訂範本或模型連線已有更新，建議備份一份最新副本。",
+      "lastBackupLabel": "上次備份：{date}",
+      "lastBackupWithKind": "上次備份：{date}（{kind}）",
+      "neverBackedUp": "尚未記錄備份",
+      "kindCloud": "雲端",
+      "kindLocal": "本機",
+      "toggleLabel": "變更後 30 天提醒"
     },
     "export": {
       "title": "匯出資料",

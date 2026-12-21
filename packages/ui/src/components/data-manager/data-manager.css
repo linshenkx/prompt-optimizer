@@ -426,6 +426,26 @@
   max-width: 100%;
   height: auto;
 }
+:where(.data-manager-modal, .data-manager-code-modal) .backup-reminder-banner {
+  border-radius: var(--ui-radius-md);
+  font-size: var(--ui-text-sm);
+}
+:where(.data-manager-modal, .data-manager-code-modal) .backup-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-divider);
+  font-size: var(--ui-text-xs);
+}
+:where(.data-manager-modal, .data-manager-code-modal) .backup-reminder-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
 @media (max-width: 767px) {
   :where(.data-manager-modal, .data-manager-code-modal) .data-manager-scroll-shell {
     max-height: calc(100dvh - 110px);

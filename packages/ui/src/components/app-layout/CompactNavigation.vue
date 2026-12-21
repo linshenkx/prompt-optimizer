@@ -19,7 +19,7 @@
       <button v-for="item in entries" :key="item.action" type="button" class="compact-function-tile"
         :data-testid="`compact-menu-${item.action}`" @click="open(item.action)">
         <span aria-hidden="true" style="font-size: 20px; line-height: 1">{{ item.icon }}</span><span>{{ t(item.label) }}</span>
-        <NBadge v-if="item.action === 'data' && backupReminderDue" dot />
+        <NBadge v-if="item.action === 'data' && backupReminderDue" :show="true" dot type="warning" />
       </button>
     </div>
     <div class="compact-menu-preferences">

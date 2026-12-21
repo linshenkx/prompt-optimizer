@@ -56,7 +56,10 @@ import {
   type RemoteSnapshotProgressEvent,
   type RemoteSnapshotEntry,
 } from '../../utils/remote-snapshot-backup'
-import { recordDataBackupCompleted } from '../../utils/data-backup-reminder'
+import {
+  computeDurableAssetFingerprint,
+  recordDataBackupCompleted,
+} from '../../utils/data-backup-reminder'
 import {
   BACKUP_IMPORT_QR_MAX_LENGTH,
   BackupImportCodeError,
@@ -959,7 +962,8 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
           ? t('dataManager.export.partialSuccess', { count: result.missingAssets.length })
           : t('dataManager.tasks.cloudBackupCreated'),
       }
-      recordDataBackupCompleted()
+      const cloudFingerprint = await computeDurableAssetFingerprint(servicesValue)
+      recordDataBackupCompleted({ kind: 'cloud', assetFingerprint: cloudFingerprint })
       if (result.missingAssets.length > 0) {
         toast.warning(
           t('dataManager.export.partialSuccess', {
@@ -1044,6 +1048,8 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
       if (warning) {
         toast.warning(warning)
       }
+      const restoredCloudFingerprint = await computeDurableAssetFingerprint(servicesValue)
+      recordDataBackupCompleted({ kind: 'cloud', assetFingerprint: restoredCloudFingerprint })
       // Imported snapshots must survive the App's existing reload. Its pagehide
       // handler and autosave must not write the pre-import in-memory sessions.
       completeSessionRestore(releaseSessionRestore)
@@ -1540,7 +1546,8 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
       link.click()
       document.body.removeChild(link)
       URL.revokeObjectURL(url)
-      recordDataBackupCompleted()
+      const localFingerprint = await computeDurableAssetFingerprint(servicesValue)
+      recordDataBackupCompleted({ kind: 'local', assetFingerprint: localFingerprint })
 
       localBackupResult.value = {
         type: exportPackage.missingResources.length ? 'warning' : 'success',
@@ -1695,6 +1702,8 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
         toast.success(t('dataManager.import.success'))
       }
 
+      const restoredLocalFingerprint = await computeDurableAssetFingerprint(services?.value)
+      recordDataBackupCompleted({ kind: 'local', assetFingerprint: restoredLocalFingerprint })
       // Keep saving paused until App reloads; release only failed attempts below.
       completeSessionRestore(releaseSessionRestore)
       releaseSessionRestore = undefined

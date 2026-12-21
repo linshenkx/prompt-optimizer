@@ -373,7 +373,7 @@ import { DataTransformer } from '../../utils/data-transformer'
 import { getProviderDisplayName, getTextModelConfigDisplayName } from '../../utils/provider-display'
 import {
   DATA_BACKUP_STATUS_EVENT,
-  isDataBackupReminderDue,
+  evaluateDataBackupReminderForServices,
 } from '../../utils/data-backup-reminder'
 
 // Types
@@ -715,7 +715,7 @@ watch(
 watch(isReady, (ready) => {
     if (ready && incomingBackupImportCode.value) showDataManager.value = true;
 }, { immediate: true });
-const dataBackupReminderDue = ref(isDataBackupReminderDue());
+const dataBackupReminderDue = ref(false);
 
 type ContextWorkspaceExpose = {
     // Vue ComponentPublicInstance 会自动 unwrap expose 里的 Ref，因此这里使用已解包的类型
@@ -2257,7 +2257,7 @@ const handleVisibilityChange = () => {
 }
 
 const refreshDataBackupReminder = () => {
-  dataBackupReminderDue.value = isDataBackupReminderDue()
+  void evaluateDataBackupReminderForServices(services.value).then((due) => { dataBackupReminderDue.value = due })
 }
 
 let stopDesktopSaveRequest: (() => void) | undefined
@@ -2297,6 +2297,7 @@ onMounted(() => {
 
       // 🔧 Codex 修复：标记首次恢复已完成，允许 watch 响应后续模式切换
       hasRestoredInitialState.value = true
+      refreshDataBackupReminder()
 
       if (typeof window !== 'undefined') {
         window.addEventListener('pagehide', handlePagehide)

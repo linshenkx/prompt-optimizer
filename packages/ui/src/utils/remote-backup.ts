@@ -554,6 +554,7 @@ export const loadRemoteBackupSettings = (
 export const saveRemoteBackupSettings = (settings: RemoteBackupSettings): void => {
   if (typeof window === 'undefined') return
   window.localStorage.setItem(REMOTE_BACKUP_SETTINGS_KEY, JSON.stringify(rememberRemoteBackupProvider(settings)))
+  window.dispatchEvent(new CustomEvent('prompt-optimizer:data-backup-status-changed'))
 }
 
 const appendStep = (

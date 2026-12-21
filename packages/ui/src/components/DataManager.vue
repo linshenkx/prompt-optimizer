@@ -36,6 +36,15 @@
       class="data-manager-scroll-shell task-stack"
       data-testid="data-manager-overview"
     >
+      <NAlert
+        v-if="showBackupReminderBanner"
+        type="warning"
+        :bordered="false"
+        class="backup-reminder-banner"
+        data-testid="backup-reminder-banner"
+      >
+        {{ backupReminderBannerMessage }}
+      </NAlert>
       <DeviceOverview />
       <LocalFilesPanel />
       <CloudBackupsPanel />
@@ -91,8 +100,8 @@
   </NModal>
 </template>
 <script setup lang="ts">
-import { provide, reactive, toRefs } from 'vue'
-import { NButton, NText, NProgress, NInput, NQrCode } from 'naive-ui'
+import { computed, inject, onMounted, onUnmounted, provide, reactive, ref, toRefs, watch, type Ref } from 'vue'
+import { NAlert, NButton, NText, NProgress, NInput, NQrCode } from 'naive-ui'
 import NModal from './common/AdaptiveModal.vue'
 import ManagementModalShell from './common/ManagementModalShell.vue'
 import DocHelpButton from './common/DocHelpButton.vue'
@@ -105,11 +114,66 @@ import {
   type DataManagerEmits,
 } from './data-manager/useDataManager'
 import { dataManagerKey } from './data-manager/context'
+import type { AppServices } from '../types/services'
+import {
+  DATA_BACKUP_REMINDER_THRESHOLD_DAYS,
+  DATA_BACKUP_STATUS_EVENT,
+  evaluateDataBackupReminderForServices,
+  getDaysSinceLastBackup,
+  loadDataBackupStatus,
+  recordDataBackupReminderSeen,
+  type DataBackupKind,
+} from '../utils/data-backup-reminder'
 import './data-manager/data-manager.css'
 const props = defineProps<DataManagerProps>()
 const emit = defineEmits<DataManagerEmits>()
 const controller = reactive(useDataManager(props, emit))
 provide(dataManagerKey, controller)
+const services = inject<Ref<AppServices | null>>('services', ref(null))
+const showBackupReminderBanner = ref(false)
+const reminderDays = ref<number | null>(null)
+const reminderKind = ref<DataBackupKind | undefined>(undefined)
+let bannerBackupAt: string | undefined
+
+const syncBannerOnBackup = () => {
+  if (!showBackupReminderBanner.value) return
+  const status = loadDataBackupStatus()
+  if (status.lastBackupAt && status.lastBackupAt !== bannerBackupAt) {
+    showBackupReminderBanner.value = false
+  }
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener(DATA_BACKUP_STATUS_EVENT, syncBannerOnBackup)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener(DATA_BACKUP_STATUS_EVENT, syncBannerOnBackup)
+  }
+})
+
+watch(
+  () => props.show,
+  async (visible) => {
+    if (!visible) {
+      showBackupReminderBanner.value = false
+      return
+    }
+    const status = loadDataBackupStatus()
+    const due = await evaluateDataBackupReminderForServices(services.value)
+    if (!props.show || !due) return
+    bannerBackupAt = status.lastBackupAt
+    reminderDays.value = getDaysSinceLastBackup(status)
+    reminderKind.value = status.lastBackupKind
+    showBackupReminderBanner.value = true
+    recordDataBackupReminderSeen()
+  },
+  { immediate: true },
+)
+
 const {
   t,
   scrollShell,
@@ -124,4 +188,15 @@ const {
   copyRemoteImportCode,
   close,
 } = toRefs(controller)
+
+const backupReminderBannerMessage = computed(() => {
+  const days = reminderDays.value ?? DATA_BACKUP_REMINDER_THRESHOLD_DAYS
+  const key =
+    reminderKind.value === 'cloud'
+      ? 'dataManager.backupReminder.bannerCloud'
+      : reminderKind.value === 'local'
+        ? 'dataManager.backupReminder.bannerLocal'
+        : 'dataManager.backupReminder.bannerGeneric'
+  return t.value(key, { days })
+})
 </script>

@@ -31,6 +31,18 @@
         {{ t('dataManager.storage.refresh') }}
       </NButton>
     </div>
+    <div class="backup-status-row" data-testid="backup-status-row">
+      <NText depth="3" class="backup-status-copy">{{ lastBackupLabel }}</NText>
+      <label class="backup-reminder-toggle">
+        <NText depth="3">{{ t('dataManager.backupReminder.toggleLabel') }}</NText>
+        <NSwitch
+          size="small"
+          :value="backupReminderEnabled"
+          data-testid="backup-reminder-toggle"
+          @update:value="handleToggleBackupReminder"
+        />
+      </label>
+    </div>
     <NText v-if="incomplete" type="warning" role="status">{{
       t('dataManager.overview.partialSize')
     }}</NText>
@@ -80,10 +92,18 @@
   </section>
 </template>
 <script setup lang="ts">
-import { computed, toRefs } from 'vue'
+import { computed, onMounted, onUnmounted, ref, toRefs } from 'vue'
 import { HardDrive, RefreshCw } from '@lucide/vue'
-import { NText, NButton, NCollapse, NCollapseItem, NCheckbox } from 'naive-ui'
+import { NText, NButton, NCollapse, NCollapseItem, NCheckbox, NSwitch } from 'naive-ui'
 import { useDataManagerContext } from './context'
+import {
+  DATA_BACKUP_STATUS_EVENT,
+  hasConfiguredRemoteBackup,
+  isDataBackupReminderEnabled,
+  loadDataBackupStatus,
+  setDataBackupReminderEnabled,
+  type DataBackupStatus,
+} from '../../utils/data-backup-reminder'
 const {
   t,
   storageSummary,
@@ -104,6 +124,60 @@ const {
   exportFavorites,
   isRemoteConnectionLocked,
 } = toRefs(useDataManagerContext())
+
+const backupStatus = ref<DataBackupStatus>(loadDataBackupStatus())
+const hasCloudBackup = ref<boolean>(hasConfiguredRemoteBackup())
+
+const syncBackupStatus = () => {
+  backupStatus.value = loadDataBackupStatus()
+  hasCloudBackup.value = hasConfiguredRemoteBackup()
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener(DATA_BACKUP_STATUS_EVENT, syncBackupStatus)
+    window.addEventListener('storage', syncBackupStatus)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener(DATA_BACKUP_STATUS_EVENT, syncBackupStatus)
+    window.removeEventListener('storage', syncBackupStatus)
+  }
+})
+
+const backupReminderEnabled = computed(() =>
+  isDataBackupReminderEnabled(backupStatus.value, hasCloudBackup.value),
+)
+
+const lastBackupLabel = computed(() => {
+  if (!backupStatus.value.lastBackupAt) {
+    return t.value('dataManager.backupReminder.neverBackedUp')
+  }
+  const date = new Date(backupStatus.value.lastBackupAt)
+  if (!Number.isFinite(date.getTime())) {
+    return t.value('dataManager.backupReminder.neverBackedUp')
+  }
+  const formatted = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const kindKey =
+    backupStatus.value.lastBackupKind === 'cloud'
+      ? 'dataManager.backupReminder.kindCloud'
+      : backupStatus.value.lastBackupKind === 'local'
+        ? 'dataManager.backupReminder.kindLocal'
+        : null
+  if (!kindKey) {
+    return t.value('dataManager.backupReminder.lastBackupLabel', { date: formatted })
+  }
+  return t.value('dataManager.backupReminder.lastBackupWithKind', {
+    date: formatted,
+    kind: t.value(kindKey),
+  })
+})
+
+const handleToggleBackupReminder = (enabled: boolean) => {
+  backupStatus.value = setDataBackupReminderEnabled(enabled)
+}
 const incomplete = computed(() => storageSummary.value?.items.some((item) => item.bytes === null))
 const allUnavailable = computed(() =>
   storageSummary.value?.items.every((item) => item.bytes === null),
