@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.19.3] - 2026-12-21
+
+- EN: Soften glare across Light, Classic, and Blue themes (including synced desktop titlebar chrome), streamline desktop header actions with a unified Settings popover and calibrated solid primary CTAs, add desktop search/status filtering and overflow actions to model management, refine template/conversation/test-input layout ergonomics, replace theme icons with two-tone color swatches, align exported favorite HTML/PNG share cards with the softened Studio palette, and enforce deterministic sorting tie-breakers across core and UI lists. [Release notes](releases/v2.19.3.en.md)
+- 中文：柔化日间、米杏与蓝色主题的浅色眩光并同步桌面标题栏配色，精简顶栏操作（整合「配置」菜单）并校准 6 套主题的柔和实心主按钮，为桌面端模型管理补齐搜索、启停筛选与开关/折叠操作，优化模板管理、多轮对话行与测试输入折叠体验，主题选择器升级为双色圆形色点，统一收藏导出 HTML/PNG 分享卡片视觉，并在核心与 UI 列表排序中补齐确定性次级排序键。[版本说明](releases/v2.19.3.zh-CN.md)
+
 ## [2.19.2] - 2026-12-20
 
 - EN: Integrate native window controls into the desktop app header with live theme sync and fullscreen recovery, disable HTML escaping in Mustache and image reference templates (#393), unify string-aware LLM JSON/Markdown fence parsing (#406), stop Chinese evaluation fallback from misreading prose units like "100 分制" as scores (#408), make prompt history chain deletion atomic (#407), harden Favorite/Model/Context storage consistency and dynamic favorite stats, fix Favorites category dropdown sync and editor category visibility, and patch security dependencies with stronger core guardrails. [Release notes](releases/v2.19.2.en.md)
