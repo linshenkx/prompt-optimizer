@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.19.4] - 2026-12-22
+
+- EN: Refine data backup reminders into a change-aware 30-day policy backed by asset fingerprinting across favorites, custom templates, and model connections, add last-backup status and a reminder toggle in Data Manager with calmer warning-dot badges in the header, and refresh the Chrome extension's bilingual store summaries and archived store screenshots. [Release notes](releases/v2.19.4.en.md)
+- 中文：将数据备份提醒升级为基于资产指纹（收藏夹、自定义模板与模型配置）的变更后 30 天提醒策略，在数据管理中新增上次备份状态与提醒开关并柔和化顶栏提示红点，同时更新 Chrome 扩展的中英文商店摘要文案与归档商店截图。[版本说明](releases/v2.19.4.zh-CN.md)
+
 ## [2.19.3] - 2026-12-21
 
 - EN: Soften glare across Light, Classic, and Blue themes (including synced desktop titlebar chrome), streamline desktop header actions with a unified Settings popover and calibrated solid primary CTAs, add desktop search/status filtering and overflow actions to model management, refine template/conversation/test-input layout ergonomics, replace theme icons with two-tone color swatches, align exported favorite HTML/PNG share cards with the softened Studio palette, and enforce deterministic sorting tie-breakers across core and UI lists. [Release notes](releases/v2.19.3.en.md)
