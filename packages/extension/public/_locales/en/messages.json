@@ -3,7 +3,7 @@
     "message": "Prompt Optimizer"
   },
   "extDesc": {
-    "message": "Large Language Model Prompt Optimization Tool: One-click prompt optimization with multi-round iterative improvements and version tracking. Supports major AI models (OpenAI/Gemini/DeepSeek etc.), fully open-source, client-side processing ensures data security."
+    "message": "Open-source AI prompt studio: optimize prompts, compare models side by side in Arena, and preview HTML/SVG locally."
   },
   "extShortName": {
     "message": "Prompt Optimizer"
