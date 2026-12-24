@@ -25,18 +25,15 @@ English | [中文](README.zh-CN.md)
 <br>
 <table>
   <tr>
-    <td width="300" align="center">
+    <td width="380" align="center">
       <a href="https://worldpane.com/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer">
-        <img src="images/other/worldpane-snowglobe.webp" alt="Worldpane AI Live Wallpaper Demo" width="280" />
+        <img src="images/other/worldpane-silicon.webp" alt="Worldpane AI Live Wallpaper Demo" width="360" />
       </a>
     </td>
     <td>
-      <p>Special thanks to the creator of <a href="https://worldpane.com/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer"><b>Worldpane (AI Live Wallpaper)</b></a> for keeping this project caffeinated and supported 😉</p>
-      <ul>
-        <li><b>Living interactive worlds on your desktop</b>: tap objects right on your desktop anytime, or dive in to roam and customize like a mini sandbox</li>
-        <li><b>Conversational AI wallpaper studio</b>: create, remix, or turn web art and mini-games into desktop scenes (BYOK, local models, or optional Store credits)</li>
-      </ul>
-      <p>Free on Windows, no login, no ads 👉 <a href="https://worldpane.com/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer"><b>Try Live Demo</b></a> | <a href="https://apps.microsoft.com/detail/9NK258RVVXVZ?cid=prompt-optimizer"><b>Microsoft Store</b></a></p>
+      <p>Special thanks to <a href="https://worldpane.com/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer"><b>Worldpane (AI Live Wallpaper)</b></a> for supporting this project.</p>
+      <p>An interactive desktop wallpaper app for Windows &amp; macOS — click and play with objects right on your desktop, arrange scenes like a mini sandbox, or create your own from prompts, web art, and mini-games (BYOK, local models, or optional Store credits).</p>
+      <p>Dozens of interactive scenes are free to use — try a live demo at <a href="https://worldpane.com/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer"><b>worldpane.com</b></a>.</p>
     </td>
   </tr>
 </table>

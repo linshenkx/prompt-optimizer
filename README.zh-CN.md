@@ -25,18 +25,15 @@
 <br>
 <table>
   <tr>
-    <td width="300" align="center">
+    <td width="380" align="center">
       <a href="https://worldpane.com/zh/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer">
-        <img src="images/other/worldpane-snowglobe.webp" alt="Worldpane AI互动壁纸实景演示" width="280" />
+        <img src="images/other/worldpane-silicon.webp" alt="Worldpane AI互动壁纸实景演示" width="360" />
       </a>
     </td>
     <td>
-      <p>特别感谢 <a href="https://worldpane.com/zh/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer"><b>AI互动壁纸（Worldpane）</b></a> 作者对本项目的持续支持与大力帮助 🐶</p>
-      <ul>
-        <li><b>活在桌面里的互动世界</b>：平时在桌面就能随手点物品互动，还能像微缩沙盒一样漫游、布置并记住状态</li>
-        <li><b>对话式 AI 壁纸工作台</b>：支持 BYOK / 本地模型，一句话创作、改稿，甚至把网页和小游戏变成互动桌面</li>
-      </ul>
-      <p>Windows 免费版免登录无广告 👉 <a href="https://worldpane.com/zh/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer"><b>官网在线试玩</b></a> ｜ <a href="https://apps.microsoft.com/detail/9NK258RVVXVZ?cid=prompt-optimizer"><b>Microsoft Store 免费下载</b></a></p>
+      <p>特别感谢 <a href="https://worldpane.com/zh/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer"><b>AI互动壁纸（Worldpane）</b></a> 作者对本项目的支持 🐶</p>
+      <p>一款支持 Windows / macOS 的桌面互动壁纸软件——在桌面上随手就能点物品互动、像小沙盒一样摆弄场景，也可以接自己的模型或把网页、小游戏做成互动壁纸。</p>
+      <p>内置几十套免费互动壁纸，<a href="https://worldpane.com/zh/?utm_source=github&utm_medium=readme&utm_campaign=prompt-optimizer"><b>worldpane.com</b></a> 打开就能直接在线试玩。</p>
     </td>
   </tr>
 </table>
