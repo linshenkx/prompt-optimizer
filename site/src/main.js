@@ -1,10 +1,19 @@
 import './styles.css'
-import { inject } from '@vercel/analytics'
+import { inject, track } from '@vercel/analytics'
 
 inject()
 
+function trackAnalyticsEvent(name, props) {
+  try {
+    track(name, props)
+  } catch {
+    // Ignore analytics errors when blocked by extensions
+  }
+}
+
 const STORAGE_KEY = 'prompt-optimizer-site-locale'
 const THEME_STORAGE_KEY = 'prompt-optimizer-site-theme'
+const SPONSOR_BAR_DISMISSED_KEY = 'prompt-optimizer-sponsor-bar-dismissed'
 const SUPPORTED_LOCALES = ['zh-CN', 'en']
 const THEME_MODES = ['system', 'dark', 'light']
 
@@ -142,6 +151,17 @@ const translations = {
       product: '产品',
       docs: '文档',
       github: 'GitHub'
+    },
+    sponsor: {
+      label: '特别鸣谢',
+      text: 'AI互动壁纸（Worldpane）— Windows / macOS 桌面可互动壁纸，支持自有模型创作 🐶',
+      linkText: 'worldpane.com ↗',
+      url: 'https://worldpane.com/zh/?utm_source=po_site&utm_medium=site&utm_campaign=prompt-optimizer',
+      popoverTitle: 'AI互动壁纸（Worldpane）',
+      popoverMeta: 'Windows / macOS',
+      popoverBody: '在桌面上随手点物品互动、像小沙盒一样摆弄场景，内置几十套免费互动壁纸，打开官网即可在线试玩。',
+      imageAlt: 'Worldpane AI互动壁纸桌面实录演示',
+      closeAria: '关闭特别鸣谢提示条'
     }
   },
   en: {
@@ -277,6 +297,17 @@ const translations = {
       product: 'Product',
       docs: 'Docs',
       github: 'GitHub'
+    },
+    sponsor: {
+      label: 'Special Thanks',
+      text: 'Worldpane (AI Live Wallpaper) — interactive desktop wallpapers for Windows & macOS.',
+      linkText: 'worldpane.com ↗',
+      url: 'https://worldpane.com/?utm_source=po_site&utm_medium=site&utm_campaign=prompt-optimizer',
+      popoverTitle: 'Worldpane (AI Live Wallpaper)',
+      popoverMeta: 'Windows & macOS',
+      popoverBody: 'Click and play with objects right on your desktop, or turn prompts, web art, and mini-games into wallpapers (BYOK, local models, or optional Store credits). Dozens free.',
+      imageAlt: 'Worldpane interactive desktop wallpaper demo',
+      closeAria: 'Dismiss sponsor notice'
     }
   }
 }
@@ -379,6 +410,57 @@ function renderGithubPill(copy) {
   `
 }
 
+function isSponsorBarDismissed() {
+  try {
+    return window.localStorage.getItem(SPONSOR_BAR_DISMISSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function renderSponsorBar(copy) {
+  if (isSponsorBarDismissed()) return ''
+  const s = copy.sponsor
+  return `
+    <div class="site-sponsor-bar" role="region" aria-label="${s.label}">
+      <div class="site-sponsor-bar__inner">
+        <div class="site-sponsor-trigger" data-sponsor-trigger>
+          <span class="site-sponsor-bar__tag">${s.label}</span>
+          <img class="site-sponsor-bar__icon" src="/images/other/worldpane-vane.svg" alt="" width="18" height="18" />
+          <span class="site-sponsor-bar__text">${s.text}</span>
+          <a class="site-sponsor-bar__link" href="${s.url}" target="_blank" rel="noopener" data-sponsor-click="bar">${s.linkText}</a>
+
+          <div class="site-sponsor-popover" aria-hidden="true">
+            <a class="site-sponsor-popover__card" href="${s.url}" target="_blank" rel="noopener" tabindex="-1" data-sponsor-click="popover">
+              <div class="site-sponsor-popover__media">
+                <img
+                  data-sponsor-preview-src="/images/other/worldpane-silicon.webp"
+                  alt="${s.imageAlt}"
+                  width="480"
+                  height="270"
+                  decoding="async"
+                />
+              </div>
+              <div class="site-sponsor-popover__head">
+                <strong>${s.popoverTitle}</strong>
+                <span>${s.popoverMeta}</span>
+              </div>
+              <p class="site-sponsor-popover__body">${s.popoverBody}</p>
+            </a>
+          </div>
+        </div>
+        <button
+          class="site-sponsor-bar__close"
+          type="button"
+          data-sponsor-dismiss="true"
+          aria-label="${s.closeAria}"
+          title="${s.closeAria}"
+        >×</button>
+      </div>
+    </div>
+  `
+}
+
 function renderNav(copy, themeMode) {
   return `
     <a href="https://prompt.always200.com" target="_blank" rel="noopener">${copy.nav.product}</a>
@@ -414,6 +496,7 @@ function renderApp(locale, themeMode) {
   if (themeColorMeta) themeColorMeta.setAttribute('content', resolvedTheme === 'dark' ? '#081120' : '#f8fbfe')
 
   document.querySelector('#app').innerHTML = `
+    ${renderSponsorBar(copy)}
     <div class="site-shell">
       <div class="site-background" aria-hidden="true">
         <div class="site-glow site-glow--left"></div>
@@ -442,7 +525,7 @@ function renderApp(locale, themeMode) {
             <h1 class="hero-title">${copy.hero.title}</h1>
             <p class="hero-lead">${copy.hero.lead}</p>
             <div class="hero-actions">
-              <a class="button button--primary" href="https://prompt.always200.com" target="_blank" rel="noopener">${copy.hero.primary}</a>
+              <a class="button button--primary" href="https://prompt.always200.com" target="_blank" rel="noopener" data-hero-cta="open_optimizer">${copy.hero.primary}</a>
               <a class="button" href="${copy.hero.guide}" target="_blank" rel="noopener" aria-describedby="hero-setup">${copy.hero.secondary}</a>
             </div>
             <p class="hero-setup" id="hero-setup">${copy.hero.setupNote}</p>
@@ -653,6 +736,66 @@ function bindInteractions(locale, themeMode) {
       }
     })
   })
+
+  const analyticsLocale = locale === 'en' ? 'en' : 'zh'
+
+  document.querySelectorAll('[data-hero-cta]').forEach((link) => {
+    link.addEventListener('click', () => {
+      trackAnalyticsEvent('hero_cta_click', {
+        cta: link.getAttribute('data-hero-cta') || 'open_optimizer',
+        locale: analyticsLocale
+      })
+    })
+  })
+
+  const sponsorDismiss = document.querySelector('[data-sponsor-dismiss="true"]')
+  if (sponsorDismiss) {
+    sponsorDismiss.addEventListener('click', () => {
+      trackAnalyticsEvent('sponsor_dismiss', {
+        sponsor: 'worldpane',
+        placement: 'site_bar',
+        locale: analyticsLocale
+      })
+      try {
+        window.localStorage.setItem(SPONSOR_BAR_DISMISSED_KEY, '1')
+      } catch {
+        // Ignore storage errors in private browsing
+      }
+      sponsorDismiss.closest('.site-sponsor-bar')?.remove()
+    })
+  }
+
+  document.querySelectorAll('[data-sponsor-click]').forEach((link) => {
+    link.addEventListener('click', () => {
+      trackAnalyticsEvent('sponsor_click', {
+        sponsor: 'worldpane',
+        placement: 'site_bar',
+        surface: link.getAttribute('data-sponsor-click') || 'bar',
+        locale: analyticsLocale
+      })
+    })
+  })
+
+  const sponsorTrigger = document.querySelector('[data-sponsor-trigger]')
+  if (sponsorTrigger) {
+    const hydratePreview = () => {
+      const img = sponsorTrigger.querySelector('img[data-sponsor-preview-src]')
+      if (img && !img.getAttribute('src')) {
+        const src = img.getAttribute('data-sponsor-preview-src')
+        if (src) img.setAttribute('src', src)
+      }
+      if (!sponsorHoverTracked) {
+        sponsorHoverTracked = true
+        trackAnalyticsEvent('sponsor_hover', {
+          sponsor: 'worldpane',
+          placement: 'site_bar',
+          locale: analyticsLocale
+        })
+      }
+    }
+    sponsorTrigger.addEventListener('pointerenter', hydratePreview, { once: true })
+    sponsorTrigger.addEventListener('focusin', hydratePreview, { once: true })
+  }
 }
 
 function bindImagePreview(copy) {
@@ -750,6 +893,7 @@ function bindMotionEffects() {
 let currentLocale = getInitialLocale()
 let currentThemeMode = getInitialThemeMode()
 let currentHeroMedia = 'video'
+let sponsorHoverTracked = false
 
 document.addEventListener('pointerdown', (event) => {
   if (event.target.closest('.site-header')) return

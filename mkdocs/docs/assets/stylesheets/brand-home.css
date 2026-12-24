@@ -1290,3 +1290,116 @@ body {
     animation: none !important;
   }
 }
+
+/* Desktop-only TOC sponsor card (static by default, animated on hover) */
+.po-toc-sponsor {
+  margin: 1.15rem 0.6rem 0.8rem;
+  padding: 0.62rem;
+  border: 1px solid var(--po-border);
+  border-radius: 0.72rem;
+  background: var(--po-surface);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.md-sidebar--primary .po-toc-sponsor,
+.po-toc-sponsor[hidden] {
+  display: none !important;
+}
+
+.po-toc-sponsor:hover {
+  border-color: var(--po-border-strong);
+  box-shadow: var(--po-shadow-soft);
+}
+
+.po-toc-sponsor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  margin-bottom: 0.42rem;
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: var(--po-muted-soft);
+}
+
+.po-toc-sponsor__label {
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.po-toc-sponsor__close {
+  border: 0;
+  background: transparent;
+  color: var(--po-muted-soft);
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  border-radius: 0.28rem;
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.po-toc-sponsor__close:hover,
+.po-toc-sponsor__close:focus-visible {
+  background: var(--po-accent-soft);
+  color: var(--po-text);
+}
+
+.po-toc-sponsor__card {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.po-toc-sponsor__media {
+  overflow: hidden;
+  border-radius: 0.45rem;
+  border: 1px solid var(--po-border);
+  background: var(--po-surface-muted);
+  aspect-ratio: 16 / 9;
+  margin-bottom: 0.46rem;
+}
+
+.po-toc-sponsor__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.po-toc-sponsor__title {
+  margin: 0 0 0.22rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--po-text);
+}
+
+.po-toc-sponsor__desc {
+  margin: 0 0 0.38rem;
+  font-size: 0.6rem;
+  line-height: 1.5;
+  color: var(--po-muted);
+}
+
+.po-toc-sponsor__domain {
+  display: inline-block;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--po-accent-strong);
+}
+
+.po-toc-sponsor__card:hover .po-toc-sponsor__domain {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+@media screen and (max-width: 76.24em) {
+  .po-toc-sponsor {
+    display: none !important;
+  }
+}

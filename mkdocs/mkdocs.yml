@@ -219,7 +219,7 @@ markdown_extensions:
   - attr_list
 
 extra_css:
-  - assets/stylesheets/brand-home.css?v=20261118
+  - assets/stylesheets/brand-home.css?v=20261224
 
 # 导航配置已移至 i18n 插件内，为每种语言提供本地化导航
 

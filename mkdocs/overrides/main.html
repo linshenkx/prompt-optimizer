@@ -10,3 +10,132 @@
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
 {% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script>
+    (function () {
+      var KEY = "po-docs-sponsor-dismissed";
+      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var fineHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+      function trackSponsorEvent(name, data) {
+        try {
+          if (typeof window.va === "function") {
+            window.va("event", { name: name, data: data });
+          }
+        } catch (e) {}
+      }
+
+      function getSponsorLocale() {
+        var p = window.location.pathname || "";
+        return p === "/en" || p.indexOf("/en/") === 0 ? "en" : "zh";
+      }
+
+      function initTocSponsor() {
+        var dismissed = false;
+        try {
+          dismissed = window.localStorage.getItem(KEY) === "1";
+        } catch (e) {}
+        if (dismissed) return;
+
+        var locale = getSponsorLocale();
+        var boxes = document.querySelectorAll(".md-sidebar--secondary [data-po-toc-sponsor]");
+        for (var i = 0; i < boxes.length; i++) {
+          (function (box) {
+            if (box.dataset.bound === "1") return;
+            box.dataset.bound = "1";
+            box.hidden = false;
+
+            var impressionObserver = null;
+            if (typeof window.IntersectionObserver === "function") {
+              var impressionTracked = false;
+              impressionObserver = new window.IntersectionObserver(
+                function (entries) {
+                  if (impressionTracked) return;
+                  for (var j = 0; j < entries.length; j++) {
+                    var entry = entries[j];
+                    if (
+                      entry.isIntersecting &&
+                      entry.intersectionRatio >= 0.5 &&
+                      !box.hidden &&
+                      box.offsetParent !== null
+                    ) {
+                      impressionTracked = true;
+                      trackSponsorEvent("sponsor_impression", {
+                        sponsor: "worldpane",
+                        placement: "docs_toc",
+                        locale: locale
+                      });
+                      impressionObserver.disconnect();
+                      break;
+                    }
+                  }
+                },
+                { threshold: [0.5] }
+              );
+              impressionObserver.observe(box);
+            }
+
+            var closeBtn = box.querySelector("[data-po-toc-sponsor-close]");
+            if (closeBtn) {
+              closeBtn.addEventListener("click", function () {
+                if (impressionObserver) impressionObserver.disconnect();
+                trackSponsorEvent("sponsor_dismiss", {
+                  sponsor: "worldpane",
+                  placement: "docs_toc",
+                  locale: locale
+                });
+                try {
+                  window.localStorage.setItem(KEY, "1");
+                } catch (e) {}
+                box.hidden = true;
+              });
+            }
+
+            var link = box.querySelector("[data-po-toc-sponsor-link]");
+            var img = box.querySelector("img[data-anim-src]");
+            if (link) {
+              link.addEventListener("click", function () {
+                trackSponsorEvent("sponsor_click", {
+                  sponsor: "worldpane",
+                  placement: "docs_toc",
+                  surface: "toc_card",
+                  locale: locale
+                });
+              });
+            }
+            if (link && img && fineHover && !reduced) {
+              var staticSrc = img.getAttribute("data-static-src") || img.getAttribute("src");
+              var animSrc = img.getAttribute("data-anim-src");
+              var hoverTracked = false;
+              link.addEventListener("pointerenter", function () {
+                if (animSrc) img.setAttribute("src", animSrc);
+                if (!hoverTracked) {
+                  hoverTracked = true;
+                  trackSponsorEvent("sponsor_hover", {
+                    sponsor: "worldpane",
+                    placement: "docs_toc",
+                    locale: locale
+                  });
+                }
+              });
+              link.addEventListener("pointerleave", function () {
+                if (staticSrc) img.setAttribute("src", staticSrc);
+              });
+            }
+          })(boxes[i]);
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initTocSponsor);
+      } else {
+        initTocSponsor();
+      }
+      if (typeof document$ !== "undefined" && document$.subscribe) {
+        document$.subscribe(initTocSponsor);
+      }
+    })();
+  </script>
+{% endblock %}

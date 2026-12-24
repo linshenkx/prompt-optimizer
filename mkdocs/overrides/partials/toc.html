@@ -1,0 +1,69 @@
+{#-
+  Based on Material for MkDocs `partials/toc.html`, adding a quiet desktop-only
+  sponsor card below the page TOC (static cover by default, animated on hover,
+  dismissible via localStorage).
+-#}
+{% set title = lang.t("toc") %}
+{% if config.mdx_configs.toc and config.mdx_configs.toc.title %}
+  {% set title = config.mdx_configs.toc.title %}
+{% endif %}
+<nav class="md-nav md-nav--secondary" aria-label="{{ title | e }}">
+  {% set toc = page.toc %}
+  {% set first = toc | first %}
+  {% if first and first.level == 1 %}
+    {% set toc = first.children %}
+  {% endif %}
+  {% if toc %}
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      {{ title }}
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      {% for toc_item in toc %}
+        {% include "partials/toc-item.html" %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</nav>
+{% set is_en = page and page.url and page.url.startswith("en/") %}
+{% set sponsor_url = "https://worldpane.com/?utm_source=po_docs&utm_medium=docs&utm_campaign=prompt-optimizer" if is_en else "https://worldpane.com/zh/?utm_source=po_docs&utm_medium=docs&utm_campaign=prompt-optimizer" %}
+{% set sponsor_label = "Special Thanks" if is_en else "特别鸣谢 🐶" %}
+{% set sponsor_title = "Worldpane · AI Live Wallpaper" if is_en else "AI互动壁纸 · Worldpane" %}
+{% set sponsor_desc = "Interactive desktop wallpapers for Windows & macOS — play right on your desktop or build scenes from prompts. Dozens free." if is_en else "Windows / macOS 桌面互动壁纸：随手点桌面物品互动，也可接自有模型生成壁纸，内置几十套免费场景。" %}
+{% set sponsor_cta = "worldpane.com ↗" if is_en else "worldpane.com 在线试玩 ↗" %}
+{% set sponsor_close = "Hide sponsor card" if is_en else "关闭特别鸣谢卡片" %}
+<aside class="po-toc-sponsor" data-po-toc-sponsor hidden aria-label="{{ sponsor_label }}">
+  <div class="po-toc-sponsor__head">
+    <span class="po-toc-sponsor__label">{{ sponsor_label }}</span>
+    <button
+      class="po-toc-sponsor__close"
+      type="button"
+      data-po-toc-sponsor-close
+      aria-label="{{ sponsor_close }}"
+      title="{{ sponsor_close }}"
+    >×</button>
+  </div>
+  <a
+    class="po-toc-sponsor__card"
+    href="{{ sponsor_url }}"
+    target="_blank"
+    rel="noopener"
+    data-po-toc-sponsor-link
+  >
+    <div class="po-toc-sponsor__media">
+      <img
+        src="{{ 'assets/images/other/worldpane-silicon-poster.webp' | url }}"
+        data-static-src="{{ 'assets/images/other/worldpane-silicon-poster.webp' | url }}"
+        data-anim-src="{{ 'assets/images/other/worldpane-silicon.webp' | url }}"
+        alt="{{ sponsor_title | e }}"
+        width="480"
+        height="270"
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+    <p class="po-toc-sponsor__title">{{ sponsor_title }}</p>
+    <p class="po-toc-sponsor__desc">{{ sponsor_desc }}</p>
+    <span class="po-toc-sponsor__domain">{{ sponsor_cta }}</span>
+  </a>
+</aside>
