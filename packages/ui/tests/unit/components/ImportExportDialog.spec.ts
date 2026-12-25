@@ -162,6 +162,10 @@ describe('ImportExportDialog', () => {
 
     await wrapper.vm.handleExportToFile()
 
+    expect(mockContextEditor.exportToFile).toHaveBeenCalledWith(
+      'standard',
+      expect.stringMatching(/^context-export-\d+\.json$/)
+    )
     expect(wrapper.emitted('export-success')).toBeTruthy()
     expect(wrapper.vm.exportError).toBe('')
   })

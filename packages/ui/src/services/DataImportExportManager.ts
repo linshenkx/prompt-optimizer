@@ -32,10 +32,11 @@ export class DataImportExportManager implements DataImportExport {
       }
 
       // 检查文件类型
-      if (!file.name.toLowerCase().endsWith('.json')) {
+      const lowerName = file.name.toLowerCase()
+      if (!lowerName.endsWith('.json') && !lowerName.endsWith('.txt')) {
         return {
           success: false,
-          error: 'Only JSON files are supported'
+          error: 'Only JSON or TXT files are supported'
         }
       }
 
@@ -109,8 +110,10 @@ export class DataImportExportManager implements DataImportExport {
       const jsonString = JSON.stringify(exportData, null, 2)
       
       // 生成文件名
-      const defaultFilename = this.generateFilename(format)
-      const finalFilename = filename || defaultFilename
+      const rawFilename = filename || this.generateFilename(format)
+      const finalFilename = rawFilename.toLowerCase().endsWith('.json')
+        ? rawFilename
+        : `${rawFilename}.json`
 
       // 创建下载链接
       const blob = new Blob([jsonString], { type: 'application/json' })
@@ -166,12 +169,37 @@ export class DataImportExportManager implements DataImportExport {
       return 'unknown'
     }
 
+    if (Array.isArray(data)) {
+      const first = data[0]
+      if (!first || typeof first !== 'object' || Array.isArray(first)) {
+        return 'unknown'
+      }
+      const firstObj = first as Record<string, unknown>
+
+      // LangFuse 官方数组导出: [{ id, input: ... }]
+      if (firstObj.input !== undefined) {
+        return 'langfuse'
+      }
+
+      // 检测会话消息格式（允许空字符串 content，例如仅包含 tool_calls 的消息）
+      if (typeof firstObj.role === 'string' && Object.prototype.hasOwnProperty.call(firstObj, 'content')) {
+        return 'conversation'
+      }
+
+      return 'unknown'
+    }
+
     const dataObj = data as Record<string, unknown>
 
-    // 检测LangFuse格式
-    if (dataObj.id && dataObj.input && typeof dataObj.input === 'object' &&
-        (dataObj.input as Record<string, unknown>).messages) {
-      return 'langfuse'
+    // 检测LangFuse格式（兼容带或不带 id 的单条 trace 以及 input 为消息数组/对象）
+    if (dataObj.input !== undefined) {
+      if (Array.isArray(dataObj.input)) {
+        return 'langfuse'
+      }
+      if (dataObj.input && typeof dataObj.input === 'object' &&
+          Array.isArray((dataObj.input as Record<string, unknown>).messages)) {
+        return 'langfuse'
+      }
     }
 
     const hasMessages = Array.isArray(dataObj.messages)
@@ -190,14 +218,6 @@ export class DataImportExportManager implements DataImportExport {
     // 检测OpenAI格式
     if (hasMessages && dataObj.model) {
       return 'openai'
-    }
-
-    // 检测会话消息格式
-    if (Array.isArray(data) && data.length > 0 &&
-        data[0] && typeof data[0] === 'object' &&
-        (data[0] as Record<string, unknown>).role &&
-        (data[0] as Record<string, unknown>).content) {
-      return 'conversation'
     }
 
     return 'unknown'
@@ -316,8 +336,8 @@ export class DataImportExportManager implements DataImportExport {
       const reader = new FileReader()
       
       reader.onload = (event) => {
-        if (event.target?.result) {
-          resolve(event.target.result as string)
+        if (typeof event.target?.result === 'string') {
+          resolve(event.target.result)
         } else {
           reject(new Error('Failed to read file'))
         }

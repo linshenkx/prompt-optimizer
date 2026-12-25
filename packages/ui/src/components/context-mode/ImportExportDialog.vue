@@ -523,7 +523,7 @@ const handleExportToFile = () => {
 
         const success = contextEditor.exportToFile(
             selectedExportFormat.value as ExportFormat,
-            `context-export-${Date.now()}`,
+            `context-export-${Date.now()}.json`,
         );
 
         if (success) {
