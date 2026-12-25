@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { flushPromises, shallowMount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, shallowMount, type VueWrapper } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import VariableImporter from '../../../src/components/variable/VariableImporter.vue'
 import VariableManagerModal from '../../../src/components/variable/VariableManagerModal.vue'
@@ -7,19 +7,26 @@ import VariableManagerModal from '../../../src/components/variable/VariableManag
 const wrappers: VueWrapper[] = []
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
 
-function exportCsv(variables: Record<string, string>): string {
+function exportVariables(variables: Record<string, string>, format: 'csv' | 'txt' = 'csv'): string {
   const wrapper = shallowMount(VariableManagerModal, { props: { visible: true, variableManager: {
     variableManager: ref({ resolveAllVariables: () => variables, getVariableSource: () => 'custom' }),
   } as any } })
   wrappers.push(wrapper)
-  return (wrapper.vm as any).getExportPreview()
+  const vm = wrapper.vm as any
+  vm.exportFormat = format
+  return vm.getExportPreview()
 }
 
-async function importText(text: string) {
+function exportCsv(variables: Record<string, string>): string {
+  return exportVariables(variables, 'csv')
+}
+
+async function importText(text: string, format: 'csv' | 'txt' = 'csv') {
   const wrapper = shallowMount(VariableImporter, { props: { show: true } })
   wrappers.push(wrapper)
   const vm = wrapper.vm as any
   vm.activeMethod = 'text'
+  vm.textFormat = format
   await nextTick()
   vm.importText = text
   await nextTick()
@@ -27,11 +34,11 @@ async function importText(text: string) {
   return { imported: wrapper.emitted('import')?.[0][0], error: vm.error as string }
 }
 
-async function importFile(text: string) {
+async function importFile(text: string, fileName = 'variables.csv', type = 'text/csv') {
   const wrapper = shallowMount(VariableImporter, { props: { show: true } })
   wrappers.push(wrapper)
   const vm = wrapper.vm as any
-  vm.handleFile(new File([text], 'variables.csv', { type: 'text/csv' }))
+  vm.handleFile(new File([text], fileName, { type }))
   await expect.poll(() => vm.importText).toBe(text)
   await flushPromises()
   vm.importVariables()
@@ -83,5 +90,55 @@ describe('VariableImporter CSV', () => {
     const { imported, error } = await importText(`name,value\n"${name}",x`)
     expect(imported).toBeUndefined()
     expect(error).toContain(name)
+  })
+})
+
+describe('VariableImporter TXT', () => {
+  const txtVariables = {
+    url: 'https://example.com:8080/path?a=1&b=2',
+    tone: 'Style: friendly, concise',
+    json: '{"name": "test", "port": 8080}',
+    empty: '',
+    '变量名': '中文:带冒号=值',
+  }
+
+  it('reads back single-line variables from the TXT export file and pasted text', async () => {
+    const exported = exportVariables(txtVariables, 'txt')
+    expect(await importFile(exported, 'variables.txt', 'text/plain')).toEqual({ imported: txtVariables, error: '' })
+    expect(await importText(exported, 'txt')).toEqual({ imported: txtVariables, error: '' })
+  })
+
+  it('splits on the earliest separator among =, :, and tab', async () => {
+    const { imported, error } = await importText(
+      '# comment\nendpoint:https://example.com?a=1\ntab_key\tval=1:2\nempty=\n',
+      'txt',
+    )
+    expect(error).toBe('')
+    expect(imported).toEqual({
+      endpoint: 'https://example.com?a=1',
+      tab_key: 'val=1:2',
+      empty: '',
+    })
+  })
+
+  it.each(['foo bar', '1st', '__proto__'])('refuses the invalid TXT name %s', async (name) => {
+    const { imported, error } = await importText(`${name}=value`, 'txt')
+    expect(imported).toBeUndefined()
+    expect(error).toContain(name)
+  })
+
+  it('displays saveError even when not in compact mobile layout', () => {
+    const ModalStub = { template: '<div><slot /><slot name="footer" /></div>' }
+    const wrapper = mount(VariableImporter, {
+      props: { show: true, saveError: 'Variable value too long' },
+      global: {
+        stubs: {
+          NModal: ModalStub,
+          AdaptiveModal: ModalStub,
+        },
+      },
+    })
+    wrappers.push(wrapper)
+    expect(wrapper.text()).toContain('Variable value too long')
   })
 })

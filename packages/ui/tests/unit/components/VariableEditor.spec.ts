@@ -68,4 +68,22 @@ describe('VariableEditor', () => {
 
     expect(nameRules[2].validator({}, 'originalPrompt')).toBeInstanceOf(Error)
   })
+
+  it('displays saveError on desktop as well as compact layouts', () => {
+    const wrapper = mount(VariableEditor, {
+      props: {
+        show: true,
+        existingNames: [],
+        saveError: 'Storage unavailable',
+      },
+      global: {
+        stubs: {
+          ...stubs,
+          NAlert: { template: '<div class="alert-stub"><slot /></div>' },
+        },
+      },
+    })
+
+    expect(wrapper.text()).toContain('Storage unavailable')
+  })
 })

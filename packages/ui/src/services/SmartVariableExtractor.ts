@@ -3,6 +3,7 @@
  */
 
 import type { VariableExtractor } from '../types'
+import { isValidVariableName } from '../types/variable'
 
 // 内置常见变量名库
 const COMMON_VARIABLES = {
@@ -171,7 +172,7 @@ export class SmartVariableExtractor implements VariableExtractor {
     for (const [name, value] of Object.entries(variables)) {
       // 匹配 {{variableName}} 格式，允许空格
       const pattern = new RegExp(`\\{\\{\\s*${this.escapeRegExp(name)}\\s*\\}\\}`, 'g')
-      result = result.replace(pattern, value)
+      result = result.replace(pattern, () => value)
     }
 
     return result
@@ -197,6 +198,9 @@ export class SmartVariableExtractor implements VariableExtractor {
     while ((match = pattern.exec(content)) !== null) {
       const fullMatch = match[0]
       const variableName = match[1].trim()
+      if (!isValidVariableName(variableName)) {
+        continue
+      }
       const start = match.index
       const end = match.index + fullMatch.length
 
@@ -220,7 +224,7 @@ export class SmartVariableExtractor implements VariableExtractor {
 
   // 私有方法：验证变量名是否有效
   private isValidVariableName(name: string): boolean {
-    return /^[a-zA-Z][a-zA-Z0-9_]*$/.test(name) && name.length <= 50
+    return isValidVariableName(name)
   }
 
   // 私有方法：计算模式匹配置信度

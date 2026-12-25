@@ -363,9 +363,14 @@ export class VariableManager implements IVariableManager {
       const data = JSON.parse(jsonData);
       
       if (data.customVariables && typeof data.customVariables === 'object') {
-        // 验证每个变量名
+        // 验证每个变量名、禁止覆盖预定义变量并限制长度
         for (const [name, value] of Object.entries(data.customVariables)) {
-          if (typeof value === 'string' && this.validateVariableName(name)) {
+          if (
+            typeof value === 'string' &&
+            this.validateVariableName(name) &&
+            !this.isPredefinedVariable(name) &&
+            value.length <= VARIABLE_VALIDATION.MAX_VALUE_LENGTH
+          ) {
             this.customVariables[name] = value;
           }
         }

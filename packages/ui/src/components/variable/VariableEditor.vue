@@ -14,7 +14,7 @@
         :mask-closable="!isCompact || !isBusy"
         compact-class="mobile-variable-editor"
     >
-        <NAlert v-if="isCompact && saveError" type="error" class="variable-save-error">{{ saveError }}</NAlert>
+        <NAlert v-if="saveError" type="error" class="variable-save-error">{{ saveError }}</NAlert>
         <NForm
             ref="formRef"
             :model="formData"

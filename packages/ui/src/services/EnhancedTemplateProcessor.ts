@@ -158,7 +158,7 @@ export class EnhancedTemplateProcessor implements TemplateProcessor {
     for (const [name, value] of Object.entries(variables)) {
       // 标准格式 {{variableName}}
       const standardPattern = new RegExp(`\\{\\{\\s*${this.escapeRegExp(name)}\\s*\\}\\}`, 'g')
-      result = result.replace(standardPattern, value)
+      result = result.replace(standardPattern, () => value)
 
       // 条件格式（未来扩展）
       // {% if variableName %} ... {% endif %}
@@ -259,7 +259,7 @@ export class EnhancedTemplateProcessor implements TemplateProcessor {
       }
 
       // 执行替换
-      processed = processed.replace(pattern, highlightVariables ? `[${value}]` : value)
+      processed = processed.replace(pattern, () => (highlightVariables ? `[${value}]` : value))
     }
 
     return {

@@ -451,8 +451,9 @@ export class PromptDataConverter implements DataConverter {
   private replaceVariables(content: string, variables: Record<string, string>): string {
     let result = content
     for (const [name, value] of Object.entries(variables)) {
-      const pattern = new RegExp(`\\{\\{\\s*${name}\\s*\\}\\}`, 'g')
-      result = result.replace(pattern, value)
+      const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const pattern = new RegExp(`\\{\\{\\s*${escapedName}\\s*\\}\\}`, 'g')
+      result = result.replace(pattern, () => value)
     }
     return result
   }
