@@ -1027,7 +1027,7 @@ const getExportPreview = (): string => {
         case "csv": {
             const csvLines = ["name,value"];
             for (const [name, value] of Object.entries(customVarsObject)) {
-                csvLines.push(`"${name}","${value.replace(/"/g, '""')}"`);
+                csvLines.push(`"${name.replace(/"/g, '""')}","${value.replace(/"/g, '""')}"`);
             }
             return csvLines.join("\n");
         }
