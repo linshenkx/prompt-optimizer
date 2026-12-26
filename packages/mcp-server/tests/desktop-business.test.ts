@@ -92,6 +92,31 @@ describe('desktop business services against isolated real SQLite', () => {
     await mutate('videoModels', 'deleteConfig', ['ark-test']);
     expect((await query('videoModels', 'getAllConfigs')).result).toHaveLength(0);
   });
+  it('cancels a provider video task whose id arrives after po_runs_cancel', async () => {
+    const baseURL = 'https://ark.example.invalid/api/v3';
+    await mutate('videoModels', 'addConfig', [{
+      id: 'ark-late', providerId: 'ark', name: 'Late task', modelId: 'doubao-seedance-2-0-fast-260128',
+      baseURL, apiKey: 'synthetic-video-secret', enabled: true,
+    }]);
+    let reply!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { reply = resolve; });
+    const send = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pending)
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    const { runId } = await host.call('po_runs_start', {
+      sourceId, requestKey: 'late-video', expectedRevision: (await query('favorites', 'getFavorites')).revision,
+      input: { kind: 'video', request: { configId: 'ark-late', prompt: 'A slow pan' } },
+    }) as { runId: string };
+    const tasks = baseURL + '/contents/generations/tasks';
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith(tasks, expect.objectContaining({ method: 'POST' })));
+    await host.call('po_runs_cancel', { sourceId, runId });
+    const terminal = { status: 'cancelled', error: { code: 'RUN_CANCELLED' } };
+    await vi.waitFor(async () => expect(await host.call('po_runs_get', { sourceId, runId })).toMatchObject(terminal));
+    reply(Response.json({ id: 'late-id' }));
+    await vi.waitFor(() => expect(send.mock.calls.map(([url, init]) => [url, init?.method])).toEqual([
+      [tasks, 'POST'], [tasks + '/late-id', 'DELETE'],
+    ]));
+    expect(await host.call('po_runs_get', { sourceId, runId })).toMatchObject(terminal);
+  });
   it('creates, finds and edits a favorite, replays a write without duplication, and rejects key reuse', async () => {
     const { revision } = await query('favorites', 'getFavorites');
     const request = { sourceId, domain: 'favorites', operation: 'addFavorite', arguments: [favorite()], expectedRevision: revision, requestKey: 'add-1' };
