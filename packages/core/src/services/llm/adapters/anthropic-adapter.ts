@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { AbstractTextProviderAdapter } from './abstract-adapter'
-import { APIError } from '../errors'
+import { APIError, RequestConfigError } from '../errors'
 import { isLocalServiceAddress } from '../local-service-models'
 import { normalizeAnthropicUsage } from '../usage'
 import type {
@@ -13,6 +13,7 @@ import type {
   LLMResponse,
   StreamHandlers,
   ParameterDefinition,
+  ToolCall,
   ToolDefinition
 } from '../types'
 
@@ -679,69 +680,32 @@ export class AnthropicAdapter extends AbstractTextProviderAdapter {
         ? await client.messages.stream(requestParams, { signal: callbacks.signal })
         : await client.messages.stream(requestParams)
 
-      let accumulatedContent = ''
+      const toolCalls: ToolCall[] = []
       let accumulatedReasoning = ''
-      const toolCalls: any[] = []
-      let currentToolCallIndex = -1
-
-      // 监听原生 thinking 事件（Extended Thinking）
-      ;(stream as any).on('thinking', (thinkingDelta: string) => {
-        accumulatedReasoning += thinkingDelta
-        if (callbacks.onReasoningToken) {
-          callbacks.onReasoningToken(thinkingDelta)
+      stream.on('thinking', delta => {
+        accumulatedReasoning += delta
+        callbacks.onReasoningToken?.(delta)
+      })
+      stream.on('text', text => {
+        this.processStreamContentWithThinkTags(text, callbacks, thinkState)
+      })
+      // The SDK emits contentBlock once it has assembled the full input, including empty objects.
+      stream.on('contentBlock', block => {
+        if (block.type !== 'tool_use') return
+        const call: ToolCall = {
+          id: block.id,
+          type: 'function',
+          function: { name: block.name, arguments: JSON.stringify(block.input) }
         }
+        toolCalls.push(call)
+        callbacks.onToolCall?.(call)
       })
 
-      // 监听内容块开始事件
-      ;(stream as any).on('contentBlockStart', (event: any) => {
-        if (event.contentBlock?.type === 'tool_use') {
-          currentToolCallIndex++
-          toolCalls.push({
-            id: event.contentBlock.id,
-            type: 'function' as const,
-            function: {
-              name: event.contentBlock.name,
-              arguments: ''
-            }
-          })
-        }
-      })
 
-      // 监听内容块增量事件
-      ;(stream as any).on('contentBlockDelta', (event: any) => {
-        if (event.delta?.type === 'text_delta') {
-          // 处理文本内容
-          const text = event.delta.text || ''
-          accumulatedContent += text
-          this.processStreamContentWithThinkTags(text, callbacks, thinkState)
-        } else if (event.delta?.type === 'input_json_delta') {
-          // 处理工具调用参数增量
-          if (currentToolCallIndex >= 0 && toolCalls[currentToolCallIndex]) {
-            toolCalls[currentToolCallIndex].function.arguments += event.delta.partial_json || ''
-
-            // 尝试解析完整的 JSON，如果成功则触发回调
-            try {
-              JSON.parse(toolCalls[currentToolCallIndex].function.arguments)
-              if (callbacks.onToolCall) {
-                callbacks.onToolCall(toolCalls[currentToolCallIndex])
-              }
-            } catch {
-              // JSON 还不完整，继续累积
-            }
-          }
-        }
-      })
-
-      // 监听最终消息
-      ;(stream as any).on('error', (error: any) => {
-        callbacks.onError(error)
-      })
-
-      // 等待流完成
       const message = await stream.finalMessage()
 
       const response: LLMResponse = {
-        content: accumulatedContent,
+        content: this.extractContent(message),
         reasoning: accumulatedReasoning || undefined,
         toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
         metadata: this.buildResponseMetadata(message)
@@ -790,13 +754,43 @@ export class AnthropicAdapter extends AbstractTextProviderAdapter {
   /**
    * 转换消息格式
    */
-  private convertMessages(messages: Message[]) {
-    return messages
-      .filter(msg => msg.role !== 'system')
-      .map(msg => ({
-        role: msg.role as 'user' | 'assistant',
-        content: msg.content
-      }))
+  private convertMessages(messages: Message[]): Anthropic.MessageParam[] {
+    const converted: Anthropic.MessageParam[] = []
+    let results: Anthropic.ToolResultBlockParam[] | undefined
+    for (const msg of messages) {
+      if (msg.role === 'system') continue
+      if (msg.role === 'tool') {
+        if (!msg.tool_call_id) throw new RequestConfigError('Tool result requires a tool_call_id')
+        // Parallel calls are answered together in the next user turn.
+        if (!results) {
+          results = []
+          converted.push({ role: 'user', content: results })
+        }
+        results.push({ type: 'tool_result', tool_use_id: msg.tool_call_id, content: msg.content })
+        continue
+      }
+      results = undefined
+      if (msg.role === 'assistant' && msg.tool_calls?.length) {
+        const content: Anthropic.ContentBlockParam[] = []
+        if (msg.content) content.push({ type: 'text', text: msg.content })
+        for (const call of msg.tool_calls) {
+          let input: unknown
+          try {
+            input = JSON.parse(call.function.arguments)
+          } catch {
+            throw new RequestConfigError('Tool arguments must be valid JSON')
+          }
+          if (!input || typeof input !== 'object' || Array.isArray(input)) {
+            throw new RequestConfigError('Tool arguments must be a JSON object')
+          }
+          content.push({ type: 'tool_use', id: call.id, name: call.function.name, input })
+        }
+        converted.push({ role: 'assistant', content })
+      } else {
+        converted.push({ role: msg.role, content: msg.content })
+      }
+    }
+    return converted
   }
 
   /**
