@@ -546,6 +546,11 @@ export class ProductRuns {
       if (run.status !== 'succeeded' || typeof run.output !== 'string' ||
         !['optimize', 'optimize-message', 'iterate'].includes(run.kind)) throw new DesktopBusinessError('RUN_NOT_HISTORY_COMPATIBLE');
       const stage = new BusinessStage(new Map(await this.provider.getAllEntries()));
+      // A peer may have saved this run between get() and the history snapshot.
+      const stagedRuns = createDesktopRunRepository(stage);
+      const current = await stagedRuns.get(id);
+      if (current.historyChainId) return current;
+      if (current.status !== run.status) throw new DesktopBusinessError('REVISION_CONFLICT');
       const input = (run.input as { request: Record<string, unknown> }).request;
       const templateId = typeof input.templateId === 'string' ? input.templateId : '';
       let recordType: PromptRecordType = run.kind === 'optimize-message'
@@ -569,8 +574,18 @@ export class ProductRuns {
         type: recordType, timestamp: Date.now(),
         modelKey: input.modelKey, templateId, metadata: { desktopRunId: run.id },
       }) as { chainId: string };
-      const saved = await createDesktopRunRepository(stage).update(id, { saved: true, historyChainId: chain.chainId });
-      await stage.commit(this.provider);
+      const saved = await stagedRuns.update(id, { saved: true, historyChainId: chain.chainId });
+      try {
+        await stage.commit(this.provider);
+      } catch (error) {
+        // If another save won after the snapshot, return its committed chain.
+        // Changes to other runs or history still require a fresh request.
+        if (error instanceof DesktopBusinessError && error.code === 'REVISION_CONFLICT') {
+          const winner = (await this.repository.list()).find(item => item.id === id && !item.deleted);
+          if (winner?.historyChainId) return winner;
+        }
+        throw error;
+      }
       return saved;
     }
     if (run.saved) return run;

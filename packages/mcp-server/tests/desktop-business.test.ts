@@ -262,6 +262,42 @@ describe('desktop business services against isolated real SQLite', () => {
     expect(await repository.get(run.id)).toEqual(run);
     expect(await repository.get(gone.id)).toMatchObject({ status: 'interrupted', error: { code: 'RUN_INTERRUPTED' } });
   });
+  it.each(['before snapshot', 'after snapshot', 'unrelated write'])('keeps concurrent history saves idempotent (%s)', async timing => {
+    const repository = createDesktopRunRepository(peer.provider);
+    const run = await repository.create({
+      id: crypto.randomUUID(), requestKey: 'optimize', requestHash: 'hash', ownerId: 'finished',
+      kind: 'optimize', status: 'succeeded', createdAt: 10, updatedAt: 10, saved: false,
+      input: { request: { originalPrompt: 'Original', modelKey: 'test' } }, output: 'Improved',
+    });
+    const client = createProductBusiness(peer.provider, sourceId, { owner: { id: 'peer', isGone: () => false } });
+    const request = { sourceId, runId: run.id, target: 'history' };
+    const read = peer.provider.getAllEntries.bind(peer.provider);
+    let winner: unknown;
+    vi.spyOn(peer.provider, 'getAllEntries').mockImplementationOnce(async () => {
+      const snapshot = timing === 'before snapshot' ? undefined : await read();
+      if (timing === 'unrelated write') {
+        await repository.create({ ...run, id: crypto.randomUUID(), requestKey: 'unrelated' });
+      } else {
+        winner = await host.call('po_runs_save', request);
+      }
+      return snapshot ?? read();
+    });
+    try {
+      const save = client.call('po_runs_save', request);
+      if (timing === 'unrelated write') {
+        await expect(save).rejects.toMatchObject({ code: 'REVISION_CONFLICT' });
+        expect(await repository.get(run.id)).toEqual(run);
+        expect((await query('history', 'getRecords')).result).toEqual([]);
+      } else {
+        const saved = await save;
+        expect(saved).toEqual(winner);
+        expect(await host.call('po_runs_save', request)).toEqual(winner);
+        expect((await query('history', 'getRecords')).result).toEqual([
+          expect.objectContaining({ optimizedPrompt: 'Improved', metadata: expect.objectContaining({ desktopRunId: run.id }) }),
+        ]);
+      }
+    } finally { await client.close(); }
+  });
   it('archives survive export/import, refuses stale deletion and never revives a tombstone', async () => {
     const repository = createDesktopRunRepository(peer.provider);
     const run = { id: crypto.randomUUID(), requestKey: 'repo-fixture', requestHash: 'hash', ownerId: '0:fixture',
