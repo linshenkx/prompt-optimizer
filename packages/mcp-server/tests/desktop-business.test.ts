@@ -392,4 +392,75 @@ describe('desktop business services against isolated real SQLite', () => {
     await expect(repository.create(run)).rejects.toMatchObject({ code: 'RUN_DELETED' });
     expect((await repository.exportData()).runs[0]).toMatchObject({ deleted: true, input: null });
   });
+  it('cancels a running run even when writing cancelRequested hits RUN_STORE_FULL', async () => {
+    const repository = createDesktopRunRepository(peer.provider);
+    const run = await repository.create({
+      id: crypto.randomUUID(), requestKey: 'cancel-full', requestHash: 'hash', ownerId: process.pid + ':owner',
+      kind: 'test', status: 'running', createdAt: 10, updatedAt: 10, saved: false, input: {}, partial: '', reasoning: '',
+    });
+    const client = createProductBusiness(peer.provider, sourceId, { owner: { id: 'peer', isGone: () => false } });
+    const full = new DesktopRunRepositoryError('RUN_STORE_FULL');
+    vi.spyOn(peer.provider, 'compareAndSetItem').mockRejectedValueOnce(full);
+    try {
+      const cancelled = await client.call('po_runs_cancel', { sourceId, runId: run.id }) as { cancelRequested?: boolean; partial?: string; reasoning?: string };
+      expect(cancelled.cancelRequested).toBe(true);
+      expect(cancelled.partial).toBeUndefined();
+      expect(cancelled.reasoning).toBeUndefined();
+    } finally { await client.close(); }
+  });
+  it.each(['archive', 'history'] as const)('keeps concurrent archive saves idempotent against %s wins without bumping updatedAt', async winnerTarget => {
+    const repository = createDesktopRunRepository(peer.provider);
+    const run = await repository.create({
+      id: crypto.randomUUID(), requestKey: 'save-race-' + winnerTarget, requestHash: 'hash', ownerId: 'finished',
+      kind: 'optimize', status: 'succeeded', createdAt: 10, updatedAt: 10, saved: false,
+      input: { request: { originalPrompt: 'Original', modelKey: 'test' } }, output: 'Improved',
+    });
+    const client = createProductBusiness(peer.provider, sourceId, { owner: { id: 'peer', isGone: () => false } });
+    let winner!: { updatedAt: number; historyChainId?: string };
+    const origCas = peer.provider.compareAndSetItem.bind(peer.provider);
+    vi.spyOn(peer.provider, 'compareAndSetItem').mockImplementationOnce(async (...args) => {
+      winner = await host.call('po_runs_save', { sourceId, runId: run.id, target: winnerTarget }) as { updatedAt: number; historyChainId?: string };
+      return origCas(...args);
+    });
+    try {
+      const saved = await client.call('po_runs_save', { sourceId, runId: run.id, target: 'archive' }) as { updatedAt: number; historyChainId?: string };
+      expect(saved.updatedAt).toBe(winner.updatedAt);
+      if (winnerTarget === 'history') expect(saved.historyChainId).toBe(winner.historyChainId);
+      await expect(host.call('po_runs_delete', { sourceId, runId: run.id, expectedUpdatedAt: winner.updatedAt })).resolves.toEqual({ deleted: true });
+    } finally { await client.close(); }
+  });
+  it.each(['same payload', 'reused key', 'unrelated write'] as const)('handles concurrent po_desktop_mutate commits (%s)', async scenario => {
+    const { revision } = await query('favorites', 'getFavorites');
+    const requestKey = 'concurrent-mutate-' + scenario;
+    const baseRequest = {
+      sourceId, domain: 'favorites', operation: 'addFavorite',
+      arguments: [favorite()], expectedRevision: revision, requestKey,
+    };
+    const peerClient = createProductBusiness(peer.provider, sourceId, { owner: { id: 'peer', isGone: () => false } });
+    let winner: unknown;
+    const origCommit = BusinessStage.prototype.commit;
+    vi.spyOn(BusinessStage.prototype, 'commit').mockImplementationOnce(async function (this: BusinessStage, ...args) {
+      if (scenario === 'unrelated write') {
+        await host.call('po_desktop_mutate', { ...baseRequest, requestKey: 'other-key-' + crypto.randomUUID() });
+      } else {
+        winner = await host.call('po_desktop_mutate', baseRequest);
+      }
+      return origCommit.apply(this, args);
+    });
+    try {
+      const secondCall = peerClient.call('po_desktop_mutate', scenario === 'reused key'
+        ? { ...baseRequest, arguments: [{ ...favorite(), title: 'Different title' }] }
+        : baseRequest);
+      if (scenario === 'same payload') {
+        expect(await secondCall).toEqual(winner);
+        expect((await query('favorites', 'getFavorites')).result).toHaveLength(1);
+      } else if (scenario === 'reused key') {
+        await expect(secondCall).rejects.toMatchObject({ code: 'REQUEST_KEY_REUSED' });
+        expect((await query('favorites', 'getFavorites')).result).toHaveLength(1);
+      } else {
+        await expect(secondCall).rejects.toMatchObject({ code: 'REVISION_CONFLICT' });
+        expect((await query('favorites', 'getFavorites')).result).toHaveLength(1);
+      }
+    } finally { await peerClient.close(); }
+  });
 });

@@ -255,7 +255,7 @@ export class ProductRuns {
       input: redactConfiguration({ ...input, request: persistedRequest, executionModels, sourceRevision: input.source?.expectedRevision }), partial: '', reasoning: '',
     };
     if (this.closing) throw new DesktopBusinessError('SOURCE_CLOSING');
-    for (const run of runs) await this.reconcile(run, true);
+    for (const run of await this.repository.list()) await this.reconcile(run, true);
     if (this.closing) throw new DesktopBusinessError('SOURCE_CLOSING');
     const persisted = await this.repository.create(state);
     if (persisted.id !== state.id) return this.get(persisted.id);
@@ -566,8 +566,18 @@ export class ProductRuns {
   async cancel(id: string): Promise<DesktopRun> {
     const run = await this.get(id);
     if (run.status !== 'running') return run;
-    const stored = await this.repository.update(id, current =>
-      current.status === 'running' && !current.cancelRequested ? { cancelRequested: true } : null);
+    let stored: DesktopRun;
+    try {
+      stored = await this.repository.update(id, current =>
+        current.status === 'running' && !current.cancelRequested ? { cancelRequested: true } : null);
+    } catch (error) {
+      if (!(error instanceof DesktopRunRepositoryError) || error.code !== 'RUN_STORE_FULL') throw error;
+      // Drop the two empty stream fields so cancelRequested still fits at the 32 MiB limit.
+      stored = await this.repository.update(id, current =>
+        current.status === 'running' && !current.cancelRequested
+          ? { cancelRequested: true, partial: undefined, reasoning: undefined }
+          : null, { allowOverLimit: true });
+    }
     if (stored.status === 'running') this.active.get(id)?.controller.abort(new DesktopBusinessError('RUN_CANCELLED'));
     return this.get(id);
   }
@@ -623,7 +633,11 @@ export class ProductRuns {
       return saved;
     }
     if (run.saved) return run;
-    return this.repository.update(id, { ...run, saved: true, input: redactConfiguration(run.input) });
+    return this.repository.update(id, current => {
+      if (current.status === 'running') throw new DesktopBusinessError('RUN_ACTIVE');
+      if (current.saved) return null;
+      return { saved: true, input: redactConfiguration(current.input) };
+    });
   }
 
   async close(): Promise<void> {
