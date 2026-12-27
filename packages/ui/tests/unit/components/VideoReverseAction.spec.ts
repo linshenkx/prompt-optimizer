@@ -419,4 +419,69 @@ describe('VideoReverseAction', () => {
 
     wrapper.unmount()
   })
+
+  it('immediately cancels late-registered trim handlers after close and preserves a newer run cancel handler', async () => {
+    let registerLateCancel!: () => void
+    let resolveFirstTrim!: (value: { kind: 'inline'; mimeType: string; data: string }) => void
+    const lateCancel = vi.fn(async () => {})
+    const secondCancel = vi.fn(async () => {})
+    const sendVideoUnderstanding = vi.fn(async () => ({
+      content: JSON.stringify({ prompt: 'Should not run' }),
+    }))
+
+    readOrTrimReferenceVideoMock
+      .mockImplementationOnce(async (_file: File, options?: { onCancelRegister?: (cancel: () => Promise<void>) => void }) => {
+        await new Promise<void>(resolve => { registerLateCancel = resolve })
+        options?.onCancelRegister?.(lateCancel)
+        return await new Promise(resolve => { resolveFirstTrim = resolve })
+      })
+      .mockImplementationOnce(async (_file: File, options?: { onCancelRegister?: (cancel: () => Promise<void>) => void }) => {
+        options?.onCancelRegister?.(secondCancel)
+        return await new Promise(() => {})
+      })
+
+    const { wrapper } = mountComponent({ sendVideoUnderstanding })
+
+    await wrapper.get('[data-testid="video-reverse-open"]').trigger('click')
+    await flushPromises()
+    const firstFile = new File([new Uint8Array(64)], 'first.mp4', { type: 'video/mp4' })
+    wrapper.get('[data-testid="video-reverse-dropzone"]').element.dispatchEvent(
+      createDragEvent('drop', { files: [firstFile], types: ['Files'] }),
+    )
+    await flushPromises()
+    await wrapper.get('[data-testid="video-reverse-generate"]').trigger('click')
+    await flushPromises()
+
+    // User cancels while trim initialization is still pending (before onCancelRegister).
+    await wrapper.get('[data-testid="video-reverse-cancel"]').trigger('click')
+    await flushPromises()
+    expect(lateCancel).not.toHaveBeenCalled()
+
+    // Late registration must fire immediately instead of leaking background work.
+    registerLateCancel()
+    await flushPromises()
+    expect(lateCancel).toHaveBeenCalledTimes(1)
+
+    // Start a second run, then let the first run finish its finally block.
+    await wrapper.get('[data-testid="video-reverse-open"]').trigger('click')
+    await flushPromises()
+    const secondFile = new File([new Uint8Array(64)], 'second.mp4', { type: 'video/mp4' })
+    wrapper.get('[data-testid="video-reverse-dropzone"]').element.dispatchEvent(
+      createDragEvent('drop', { files: [secondFile], types: ['Files'] }),
+    )
+    await flushPromises()
+    await wrapper.get('[data-testid="video-reverse-generate"]').trigger('click')
+    await flushPromises()
+
+    resolveFirstTrim({ kind: 'inline', mimeType: 'video/mp4', data: 'stale' })
+    await flushPromises()
+
+    // Cancelling the second run must still invoke secondCancel (not cleared by the first run's finally).
+    await wrapper.get('[data-testid="video-reverse-cancel"]').trigger('click')
+    await flushPromises()
+    expect(secondCancel).toHaveBeenCalledTimes(1)
+    expect(sendVideoUnderstanding).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
 })
