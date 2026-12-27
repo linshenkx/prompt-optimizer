@@ -12,6 +12,7 @@ import type {
   ParameterDefinition
 } from '../types'
 import { RequestConfigError } from '../errors'
+import { toolMessageFields } from '../messages'
 
 /**
  * 抽象文本模型Provider适配器基类
@@ -190,7 +191,7 @@ export abstract class AbstractTextProviderAdapter implements ITextProviderAdapte
     }
 
     for (const msg of messages) {
-      if (!msg.role || !msg.content) {
+      if (!msg.role || (!msg.content && !toolMessageFields(msg))) {
         throw new RequestConfigError('Each message must have role and content')
       }
 

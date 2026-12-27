@@ -3,6 +3,7 @@ import { OpenAIAdapter } from '../../../src/services/llm/adapters/openai-adapter
 import { OpenAICompatibleAdapter } from '../../../src/services/llm/adapters/openai-compatible-adapter';
 import type { TextModelConfig, Message } from '../../../src/services/llm/types';
 import { LLMService } from '../../../src/services/llm/service';
+import { TemplateProcessor } from '../../../src/services/template/processor';
 
 // 创建 mock OpenAI 实例
 let mockOpenAIInstance: any;
@@ -195,6 +196,64 @@ describe('OpenAIAdapter', () => {
       expect(tempParam?.type).toBe('number');
       expect(model.parameterDefinitions.find(p => p.name === 'reasoning_effort')?.allowedValues)
         .toEqual(['none', 'low', 'medium', 'high', 'xhigh', 'max']);
+    });
+  });
+
+  describe('tool call history', () => {
+    const calls = ['north', 'south'].map(region => ({
+      id: `call_${region}`,
+      type: 'function' as const,
+      function: { name: 'weather', arguments: JSON.stringify({ region }) }
+    }));
+    const messages = TemplateProcessor.processConversationMessages([
+      { role: 'user', content: 'Compare {{locations}}', id: 'local-id', originalContent: 'draft' },
+      { role: 'assistant', content: '', tool_calls: calls },
+      { role: 'tool', content: '{{value}}', tool_call_id: 'call_south' },
+      { role: 'tool', content: '', tool_call_id: 'call_north' }
+    ], { locations: 'both regions', value: '21' });
+
+    it.each(['plain', 'stream', 'stream with tools'])('keeps parallel calls paired in Chat Completions (%s)', async mode => {
+      const llm = new LLMService({ getModel: vi.fn().mockResolvedValue(mockConfig) });
+      const create = mockOpenAIInstance.chat.completions.create;
+      const handlers = { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() };
+      if (mode === 'plain') {
+        create.mockResolvedValue({ choices: [{ message: { content: 'Done' } }] });
+        await llm.sendMessage(messages, mockConfig.id);
+      } else {
+        create.mockResolvedValue([{ choices: [{ delta: { content: 'Done' } }] }]);
+        if (mode === 'stream') await llm.sendMessageStream(messages, mockConfig.id, handlers);
+        else await llm.sendMessageStreamWithTools(messages, mockConfig.id, [
+          { type: 'function', function: { name: 'weather' } }
+        ], handlers);
+      }
+
+      expect(create.mock.calls[0][0].messages).toEqual([
+        { role: 'user', content: 'Compare both regions' },
+        { role: 'assistant', content: '', tool_calls: calls },
+        { role: 'tool', content: '21', tool_call_id: 'call_south' },
+        { role: 'tool', content: '', tool_call_id: 'call_north' }
+      ]);
+    });
+
+    it('sends calls before their outputs in Responses without an empty assistant item', async () => {
+      const config = { ...mockConfig, connectionConfig: { ...mockConfig.connectionConfig, requestStyle: 'responses' } };
+      const create = mockOpenAIInstance.responses.create;
+      create.mockResolvedValue({ output_text: 'Done' });
+
+      await adapter.sendMessage(messages, config);
+
+      expect(create.mock.calls[0][0].input).toEqual([
+        { role: 'user', content: 'Compare both regions' },
+        { type: 'function_call', call_id: 'call_north', name: 'weather', arguments: '{"region":"north"}' },
+        { type: 'function_call', call_id: 'call_south', name: 'weather', arguments: '{"region":"south"}' },
+        { type: 'function_call_output', call_id: 'call_south', output: '21' },
+        { type: 'function_call_output', call_id: 'call_north', output: '' }
+      ]);
+    });
+
+    it('still rejects an empty assistant message without calls', async () => {
+      await expect(adapter.sendMessage([{ role: 'assistant', content: '', tool_calls: [] }], mockConfig))
+        .rejects.toThrow('Each message must have role and content');
     });
   });
 
@@ -921,7 +980,7 @@ describe('OpenAIAdapter', () => {
           model: 'gpt-5-mini',
           input: [{ role: 'user', content: 'Hello, world!' }],
           stream: true,
-          tools
+          tools: [{ type: 'function', ...tools[0].function }]
         })
       );
       expect(callbacks.onToolCall).toHaveBeenCalledWith({
