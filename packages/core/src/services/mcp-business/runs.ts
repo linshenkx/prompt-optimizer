@@ -345,11 +345,21 @@ export class ProductRuns {
   }
 
   private async perform(stage: BusinessStage, kind: RunInput['kind'], request: Record<string, unknown>, handlers: StreamHandlers, state?: DesktopRun): Promise<unknown> {
-    if (kind === 'extract-variables') return (await stage.service('variableExtraction')).extract(request);
-    if (kind === 'generate-variable-values') return (await stage.service('variableValues')).generate(request);
+    handlers.signal?.throwIfAborted();
+    if (kind === 'extract-variables') {
+      const service = await stage.service('variableExtraction');
+      handlers.signal?.throwIfAborted();
+      return service.extract(request);
+    }
+    if (kind === 'generate-variable-values') {
+      const service = await stage.service('variableValues');
+      handlers.signal?.throwIfAborted();
+      return service.generate(request);
+    }
     if (kind === 'model-list' || kind === 'model-test') {
       if (typeof request.modelKey !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
       const service = await stage.service('llm');
+      handlers.signal?.throwIfAborted();
       if (kind === 'model-list') return service.fetchModelList(request.modelKey);
       await service.testConnection(request.modelKey); return { connected: true };
     }
@@ -359,12 +369,14 @@ export class ProductRuns {
       const config = await (await stage.service('imageModels')).getConfig(key) as { providerId: string; connectionConfig: unknown } | null;
       if (!config) throw new DesktopBusinessError('MODEL_NOT_FOUND');
       const service = await stage.service('image');
+      handlers.signal?.throwIfAborted();
       return kind === 'image-model-list' ? service.getDynamicModels(config.providerId, config.connectionConfig) : service.testConnection(config);
     }
     if (kind === 'video-model-test') {
       const configId = request.configId ?? request.modelKey;
       if (typeof configId !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
       const preferences = await stage.service('settings') as unknown as IPreferenceService;
+      handlers.signal?.throwIfAborted();
       const videoService = createVideoService(preferences, (url, init) => globalThis.fetch(url, init));
       await videoService.testConnection(configId);
       return { connected: true };
@@ -377,7 +389,9 @@ export class ProductRuns {
         const tpl = await (await stage.service('templates')).getTemplate('video-prompt-from-reference') as { content: string | Array<{ content: string }> };
         prompt = typeof tpl.content === 'string' ? tpl.content : tpl.content[0]?.content ?? '';
       }
-      const response = await (await stage.service('llm')).sendVideoUnderstanding(
+      const llm = await stage.service('llm');
+      handlers.signal?.throwIfAborted();
+      const response = await llm.sendVideoUnderstanding(
         { prompt, video: request.video },
         request.modelKey,
       ) as { content?: string };
@@ -440,11 +454,14 @@ export class ProductRuns {
     if (kind === 'image-understand') {
       if (typeof request.modelKey !== 'string') throw new DesktopBusinessError('INVALID_MODEL_KEY');
       const modelConfig = await (await stage.service('models')).getModel(request.modelKey);
-      await (await stage.service('imageUnderstanding')).understandStream({ ...request, modelConfig }, handlers);
+      const imageUnderstanding = await stage.service('imageUnderstanding');
+      handlers.signal?.throwIfAborted();
+      await imageUnderstanding.understandStream({ ...request, modelConfig }, handlers);
       return undefined;
     }
     if (kind === 'evaluate') {
       const service = await stage.service('evaluation');
+      handlers.signal?.throwIfAborted();
       let output: unknown;
       await service.evaluateStream(request, {
         ...handlers, onComplete: (result: unknown) => { output = result; },
@@ -454,6 +471,7 @@ export class ProductRuns {
     }
     if (kind === 'image') {
       const service = await stage.service('image');
+      handlers.signal?.throwIfAborted();
       return service.generate(request);
     }
     if (kind === 'test-batch') {
@@ -467,6 +485,7 @@ export class ProductRuns {
         for (const result of results) if (result.status === 'running') result.status = 'cancelled';
       };
       handlers.signal?.addEventListener('abort', cancel, { once: true });
+      if (handlers.signal?.aborted) cancel();
       try {
         await Promise.all(candidates.map(async (candidate, index) => {
           const result = results[index];
@@ -489,6 +508,7 @@ export class ProductRuns {
       } finally { handlers.signal?.removeEventListener('abort', cancel); }
     }
     const service = await stage.service('prompt');
+    handlers.signal?.throwIfAborted();
     if (kind === 'optimize') await service.optimizePromptStream(request, handlers);
     else if (kind === 'optimize-message') await service.optimizeMessageStream(request, handlers);
     else if (kind === 'test-conversation') await service.testCustomConversationStream(request, handlers);

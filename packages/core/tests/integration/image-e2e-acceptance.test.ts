@@ -76,6 +76,7 @@ const stubRegistry: IImageAdapterRegistry = {
 vi.mock('../../src/services/image-model/defaults', () => {
   return {
     getDefaultImageModels: () => ({}),
+    getBuiltinImageConfigIds: () => [],
     defaultImageModels: {}
   }
 })

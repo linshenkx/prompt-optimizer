@@ -183,6 +183,42 @@ describe('desktop business services against isolated real SQLite', () => {
       await other.close();
     }
   });
+  it('skips outbound calls when video-understand is cancelled during template lookup', async () => {
+    await mutate('models', 'addModel', ['vu-test', {
+      id: 'vu-test', name: 'VU Test', enabled: true, providerId: 'openai-compatible', modelId: 'gpt-4o',
+      providerMeta: { id: 'openai-compatible', requiresApiKey: false },
+      modelMeta: { id: 'gpt-4o', providerId: 'openai-compatible', parameterDefinitions: [], capabilities: { supportsTools: false, supportsReasoning: false } },
+      connectionConfig: { apiKey: 'synthetic-secret', baseURL: 'https://vu.example.invalid/v1' },
+      paramOverrides: {},
+    }]);
+    let releaseTemplate!: () => void;
+    const templateGate = new Promise<void>(resolve => { releaseTemplate = resolve; });
+    const origService = BusinessStage.prototype.service;
+    let templateRequested = false;
+    vi.spyOn(BusinessStage.prototype, 'service').mockImplementation(async function (this: BusinessStage, domain: string) {
+      if (domain === 'templates') {
+        templateRequested = true;
+        await templateGate;
+      }
+      return origService.call(this, domain);
+    });
+    const send = vi.spyOn(globalThis, 'fetch');
+    const { runId } = await host.call('po_runs_start', {
+      sourceId, requestKey: 'cancel-vu', expectedRevision: (await query('favorites', 'getFavorites')).revision,
+      input: {
+        kind: 'video-understand',
+        request: { modelKey: 'vu-test', video: { kind: 'url', url: 'https://cdn.example.invalid/clip.mp4' } },
+      },
+    }) as { runId: string };
+    await vi.waitFor(() => expect(templateRequested).toBe(true));
+    await host.call('po_runs_cancel', { sourceId, runId });
+    const terminal = { status: 'cancelled', error: { code: 'RUN_CANCELLED' } };
+    await vi.waitFor(async () => expect(await host.call('po_runs_get', { sourceId, runId })).toMatchObject(terminal));
+    releaseTemplate();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(send).not.toHaveBeenCalled();
+    expect(await host.call('po_runs_get', { sourceId, runId })).toMatchObject(terminal);
+  });
   it('creates, finds and edits a favorite, replays a write without duplication, and rejects key reuse', async () => {
     const { revision } = await query('favorites', 'getFavorites');
     const request = { sourceId, domain: 'favorites', operation: 'addFavorite', arguments: [favorite()], expectedRevision: revision, requestKey: 'add-1' };
