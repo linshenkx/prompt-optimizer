@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { openDesktopStorage } from '@prompt-optimizer/core/node';
 import { createDesktopBusinessServer } from '../src/desktop-business';
 import { BusinessStage, businessOperations, createProductBusiness } from '@prompt-optimizer/core/bridge-protocol';
-import { createDesktopRunRepository } from '@prompt-optimizer/core';
+import { createDesktopRunRepository, DesktopRunRepositoryError } from '@prompt-optimizer/core';
 
 describe('desktop business services against isolated real SQLite', () => {
   let directory: string;
@@ -163,6 +163,46 @@ describe('desktop business services against isolated real SQLite', () => {
       await owner.close();
     }
   });
+  it.each(['result', 'peer cancellation', 'no room for error'])(
+    'releases the persisted run when the store fills before completion (%s)', async scenario => {
+      await mutate('videoModels', 'addConfig', [{
+        id: 'full', providerId: 'ark', name: 'Full store', modelId: 'doubao-seedance-2-0-fast-260128',
+        baseURL: 'https://ark.example.invalid/api/v3', apiKey: 'synthetic-video-secret', enabled: true,
+      }]);
+      const owner = createProductBusiness(peer.provider, sourceId, { owner: { id: process.pid + ':owner', isGone: () => false } });
+      const repository = createDesktopRunRepository(peer.provider);
+      const request = { sourceId, requestKey: 'full', expectedRevision: (await query('favorites', 'getFavorites')).revision,
+        input: { kind: 'video-model-test', request: { configId: 'full' } } };
+      const send = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+        // Fail the terminal write without allocating a 32 MiB SQLite fixture.
+        const full = new DesktopRunRepositoryError('RUN_STORE_FULL');
+        const write = vi.spyOn(peer.provider, 'compareAndSetItem').mockImplementationOnce(async () => {
+          if (scenario === 'peer cancellation') {
+            const [run] = await repository.list();
+            await host.call('po_runs_cancel', { sourceId, runId: run.id });
+          }
+          throw full;
+        });
+        if (scenario === 'no room for error') write.mockRejectedValueOnce(full);
+        return Response.json({ items: [] });
+      });
+      try {
+        const { runId } = await owner.call('po_runs_start', request) as { runId: string };
+        await vi.waitFor(async () => expect((await owner.call('po_runs_get', { runId }) as { status: string }).status).not.toBe('running'));
+        const terminal = scenario === 'peer cancellation'
+          ? { status: 'cancelled', error: { code: 'RUN_CANCELLED' } }
+          : scenario === 'result' ? { status: 'failed', error: { code: 'RUN_STORE_FULL' } } : { status: 'failed' };
+        const stored = await repository.get(runId);
+        expect(stored).toMatchObject({ ...terminal, input: { request: { configId: 'full' } } });
+        expect(stored.output).toBeUndefined();
+        expect(await host.call('po_runs_get', { sourceId, runId })).toMatchObject(terminal);
+        expect(await owner.call('po_runs_start', request)).toMatchObject({ ...terminal, runId });
+        expect(send).toHaveBeenCalledTimes(1);
+        await host.call('po_runs_delete', { sourceId, runId, expectedUpdatedAt: stored.updatedAt });
+        await expect(repository.get(runId)).rejects.toMatchObject({ code: 'RUN_NOT_FOUND' });
+      } finally { await owner.close(); }
+    },
+  );
   it('leaves the terminal revision intact if a peer cancellation loses the write race', async () => {
     const repository = createDesktopRunRepository(peer.provider);
     const run = await repository.create({ id: crypto.randomUUID(), requestKey: 'finished-first', requestHash: 'hash',
