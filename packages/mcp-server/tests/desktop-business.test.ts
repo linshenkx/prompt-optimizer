@@ -269,6 +269,32 @@ describe('desktop business services against isolated real SQLite', () => {
     await expect(host.call('po_desktop_mutate', { ...request, arguments: [{ ...favorite(), title: 'changed' }] })).rejects.toMatchObject({ code: 'REQUEST_KEY_REUSED' });
     expect(await peer.provider.getItem('sentinel')).toBe('preserve-this-exact-value');
   });
+  it.each([
+    { scenario: 'same request', changes: {}, code: null },
+    { scenario: 'changed arguments', changes: { arguments: [{ ...favorite(), title: 'changed' }] }, code: 'REQUEST_KEY_REUSED' },
+    { scenario: 'different domain', changes: { domain: 'variables', operation: 'set', arguments: ['audience', 'peer'] }, code: 'REQUEST_KEY_REUSED' },
+    { scenario: 'different key', changes: { requestKey: 'another' }, code: 'REVISION_CONFLICT' },
+  ])('checks the committed receipt after a concurrent mutation: $scenario', async ({ changes, code }) => {
+    const { revision } = await query('favorites', 'getFavorites');
+    const request = { sourceId, domain: 'favorites', operation: 'addFavorite', arguments: [favorite()],
+      expectedRevision: revision, requestKey: 'add-shared' };
+    let winner: unknown;
+    const client = createProductBusiness(peer.provider, sourceId, {
+      owner: { id: 'peer', isGone: () => false },
+      // Commit from a second SQLite connection after this client reads its snapshot.
+      beforeMutation: async () => { winner = await host.call('po_desktop_mutate', request); },
+    });
+    try {
+      const result = client.call('po_desktop_mutate', { ...request, ...changes });
+      if (code) await expect(result).rejects.toMatchObject({ code });
+      else {
+        const replay = await result;
+        expect(replay).toEqual(winner);
+      }
+      expect(winner).toBeDefined();
+      expect((await query('favorites', 'getFavorites')).result).toHaveLength(1);
+    } finally { await client.close(); }
+  });
   it('does not overwrite peer desktop edits after a stale revision or an in-flight conflict', async () => {
     const { revision } = await query('favorites', 'getFavorites');
     await peer.provider.setItem('favorites', '[]');

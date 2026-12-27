@@ -40,6 +40,12 @@ export function productBusinessCatalog(domain?: unknown) {
   };
 }
 
+function replayMutation(value: string, signature: string): unknown {
+  const receipt = JSON.parse(value) as { signature: string; result: unknown };
+  if (receipt.signature !== signature) throw new DesktopBusinessError('REQUEST_KEY_REUSED');
+  return receipt.result;
+}
+
 export function createProductBusiness(storage: BusinessStorage, sourceId: string, options: {
   owner: { id: string; isGone(id: string): boolean | Promise<boolean> };
   revisionKey?: Promise<CryptoKey>;
@@ -105,11 +111,7 @@ export function createProductBusiness(storage: BusinessStorage, sourceId: string
     const receiptKey = 'mcp:receipt:' + hashText(args.requestKey as string);
     if (name === 'po_desktop_mutate') {
       const previous = snapshot.get(receiptKey);
-      if (previous) {
-        const receipt = JSON.parse(previous) as { signature: string; result: unknown };
-        if (receipt.signature !== signature) throw new DesktopBusinessError('REQUEST_KEY_REUSED');
-        return receipt.result;
-      }
+      if (previous) return replayMutation(previous, signature);
     }
     if (name === 'po_runs_start') {
       const previous = (await runs.repository.list()).find(run => run.requestKey === args.requestKey);
@@ -124,7 +126,17 @@ export function createProductBusiness(storage: BusinessStorage, sourceId: string
     const result = redactConfiguration(await stage.invoke(args.domain as string, args.operation as string, parameters, 'write'));
     const response = { revision: snapshotRevision(stage.values, sourceId), result };
     options.assertActive?.();
-    await stage.commit(storage, { key: receiptKey, value: JSON.stringify({ signature, result: response }) }, options.assertActive);
+    try {
+      await stage.commit(storage, { key: receiptKey, value: JSON.stringify({ signature, result: response }) }, options.assertActive);
+    } catch (error) {
+      // A peer can commit this key after our snapshot. The stage checks
+      // observed values before the receipt, so either check can fail first.
+      if (error instanceof DesktopBusinessError && (error.code === 'REVISION_CONFLICT' || error.code === 'REQUEST_ALREADY_COMMITTED')) {
+        const committed = await storage.getItem(receiptKey);
+        if (committed) return replayMutation(committed, signature);
+      }
+      throw error;
+    }
     return response;
   }
   return { call, close: () => runs.close() };
