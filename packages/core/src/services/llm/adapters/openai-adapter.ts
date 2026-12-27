@@ -1,6 +1,7 @@
 import OpenAI from 'openai'
 import { AbstractTextProviderAdapter } from './abstract-adapter'
 import { APIError } from '../errors'
+import { toModelMessage } from '../messages'
 import { normalizeChatCompletionUsage, normalizeResponsesUsage } from '../usage'
 import { normalizeCustomRequestHeaders } from '../../../utils/custom-request-headers'
 import type {
@@ -401,7 +402,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     const { timeout: _timeout, model: _model, messages: _messages, stream: _stream, ...parameters } = config.paramOverrides ?? {}
     return {
       model: config.modelMeta.id,
-      messages: messages.map(({ role, content }) => ({ role, content })),
+      messages: messages.map(toModelMessage),
       stream: true as const,
       ...(this.shouldIncludeStreamUsage(config, parameters)
         ? { stream_options: { include_usage: true } }
@@ -410,21 +411,31 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     }
   }
 
-  private buildResponsesInput(messages: Message[]): any[] {
-    return messages.map((message, index) => {
+  private buildResponsesInput(messages: Message[]): OpenAI.Responses.ResponseInput {
+    const input: OpenAI.Responses.ResponseInput = []
+    for (const [index, message] of messages.entries()) {
       if (message.role === 'tool') {
-        return {
+        input.push({
           type: 'function_call_output',
           call_id: message.tool_call_id || message.name || `tool_call_${index}`,
           output: message.content
-        }
+        })
+        continue
       }
 
-      return {
-        role: message.role,
-        content: message.content
+      if (message.content) input.push({ role: message.role, content: message.content })
+      if (message.role === 'assistant') {
+        for (const call of message.tool_calls ?? []) {
+          input.push({
+            type: 'function_call',
+            call_id: call.id,
+            name: call.function.name,
+            arguments: call.function.arguments
+          })
+        }
       }
-    })
+    }
+    return input
   }
 
   private buildImageDataUrl(image: ImageUnderstandingRequest['images'][number]): string {
@@ -554,7 +565,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
   ): Promise<void> {
     const responsesConfig = {
       ...this.buildResponsesStreamRequest(messages, config, inputOverride, paramOverrides),
-      ...(tools?.length ? { tools } : {})
+      ...(tools?.length ? { tools: tools.map(tool => ({ type: 'function', ...tool.function })) } : {})
     } as unknown as OpenAI.Responses.ResponseCreateParamsStreaming & { model: string }
 
     const stream = callbacks.signal
@@ -1019,12 +1030,6 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
       }
     }
 
-    // 格式化消息
-    const formattedMessages = messages.map((msg) => ({
-      role: msg.role,
-      content: msg.content
-    }))
-
     // 从paramOverrides提取参数，排除特殊字段
     const {
       timeout, // 已在createOpenAIInstance中处理
@@ -1035,7 +1040,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
     const completionConfig: any = {
       model: config.modelMeta.id,
-      messages: formattedMessages,
+      messages: messages.map(toModelMessage),
       ...restParams // 展开其他参数
     }
 
@@ -1572,11 +1577,6 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
         return
       }
 
-      const formattedMessages = messages.map((msg) => ({
-        role: msg.role,
-        content: msg.content
-      }))
-
       const {
         timeout,
         model: _paramModel,
@@ -1588,7 +1588,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
       const completionConfig: any = {
         model: config.modelMeta.id,
-        messages: formattedMessages,
+        messages: messages.map(toModelMessage),
         tools: tools,
         tool_choice: 'auto',
         stream: true,
