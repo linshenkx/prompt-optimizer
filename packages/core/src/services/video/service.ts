@@ -10,7 +10,7 @@ import type { VideoGenerationInput, VideoProviderId, VideoRunIdentity, VideoTask
 export interface VideoService extends Pick<VideoModelManager, 'listModels' | 'getConfig' | 'saveConfig' | 'setEnabled' | 'removeConfig'> {
   model(configId?: string): Promise<VideoModelSummary>
   testConnection(configId: string): Promise<void>
-  create(input: VideoGenerationInput): Promise<string>
+  create(input: VideoGenerationInput, submitSignal?: AbortSignal): Promise<string>
   query(id: string, configId?: string, baseURL?: string, identity?: VideoRunIdentity): Promise<VideoTaskResult>
   cancel(id: string, configId?: string, baseURL?: string, identity?: VideoRunIdentity): Promise<void>
 }
@@ -57,8 +57,10 @@ export function createVideoService(preferences: IPreferenceService, send: typeof
       const config = await manager.getConfig(id)
       await registry.get(config.providerId).testConnection(config)
     },
-    async create(input) {
+    async create(input, submitSignal) {
       const config = await configForRun(input.configId, input.baseURL, input)
+      // Once submitted, keep the response so the caller can cancel by task ID.
+      submitSignal?.throwIfAborted()
       if (!config.enabled) throw new Error('video.error.configChanged')
       if (!input.prompt.trim()) throw new Error('video.error.request')
       const spec = getVideoModelSpec(config.modelId, config.providerId)!

@@ -25,13 +25,22 @@ async function fixture(modelId: string, baseURL: string, providerId?: VideoProvi
   const model = spec(modelId, providerId)
   const config = { ...defaultVideoConfig(), id: 'test', name: model.name, modelId, providerId: model.providerId, baseURL, apiKey: 'mock-key' }
   await service.saveConfig(config, null)
-  const create = (mode: VideoCapabilityMode, references: VideoReference[]) =>
-    service.create({ model: modelId, providerId: model.providerId, configId: config.id, modelId, prompt: 'A slow pan', params: {}, capabilityMode: mode, references })
+  const create = (mode: VideoCapabilityMode, references: VideoReference[], signal?: AbortSignal) =>
+    service.create({ model: modelId, providerId: model.providerId, configId: config.id, modelId, prompt: 'A slow pan', params: {}, capabilityMode: mode, references }, signal)
   const calls = () => send.mock.calls.map(([url, init]) => [url, init?.method])
   return { service, config, send, create, calls }
 }
 
 describe('provider adapters', () => {
+  it('skips submission when the run is cancelled while loading the video config', async () => {
+    const { create, send } = await fixture(SEEDANCE_MODEL, ARK_VIDEO_BASE_URL)
+    const controller = new AbortController()
+    const task = create('text2video', [], controller.signal)
+    controller.abort()
+    await expect(task).rejects.toBe(controller.signal.reason)
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it.each([[SEEDANCE_MODEL, 4, '480p'], [SEEDANCE_FLAGSHIP, 5, '720p']] as const)('creates and cancels %s', async (id, duration, resolution) => {
     const { service, config, send, create, calls } = await fixture(id, ARK_VIDEO_BASE_URL)
     send.mockResolvedValueOnce(Response.json({ id: 'ark-id' })).mockResolvedValueOnce(new Response(null, { status: 204 }))

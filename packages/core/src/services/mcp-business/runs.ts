@@ -382,13 +382,15 @@ export class ProductRuns {
         model: wireModel, modelId: effective.modelId, configModelId: saved.modelId, providerId: effective.providerId,
         capabilityMode: request.capabilityMode as VideoCapabilityMode | undefined,
         prompt: request.prompt as string, params, references, configId, baseURL: effective.baseURL,
-      });
+      }, handlers.signal);
       let finished = false;
       const onAbort = () => {
         if (!finished) void videoService.cancel(taskId, configId, effective.baseURL, identity).catch(() => {});
       };
       handlers.signal?.addEventListener('abort', onAbort, { once: true });
       try {
+        // A cancellation during create predates this listener and the provider task ID.
+        if (handlers.signal?.aborted) onAbort();
         const delays = [200, 500, 1000, 2000];
         let attempt = 0;
         while (true) {
@@ -397,6 +399,7 @@ export class ProductRuns {
           await abortableDelay(waitMs, handlers.signal);
           handlers.signal?.throwIfAborted();
           const result = await videoService.query(taskId, configId, effective.baseURL, identity);
+          handlers.signal?.throwIfAborted();
           if (state) state.partial = result.status;
           if (result.status === 'succeeded') {
             finished = true;
