@@ -26,6 +26,10 @@ export class DesktopRunRepositoryError extends Error {
   constructor(readonly code: string) { super(`Desktop run storage failed (${code}).`) }
 }
 
+// Recompute conditional patches on every compare-and-set attempt. A null
+// patch leaves the revision of a run that already finished unchanged.
+type RunUpdate = Partial<DesktopRun> | ((current: Readonly<DesktopRun>) => Partial<DesktopRun> | null)
+
 export function createDesktopRunRepository(storage: IStorageProvider) {
   const parse = (raw: string | null): DesktopRun[] => {
     if (raw === null) return []
@@ -86,11 +90,12 @@ export function createDesktopRunRepository(storage: IStorageProvider) {
       }
       return run
     }),
-    update: (id: string, updates: Partial<DesktopRun>) => change(runs => {
+    update: (id: string, updates: RunUpdate) => change(runs => {
       const run = runs.find(item => item.id === id)
       if (!run) throw new DesktopRunRepositoryError('RUN_NOT_FOUND')
       if (run.deleted) throw new DesktopRunRepositoryError('RUN_DELETED')
-      Object.assign(run, updates, { id, updatedAt: Math.max(Date.now(), run.updatedAt + 1) })
+      const patch = typeof updates === 'function' ? updates(run) : updates
+      if (patch) Object.assign(run, patch, { id, updatedAt: Math.max(Date.now(), run.updatedAt + 1) })
       return run
     }),
     delete: (id: string, expectedUpdatedAt: number) => change(runs => {

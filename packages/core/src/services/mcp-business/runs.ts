@@ -81,6 +81,7 @@ export interface RunInput {
   timeoutMs?: number;
 }
 type ActiveRun = { controller: AbortController; task: Promise<void>; state: DesktopRun };
+type RunResult = Pick<DesktopRun, 'status' | 'output' | 'error'>;
 
 export class ProductRuns {
   readonly repository;
@@ -258,7 +259,7 @@ export class ProductRuns {
     if (this.closing) throw new DesktopBusinessError('SOURCE_CLOSING');
     const persisted = await this.repository.create(state);
     if (persisted.id !== state.id) return this.get(persisted.id);
-    if (this.closing) return this.repository.update(state.id, {
+    if (this.closing) return this.finish(state, {
       status: 'cancelled', error: publicBusinessError(new DesktopBusinessError('SOURCE_CLOSING')),
     });
     const controller = new AbortController();
@@ -268,6 +269,17 @@ export class ProductRuns {
     active.task = this.execute(stage, input.kind, request, controller, state, input.timeoutMs ?? defaultTimeoutMs)
       .finally(() => { if (state.error?.code !== 'RUN_PERSISTENCE_FAILED') this.active.delete(state.id); });
     return structuredClone(state);
+  }
+
+  private finish(state: DesktopRun, result: RunResult): Promise<DesktopRun> {
+    return this.repository.update(state.id, current => {
+      if (current.status !== 'running' || current.ownerId !== state.ownerId) return null;
+      // A peer can cancel between polls, even while the terminal write is retried.
+      if (current.cancelRequested) {
+        return { ...state, status: 'cancelled', error: publicBusinessError(new DesktopBusinessError('RUN_CANCELLED')) };
+      }
+      return { ...state, ...result };
+    });
   }
 
   private async execute(stage: BusinessStage, kind: RunInput['kind'], request: Record<string, unknown>,
@@ -302,6 +314,7 @@ export class ProductRuns {
       onComplete: () => {},
       onError: error => { throw error; },
     };
+    let result: RunResult;
     try {
       let onAbort: (() => void) | undefined;
       const interrupted = new Promise<never>((_resolve, reject) => {
@@ -313,16 +326,21 @@ export class ProductRuns {
       try { output = await Promise.race([this.perform(stage, kind, request, handlers, state), interrupted]); }
       finally { if (onAbort) controller.signal.removeEventListener('abort', onAbort); }
       controller.signal.throwIfAborted();
-      state.status = 'succeeded'; state.output = output ?? state.partial;
+      result = { status: 'succeeded', output: output ?? state.partial };
     } catch (error) {
-      state.status = controller.signal.aborted ? 'cancelled' : 'failed';
-      state.error = publicBusinessError(controller.signal.aborted ? controller.signal.reason : error);
+      result = { status: controller.signal.aborted ? 'cancelled' : 'failed',
+        error: publicBusinessError(controller.signal.aborted ? controller.signal.reason : error) };
     } finally {
       clearTimeout(timer);
       clearInterval(cancellationTimer);
+    }
+    // Readers of the active run must see the same outcome as the stored run.
+    try { Object.assign(state, await this.finish(state, result)); }
+    catch {
+      Object.assign(state, result);
       state.updatedAt = Date.now();
-      try { Object.assign(state, await this.repository.update(state.id, state)); }
-      catch { state.error = publicBusinessError(new DesktopBusinessError('RUN_PERSISTENCE_FAILED')); state.status = 'failed'; }
+      state.error = publicBusinessError(new DesktopBusinessError('RUN_PERSISTENCE_FAILED'));
+      state.status = 'failed';
     }
   }
 
@@ -514,9 +532,9 @@ export class ProductRuns {
   async cancel(id: string): Promise<DesktopRun> {
     const run = await this.get(id);
     if (run.status !== 'running') return run;
-    const active = this.active.get(id);
-    await this.repository.update(id, { cancelRequested: true });
-    active?.controller.abort(new DesktopBusinessError('RUN_CANCELLED'));
+    const stored = await this.repository.update(id, current =>
+      current.status === 'running' && !current.cancelRequested ? { cancelRequested: true } : null);
+    if (stored.status === 'running') this.active.get(id)?.controller.abort(new DesktopBusinessError('RUN_CANCELLED'));
     return this.get(id);
   }
 

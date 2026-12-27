@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { openDesktopStorage } from '@prompt-optimizer/core/node';
 import { createDesktopBusinessServer } from '../src/desktop-business';
-import { BusinessStage, businessOperations } from '@prompt-optimizer/core/bridge-protocol';
+import { BusinessStage, businessOperations, createProductBusiness } from '@prompt-optimizer/core/bridge-protocol';
 import { createDesktopRunRepository } from '@prompt-optimizer/core';
 
 describe('desktop business services against isolated real SQLite', () => {
@@ -116,6 +116,72 @@ describe('desktop business services against isolated real SQLite', () => {
       [tasks, 'POST'], [tasks + '/late-id', 'DELETE'],
     ]));
     expect(await host.call('po_runs_get', { sourceId, runId })).toMatchObject(terminal);
+  });
+  it.each(['success', 'failure', 'write conflict'])('honors a peer cancellation before the next owner poll (%s)', async outcome => {
+    await mutate('videoModels', 'addConfig', [{
+      id: 'peer-check', providerId: 'ark', name: 'Peer test', modelId: 'doubao-seedance-2-0-fast-260128',
+      baseURL: 'https://ark.example.invalid/api/v3', apiKey: 'synthetic-video-secret', enabled: true,
+    }]);
+    const owner = createProductBusiness(peer.provider, sourceId, { owner: { id: process.pid + ':owner', isGone: () => false } });
+    const repository = createDesktopRunRepository(peer.provider);
+    let reply!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { reply = resolve; });
+    const send = vi.spyOn(globalThis, 'fetch').mockReturnValue(pending);
+    // Leave the owner's interval idle while both clients use real SQLite.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const request = { sourceId, requestKey: 'peer-check', expectedRevision: (await query('favorites', 'getFavorites')).revision,
+        input: { kind: 'video-model-test', request: { configId: 'peer-check' } } };
+      const { runId } = await owner.call('po_runs_start', request) as { runId: string };
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+      const cancel = () => host.call('po_runs_cancel', { sourceId, runId });
+      let duringWrite: unknown;
+      if (outcome === 'write conflict') {
+        // The peer wins between the owner's read and its first attempt to commit.
+        const write = peer.provider.compareAndSetItem.bind(peer.provider);
+        vi.spyOn(peer.provider, 'compareAndSetItem').mockImplementationOnce(async (...args) => {
+          duringWrite = await owner.call('po_runs_get', { runId });
+          await cancel();
+          return write(...args);
+        });
+      } else {
+        await cancel();
+        expect(await repository.get(runId)).toMatchObject({ status: 'running', cancelRequested: true });
+      }
+      reply(Response.json({ items: [] }, { status: outcome === 'failure' ? 400 : 200 }));
+      await vi.waitFor(async () => expect((await repository.get(runId)).status).not.toBe('running'));
+      const terminal = { status: 'cancelled', error: { code: 'RUN_CANCELLED' } };
+      const stored = await repository.get(runId);
+      expect(stored).toMatchObject(terminal);
+      expect(stored.output).toBeUndefined();
+      if (outcome === 'write conflict') expect(duringWrite).toMatchObject({ status: 'running' });
+      expect(await host.call('po_runs_get', { sourceId, runId })).toMatchObject(terminal);
+      expect(await owner.call('po_runs_start', request)).toMatchObject({ ...terminal, runId });
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      await owner.close();
+    }
+  });
+  it('leaves the terminal revision intact if a peer cancellation loses the write race', async () => {
+    const repository = createDesktopRunRepository(peer.provider);
+    const run = await repository.create({ id: crypto.randomUUID(), requestKey: 'finished-first', requestHash: 'hash',
+      ownerId: process.pid + ':owner', kind: 'test', status: 'running', createdAt: 10, updatedAt: 10, saved: false, input: {} });
+    const other = createProductBusiness(peer.provider, sourceId, { owner: { id: 'peer', isGone: () => false } });
+    try {
+      const write = peer.provider.compareAndSetItem.bind(peer.provider);
+      let finished = run;
+      vi.spyOn(peer.provider, 'compareAndSetItem').mockImplementationOnce(async (...args) => {
+        finished = await repository.update(run.id, { status: 'succeeded', output: 'done' });
+        return write(...args);
+      });
+      const result = await other.call('po_runs_cancel', { runId: run.id });
+      expect(result).toMatchObject({ status: 'succeeded', output: 'done' });
+      expect(await repository.get(run.id)).toEqual(finished);
+      await expect(other.call('po_runs_delete', { runId: run.id, expectedUpdatedAt: finished.updatedAt })).resolves.toEqual({ deleted: true });
+    } finally {
+      await other.close();
+    }
   });
   it('creates, finds and edits a favorite, replays a write without duplication, and rejects key reuse', async () => {
     const { revision } = await query('favorites', 'getFavorites');
