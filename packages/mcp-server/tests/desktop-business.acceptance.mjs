@@ -60,6 +60,17 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
           choices: [{ index: 0, message: { role: 'assistant', content: answer }, finish_reason: 'stop' }] })); return;
       }
       response.writeHead(200, { 'content-type': 'text/event-stream' });
+    if (body.tools?.length) {
+      for (const tool_calls of [
+        [{ index: 0, id: 'a', type: 'function', function: { name: 'lookup', arguments: '{"id":' } },
+          { index: 1, id: 'b', type: 'function', function: { name: 'lookup', arguments: '{"id":2}' } }],
+        [{ index: 0, function: { arguments: '1}' } }],
+      ]) {
+        response.write('data: ' + JSON.stringify({ id: 'fixture', model: body.model, choices: [{ index: 0, delta: { tool_calls } }] }) + '\n\n');
+      }
+      response.end('data: [DONE]\n\n');
+      return;
+    }
       response.write('data: ' + JSON.stringify({ id: 'fixture', model: body.model, choices: [{ index: 0, delta: { content: answer } }] }) + '\n\n');
       if (!hold) response.end('data: [DONE]\n\n');
     } catch { response.destroy(); }
@@ -69,7 +80,7 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   await profiles.provider.setItem('models', JSON.stringify({ fixture: {
     id: 'fixture', name: 'Isolated model', enabled: true, providerId: 'openai-compatible', modelId: 'fixture-model',
     providerMeta: { id: 'openai-compatible', requiresApiKey: false },
-    modelMeta: { id: 'fixture-model', providerId: 'openai-compatible', parameterDefinitions: [], capabilities: { supportsTools: false, supportsReasoning: false } },
+    modelMeta: { id: 'fixture-model', providerId: 'openai-compatible', parameterDefinitions: [], capabilities: { supportsTools: true, supportsReasoning: false } },
     connectionConfig: { apiKey: credential, baseURL: origin + '/v1' }, paramOverrides: {},
   } }));
   await profiles.provider.setItem('unrelated-existing-data', 'must stay exact');
@@ -161,6 +172,7 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   assert.equal(optimizedResult.runId, optimized.id);
   assert.equal(optimizedResult.status, 'succeeded', JSON.stringify(optimizedResult));
   assert.equal(optimizedResult.output, 'Synthetic optimized prompt');
+  assert.equal('toolCalls' in optimizedResult, false);
   const savedHistory = await call('po_runs_save', { connectionId, runId: optimized.id, target: 'history' });
   assert.ok(savedHistory.historyChainId);
   assert.equal((await call('po_runs_save', { connectionId, runId: optimized.id, target: 'history' })).historyChainId, savedHistory.historyChainId);
@@ -280,10 +292,24 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   assert.equal(videoGen.output.taskId, 'vid-task-1');
   assert.equal(videoGen.output.videoUrl, 'https://video.example.invalid/out.mp4');
 
-  for (const runId of [optimized.id, tested.id, evaluated.id]) assert.equal((await call('po_runs_save', { connectionId, runId })).saved, true);
+  const conversation = await start({ kind: 'test-conversation', request: {
+    modelKey: 'fixture', messages: [{ role: 'user', content: 'Look up both records' }], variables: {},
+    tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: { id: { type: 'number' } } } } }],
+  } }, 'conversation-tools');
+  const result = await finish(conversation.id);
+  const calls = [
+    { id: 'a', type: 'function', function: { name: 'lookup', arguments: '{"id":1}' } },
+    { id: 'b', type: 'function', function: { name: 'lookup', arguments: '{"id":2}' } },
+  ];
+  assert.equal(result.status, 'succeeded', JSON.stringify(result));
+  assert.equal(result.output, '');
+  assert.deepEqual(result.toolCalls, calls);
+
+  for (const runId of [optimized.id, tested.id, evaluated.id, conversation.id]) assert.equal((await call('po_runs_save', { connectionId, runId })).saved, true);
   await client.close(); await transport.close(); connectionId = await connect();
   const savedRuns = (await call('po_runs_list', { connectionId, savedOnly: true })).runs;
-  assert.equal(savedRuns.length, 4);
+  assert.equal(savedRuns.length, 5);
+  assert.deepEqual((await call('po_runs_get', { connectionId, runId: conversation.id })).toolCalls, calls);
   assert.ok(savedRuns.every(run => run.runId === run.id));
   assert.equal((await call('po_runs_get', { connectionId, runId: evaluated.id })).output.score.overall, 88);
   hold = true;

@@ -1,3 +1,4 @@
+import type { ToolCall } from '../llm/types'
 import type { IStorageProvider } from '../storage/types'
 
 export const DESKTOP_RUNS_KEY = 'mcp:runs:v1'
@@ -14,6 +15,7 @@ export interface DesktopRun {
   saved: boolean
   input: unknown
   output?: unknown
+  toolCalls?: ToolCall[]
   partial?: string
   reasoning?: string
   error?: { code: string; message: string }
