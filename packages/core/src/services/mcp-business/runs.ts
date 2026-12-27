@@ -2,7 +2,7 @@ import { v4 as randomUUID } from 'uuid';
 import { jsonrepair } from 'jsonrepair';
 import { hashText } from '../../utils/portable-crypto';
 import { extractBalancedJson, extractJsonFence } from '../../utils/json-response';
-import { createDesktopRunRepository, type DesktopRun } from '../desktop-runs/repository';
+import { createDesktopRunRepository, DesktopRunRepositoryError, type DesktopRun } from '../desktop-runs/repository';
 import { createRunArchive } from '../desktop-runs/archive';
 import { createComparisonRepository } from '../text-comparison/repository';
 import { decodeTextModelSelection } from '../model/selection';
@@ -271,15 +271,29 @@ export class ProductRuns {
     return structuredClone(state);
   }
 
-  private finish(state: DesktopRun, result: RunResult): Promise<DesktopRun> {
-    return this.repository.update(state.id, current => {
-      if (current.status !== 'running' || current.ownerId !== state.ownerId) return null;
-      // A peer can cancel between polls, even while the terminal write is retried.
-      if (current.cancelRequested) {
-        return { ...state, status: 'cancelled', error: publicBusinessError(new DesktopBusinessError('RUN_CANCELLED')) };
+  private async finish(state: DesktopRun, result: RunResult): Promise<DesktopRun> {
+    // A run can fit at admission but exceed the shared limit once it has output.
+    // Always recheck ownership and peer cancellation against the latest revision.
+    for (const detail of ['full', 'error', 'status'] as const) {
+      try {
+        return await this.repository.update(state.id, current => {
+          if (current.status !== 'running' || current.ownerId !== state.ownerId) return null;
+          const outcome: RunResult = current.cancelRequested
+            ? { status: 'cancelled', error: publicBusinessError(new DesktopBusinessError('RUN_CANCELLED')) }
+            : result;
+          if (detail === 'full') return { ...state, ...outcome };
+
+          const status = outcome.status === 'cancelled' ? 'cancelled' : 'failed';
+          // Even at the exact limit, dropping the two empty stream fields frees
+          // enough space to release the slot without changing the original input.
+          if (detail === 'status') return { status, partial: undefined, reasoning: undefined };
+          return { status, error: outcome.error ?? publicBusinessError(new DesktopBusinessError('RUN_STORE_FULL')) };
+        });
+      } catch (error) {
+        if (!(error instanceof DesktopRunRepositoryError) || error.code !== 'RUN_STORE_FULL') throw error;
       }
-      return { ...state, ...result };
-    });
+    }
+    throw new DesktopRunRepositoryError('RUN_STORE_FULL');
   }
 
   private async execute(stage: BusinessStage, kind: RunInput['kind'], request: Record<string, unknown>,
