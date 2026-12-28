@@ -3,6 +3,7 @@ import { Message } from "../llm/types";
 import { toModelMessage } from "../llm/messages";
 import { Mustache } from "./minimal";
 import { TemplateValidationError } from "./errors";
+import { replaceVariablesInContent } from "../../utils/prompt-variables";
 import type {
   OptimizationMode,
   ConversationMessage,
@@ -218,18 +219,11 @@ export class TemplateProcessor {
       return [];
     }
 
-    return messages.map((msg) => {
-      // 使用 Mustache 进行变量替换
-      // Mustache 会自动保留值中的占位符，无需特殊处理
-      const processedContent = Mustache.render(
-        msg.content,
-        variables,
-        undefined,
-        this.PLAIN_TEXT_RENDER_OPTIONS,
-      );
-
-      return toModelMessage({ ...msg, content: processedContent });
-    });
+    // Use the same replacement as the preview. The workspaces pass messages that are already
+    // rendered, so braces from a variable value must not be parsed as a template.
+    return messages.map((msg) =>
+      toModelMessage({ ...msg, content: replaceVariablesInContent(msg.content, variables) }),
+    );
   }
 
   /**

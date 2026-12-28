@@ -1281,7 +1281,6 @@ type VariantTestInput = {
     modelKey: string
     resolvedVersion: number
     tools: ToolDefinition[]
-    variables: Record<string, string>
 }
 
 const getVariantTestInput = (id: TestVariantId): VariantTestInput | null => {
@@ -1318,14 +1317,15 @@ const getVariantTestInput = (id: TestVariantId): VariantTestInput | null => {
     const tools = optimizationContextToolsRef.value || []
 
     const baseVars = variableManager?.allVariables.value || {}
-    const conversationContext = formatConversationAsText(messages)
-    const toolsContext = formatToolsAsText(tools)
-    const variables = {
+    const variables: Record<string, string> = {
         ...baseVars,
         ...mergedTestVariables.value,
-        conversationContext,
-        toolsContext,
+        toolsContext: formatToolsAsText(tools),
     }
+    // Quote the messages as they are sent, with their variables filled in.
+    variables.conversationContext = formatConversationAsText(
+        buildConversationExecutionContext(messages, variables).renderedMessages,
+    )
 
     const ctx = buildConversationExecutionContext(messages, variables)
     if (ctx.forbiddenTemplateSyntax.length > 0) {
@@ -1342,7 +1342,6 @@ const getVariantTestInput = (id: TestVariantId): VariantTestInput | null => {
         modelKey,
         resolvedVersion: resolved.resolvedVersion,
         tools,
-        variables,
     }
 }
 
@@ -1405,7 +1404,7 @@ const runVariant = async (
             {
                 modelKey: input.modelKey,
                 messages: input.messages,
-                variables: input.variables,
+                variables: {}, // already rendered in getVariantTestInput
                 tools: input.tools,
             },
             {

@@ -1300,7 +1300,7 @@ const runVariant = async (
             {
                 modelKey: input.modelKey,
                 messages,
-                variables,
+                variables: {}, // already rendered above
                 tools: [],
             },
             {

@@ -282,5 +282,17 @@ describe('TemplateProcessor (Simplified)', () => {
         { role: 'user', content: `Translate: A sign reading "Tom & Jerry's" <neon> a=b` },
       ]);
     });
+
+    // The workspaces fill in the variables before they send the messages.
+    it.each([
+      ['a placeholder', 'Write a poem about {{topic}}.'],
+      ['JSX', "<p style={{ color: 'red' }}>Hi</p>"],
+      ['a Handlebars block', '{{#if ok}}yes{{/if}}'],
+      ['an unclosed tag', 'Start with {{ to open'],
+    ])('should keep %s in an already rendered message', (_name, content) => {
+      const messages = [{ role: 'user' as const, content }];
+
+      expect(TemplateProcessor.processConversationMessages(messages, {})).toEqual(messages);
+    });
   });
 });
