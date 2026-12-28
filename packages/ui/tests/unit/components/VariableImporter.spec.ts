@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, shallowMount, type VueWrapper } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import VariableImporter from '../../../src/components/variable/VariableImporter.vue'
@@ -44,6 +44,69 @@ async function importFile(text: string, fileName = 'variables.csv', type = 'text
   vm.importVariables()
   return { imported: wrapper.emitted('import')?.[0][0], error: vm.error as string }
 }
+
+describe('VariableImporter file selection', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  function setup() {
+    const wrapper = shallowMount(VariableImporter, { props: { show: true } })
+    wrappers.push(wrapper)
+    const readers: FileReader[] = []
+    vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader) {
+      readers.push(this)
+    })
+    const load = (index: number, result: string) => {
+      Object.defineProperty(readers[index], 'result', { value: result })
+      readers[index].dispatchEvent(new ProgressEvent('load'))
+    }
+    const vm = wrapper.vm as any
+    vm.handleFile(new File([], 'first.csv'))
+    return { vm, wrapper, readers, load }
+  }
+
+  it('cannot import the previous preview while a replacement file is loading', () => {
+    const { vm, wrapper, load } = setup()
+    load(0, 'name,value\ntone,first')
+    expect(vm.canImport).toBe(true)
+    vm.handleFile(new File([], 'second.txt'))
+    vm.importVariables()
+    expect(wrapper.emitted('import')).toBeUndefined()
+    expect(vm.hasPreviewData).toBe(false)
+    load(1, 'tone=second')
+    vm.importVariables()
+    expect(wrapper.emitted('import')).toEqual([[{ tone: 'second' }]])
+  })
+
+  it.each(['load', 'error'])('ignores a late %s from a replaced file', (event) => {
+    const { vm, wrapper, readers, load } = setup()
+    vm.handleFile(new File([], 'second.txt'))
+    load(1, 'tone=second')
+    if (event === 'load') load(0, 'name,value\ntone,first')
+    else readers[0].dispatchEvent(new ProgressEvent('error'))
+    vm.importVariables()
+    expect(wrapper.emitted('import')).toEqual([[{ tone: 'second' }]])
+    expect(vm.error).toBe('')
+  })
+
+  it('discards the previous selection when a replacement is rejected', () => {
+    const { vm, load } = setup()
+    vm.handleFile(new File([], 'invalid.json'))
+    load(0, 'name,value\ntone,first')
+    expect(vm.selectedFile).toBeNull()
+    expect(vm.hasPreviewData).toBe(false)
+    expect(vm.error).toBeTruthy()
+  })
+
+  it('keeps pasted text when a file finishes reading after switching tabs', async () => {
+    const { vm, wrapper, load } = setup()
+    vm.activeMethod = 'text'
+    await nextTick()
+    vm.importText = 'name,value\ntone,pasted'
+    load(0, 'name,value\ntone,first')
+    vm.importVariables()
+    expect(wrapper.emitted('import')).toEqual([[{ tone: 'pasted' }]])
+  })
+})
 
 describe('VariableImporter CSV', () => {
   const variables = {
