@@ -378,6 +378,11 @@ const handleBeforeUpload = (data: { file: UploadFileInfo }) => {
 }
 
 const handleFile = (file: File) => {
+  // Invalidate the previous preview even if the new file fails validation.
+  selectedFile.value = null
+  previewVariables.value = {}
+  importText.value = ''
+
   const fileExtension = file.name.split('.').pop()?.toLowerCase()
   const supportedTypes = ['csv', 'txt']
   
@@ -396,6 +401,8 @@ const handleFile = (file: File) => {
   
   const reader = new FileReader()
   reader.onload = (e) => {
+    // Selecting another file or switching tabs makes this read obsolete.
+    if (selectedFile.value !== file) return
     const content = e.target?.result as string
     importText.value = content
     
@@ -416,6 +423,7 @@ const handleFile = (file: File) => {
     }
   }
   reader.onerror = () => {
+    if (selectedFile.value !== file) return
     error.value = t('variables.importer.errors.fileReadError')
     selectedFile.value = null
     previewVariables.value = {}
