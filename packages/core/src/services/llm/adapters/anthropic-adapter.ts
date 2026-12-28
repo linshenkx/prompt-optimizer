@@ -520,6 +520,7 @@ export class AnthropicAdapter extends AbstractTextProviderAdapter {
       })
 
       const message = await stream.finalMessage()
+      this.flushThinkTagBuffer(callbacks, thinkState)
 
       await callbacks.onComplete({
         content: this.extractContent(message),
@@ -609,6 +610,7 @@ export class AnthropicAdapter extends AbstractTextProviderAdapter {
 
       // 等待流完成
       const message = await stream.finalMessage()
+      this.flushThinkTagBuffer(callbacks, thinkState)
 
       const response: LLMResponse = {
         content: this.extractContent(message),
@@ -703,6 +705,7 @@ export class AnthropicAdapter extends AbstractTextProviderAdapter {
 
 
       const message = await stream.finalMessage()
+      this.flushThinkTagBuffer(callbacks, thinkState)
 
       const response: LLMResponse = {
         content: this.extractContent(message),
