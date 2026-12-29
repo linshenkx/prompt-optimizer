@@ -105,7 +105,7 @@ export interface MessageOptimizationRequest {
   messages: ConversationMessage[];
   /** 模型Key */
   modelKey: string;
-  /** 优化模板ID（可选，默认使用 context-message-optimize） */
+  /** 优化模板ID（可选，默认使用当前模板语言的通用消息优化模板） */
   templateId?: string;
   /** 上下文模式（用于变量替换策略） */
   contextMode?: import("../context/types").ContextMode;

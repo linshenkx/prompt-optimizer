@@ -195,9 +195,9 @@ export class PromptService implements IPromptService {
         msg => msg.id === request.selectedMessageId
       );
 
-      // 获取模板（默认使用 context-message-optimize）
       const template = await this.templateManager.getTemplate(
-        request.templateId || "context-message-optimize"
+        request.templateId ||
+          (await this.getDefaultTemplateId("conversationMessageOptimize")),
       );
 
       if (!template?.content) {
@@ -640,9 +640,9 @@ export class PromptService implements IPromptService {
         msg => msg.id === request.selectedMessageId
       );
 
-      // 获取模板（默认使用 context-message-optimize）
       const template = await this.templateManager.getTemplate(
-        request.templateId || "context-message-optimize"
+        request.templateId ||
+          (await this.getDefaultTemplateId("conversationMessageOptimize")),
       );
 
       if (!template?.content) {
