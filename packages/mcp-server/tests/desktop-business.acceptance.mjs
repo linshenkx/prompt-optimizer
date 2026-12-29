@@ -305,13 +305,51 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   assert.equal(result.output, '');
   assert.deepEqual(result.toolCalls, calls);
 
+  const messageTemplates = await query('templates', 'listTemplatesByType', ['conversationMessageOptimize']);
+  const selectedText = 'Summarize the meeting in three bullets';
+  const messageRun = await finish((await start({ kind: 'optimize-message', request: {
+    modelKey: 'fixture', templateId: messageTemplates.result[0].id, selectedMessageId: 'chosen',
+    messages: [
+      { id: 'first', role: 'system', content: 'Be concise' },
+      { id: 'chosen', role: 'user', content: selectedText, originalContent: 'Earlier draft' },
+      { id: 'last', role: 'assistant', content: 'Previous answer' },
+    ],
+  } }, 'optimize-selected')).runId);
+  assert.equal(messageRun.status, 'succeeded', JSON.stringify(messageRun));
+  const saveMessage = () => call('po_runs_save', { connectionId, runId: messageRun.id, target: 'history' });
+  const savedMessage = await saveMessage();
+  assert.ok(savedMessage.historyChainId, JSON.stringify(savedMessage));
+
   for (const runId of [optimized.id, tested.id, evaluated.id, conversation.id]) assert.equal((await call('po_runs_save', { connectionId, runId })).saved, true);
   await client.close(); await transport.close(); connectionId = await connect();
   const savedRuns = (await call('po_runs_list', { connectionId, savedOnly: true })).runs;
-  assert.equal(savedRuns.length, 5);
+  assert.equal(savedRuns.length, 6);
   assert.deepEqual((await call('po_runs_get', { connectionId, runId: conversation.id })).toolCalls, calls);
   assert.ok(savedRuns.every(run => run.runId === run.id));
   assert.equal((await call('po_runs_get', { connectionId, runId: evaluated.id })).output.score.overall, 88);
+
+  assert.equal((await saveMessage()).historyChainId, savedMessage.historyChainId);
+  const messageRecord = (await query('history', 'getChain', [savedMessage.historyChainId])).result.rootRecord;
+  assert.equal(messageRecord.type, 'conversationMessageOptimize');
+  assert.equal(messageRecord.originalPrompt, selectedText);
+  assert.equal(messageRecord.optimizedPrompt, messageRun.output);
+
+  const iteration = await finish((await start({ kind: 'iterate', inputRunId: messageRun.id, request: {
+    iterateInput: 'Use short sentences', modelKey: 'second', templateId: 'context-iterate',
+  } }, 'iterate-selected')).runId);
+  assert.equal(iteration.status, 'succeeded', JSON.stringify(iteration));
+  assert.equal(iteration.input.request.originalPrompt, selectedText);
+  assert.equal(iteration.input.request.lastOptimizedPrompt, messageRun.output);
+
+  evaluate = true;
+  const assessment = await finish((await start({ kind: 'evaluate', inputRunId: messageRun.id, request: {
+    type: 'prompt-only', evaluationModelKey: 'second', mode: { functionMode: 'pro', subMode: 'multi' },
+  } }, 'evaluate-selected')).runId);
+  evaluate = false;
+  assert.equal(assessment.status, 'succeeded', JSON.stringify(assessment));
+  assert.equal(assessment.input.request.target.referencePrompt, selectedText);
+  assert.equal(assessment.input.request.target.workspacePrompt, messageRun.output);
+
   hold = true;
   const cancelled = await start({ kind: 'test', request: { systemPrompt: 'Hold', userPrompt: 'Partial', modelKey: 'fixture' } }, 'cancel-once');
   const partialDeadline = Date.now() + 10000;
