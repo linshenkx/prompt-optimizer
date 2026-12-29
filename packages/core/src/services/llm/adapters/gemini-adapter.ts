@@ -735,15 +735,13 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
     let textContent = ''
     let reasoning: string | undefined
     const usage = normalizeGeminiUsage(response?.usageMetadata)
+    const parts = response.candidates?.[0]?.content?.parts
 
-    // 优先使用新版 SDK 推荐的 response.text 属性
-    if ((response as any).text) {
-      textContent = (response as any).text
-    } else if (response.candidates?.[0]?.content?.parts) {
+    if (Array.isArray(parts)) {
       const contentParts: string[] = []
       const reasoningParts: string[] = []
 
-      for (const part of response.candidates[0].content.parts) {
+      for (const part of parts) {
         if ((part as any).text) {
           const text = (part as any).text
           if ((part as any).thought) {
@@ -758,7 +756,12 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
       if (reasoningParts.length > 0) {
         reasoning = reasoningParts.join('')
       }
-    } else if (response.candidates?.[0]?.content) {
+    }
+
+    // 优先使用新版 SDK 推荐的 response.text 属性
+    if ((response as any).text) {
+      textContent = (response as any).text
+    } else if (!textContent && response.candidates?.[0]?.content) {
       const content = response.candidates[0].content
       if (typeof content === 'string') {
         textContent = content

@@ -243,6 +243,32 @@ describe('GeminiAdapter', () => {
       expect(imageResponse.metadata?.usage).toEqual(expectedUsage);
     });
 
+    it('preserves thought reasoning on non-streaming responses when response.text is present', async () => {
+      const generateContent = vi.fn().mockResolvedValue({
+        text: 'Final answer',
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: {
+              parts: [
+                { text: 'Step 1: analyze. ', thought: true },
+                { text: 'Step 2: conclude.', thought: true },
+                { text: 'Final answer' }
+              ]
+            }
+          }
+        ],
+        usageMetadata
+      });
+      (adapter as any).createClient = () => ({ models: { generateContent } });
+
+      const response = await adapter.sendMessage(mockMessages, mockConfig);
+
+      expect(response.content).toBe('Final answer');
+      expect(response.reasoning).toBe('Step 1: analyze. Step 2: conclude.');
+      expect(response.metadata?.usage).toEqual(expectedUsage);
+    });
+
     it.each(['text', 'tools'] as const)('keeps the latest valid usage for the %s stream', async mode => {
       const generateContentStream = vi.fn().mockResolvedValue({
         async *[Symbol.asyncIterator]() {
