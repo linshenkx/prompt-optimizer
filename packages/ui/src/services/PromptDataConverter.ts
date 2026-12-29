@@ -11,6 +11,7 @@ import type {
   ConversationMessage,
   ToolDefinition
 } from '../types'
+import { messageContentToText } from '../utils/message-content'
 
 export class PromptDataConverter implements DataConverter {
   /**
@@ -118,20 +119,9 @@ export class PromptDataConverter implements DataConverter {
         }
 
         const rawContent = messageRecord.content
-        let content = ''
-        if (typeof rawContent === 'string') {
-          content = rawContent
-        } else if (rawContent != null) {
-          try {
-            content = JSON.stringify(rawContent)
-          } catch {
-            content = String(rawContent)
-          }
-        }
-
         const standardMessage: StandardMessage = {
           role,
-          content
+          content: messageContentToText(rawContent)
         }
 
         if (typeof messageRecord.name === 'string') {
@@ -213,7 +203,10 @@ export class PromptDataConverter implements DataConverter {
       }
 
       const standardData: StandardPromptData = {
-        messages: request.messages,
+        messages: request.messages.map((message) => ({
+          ...message,
+          content: messageContentToText(message.content)
+        })),
         tools: request.tools,
         model: request.model,
         temperature: request.temperature,
@@ -261,23 +254,9 @@ export class PromptDataConverter implements DataConverter {
           ? (rawMessage.role as ConversationMessage['role'])
           : 'user'
 
-        let content = ''
-        const rawContent = rawMessage.content
-        if (typeof rawContent === 'string') {
-          content = rawContent
-        } else if (rawContent != null) {
-          try {
-            content = typeof rawContent === 'object'
-              ? JSON.stringify(rawContent)
-              : String(rawContent)
-          } catch {
-            content = String(rawContent)
-          }
-        }
-
         const standardMessage: StandardMessage = {
           role: normalizedRole,
-          content
+          content: messageContentToText(rawMessage.content)
         }
 
         if (typeof rawMessage.name === 'string') {

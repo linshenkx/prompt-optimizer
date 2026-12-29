@@ -128,6 +128,20 @@ describe('ImportExportDialog', () => {
     expect(wrapper.vm.importError).toBe('')
   })
 
+  it('会话格式导入时应该把文本片段合并为普通文本', async () => {
+    const wrapper = createWrapper()
+    wrapper.vm.selectedImportFormat = 'conversation'
+    wrapper.vm.importData = JSON.stringify([
+      { role: 'user', content: [{ type: 'text', text: 'hello' }, { type: 'text', text: 'world' }] }
+    ])
+
+    await wrapper.vm.handleImportSubmit()
+
+    expect(wrapper.emitted('import-success')?.[0]?.[0]?.messages).toEqual([
+      { role: 'user', content: 'hello\nworld' }
+    ])
+  })
+
   it('无效 JSON 数据会设置错误信息', async () => {
     const wrapper = createWrapper()
     wrapper.vm.importData = 'invalid json'

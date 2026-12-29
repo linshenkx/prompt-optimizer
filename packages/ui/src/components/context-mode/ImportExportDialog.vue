@@ -203,6 +203,7 @@ import {
 } from "naive-ui";
 import { useContextEditor } from '../../composables/context/useContextEditor';
 import { STANDARD_PROMPT_FORMAT } from '../../services/DataImportExportManager';
+import { messageContentToText } from '../../utils/message-content';
 import type { ConversationMessage, ToolDefinition } from "@prompt-optimizer/core";
 import type { StandardPromptData } from "../../types";
 
@@ -372,23 +373,9 @@ const normalizeMessage = (
 ): ConversationMessage => {
     const normalizedRole = (msg.role ?? "user") as ConversationMessage["role"];
 
-    let content = "";
-    if (typeof msg.content === "string") {
-        content = msg.content;
-    } else if (msg.content != null) {
-        try {
-            content =
-                typeof msg.content === "object"
-                    ? JSON.stringify(msg.content)
-                    : String(msg.content);
-        } catch {
-            content = String(msg.content);
-        }
-    }
-
     const normalized: ConversationMessage = {
         role: normalizedRole,
-        content,
+        content: messageContentToText(msg.content),
     };
 
     if (typeof msg.name === "string") normalized.name = msg.name;

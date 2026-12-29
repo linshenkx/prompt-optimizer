@@ -41,6 +41,38 @@ describe('DataImportExportManager', () => {
     expect(manager.importFromClipboard(JSON.stringify(data)).success).toBe(true)
   })
 
+  const textParts = [
+    { type: 'text', text: 'Summarize this:' },
+    { type: 'text', text: '{{article}}' },
+  ]
+  const mixedParts = [
+    { type: 'text', text: 'What is this?' },
+    { type: 'image_url', image_url: { url: 'https://example.com/cat.png' } },
+  ]
+
+  it.each([
+    ['openai', (messages: unknown[]) => ({ model: 'gpt-test', messages })],
+    ['langfuse', (messages: unknown[]) => ({ id: 'trace-1', input: { messages } })],
+    ['conversation', (messages: unknown[]) => messages],
+  ])('imports message content parts and null content from the %s format', (format, wrap) => {
+    const manager = new DataImportExportManager()
+    const toolCalls = [
+      { id: 'call-1', type: 'function', function: { name: 'lookup', arguments: '{}' } },
+    ]
+    const data = wrap([
+      { role: 'user', content: textParts },
+      { role: 'assistant', content: null, tool_calls: toolCalls },
+      { role: 'user', content: mixedParts },
+    ])
+
+    expect(manager.detectFormat(data)).toBe(format)
+    expect(manager.importFromClipboard(JSON.stringify(data)).data?.messages).toEqual([
+      { role: 'user', content: 'Summarize this:\n{{article}}' },
+      { role: 'assistant', content: '', tool_calls: toolCalls },
+      { role: 'user', content: JSON.stringify(mixedParts) },
+    ])
+  })
+
   it('marks standard exports so model and metadata round-trip unambiguously', async () => {
     const manager = new DataImportExportManager()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
