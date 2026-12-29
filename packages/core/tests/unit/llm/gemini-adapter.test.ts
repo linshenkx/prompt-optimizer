@@ -336,4 +336,91 @@ describe('GeminiAdapter', () => {
       })
     })
   })
+
+  describe('sendMessageStreamWithTools', () => {
+    it('passes tools to Gemini and emits function calls through the public method', async () => {
+      const generateContentStream = vi.fn().mockResolvedValue({
+        async *[Symbol.asyncIterator]() {
+          yield {
+            text: 'Checking weather...',
+            functionCalls: [
+              {
+                name: 'get_weather',
+                args: { location: 'Tokyo' },
+              },
+            ],
+          }
+          yield { usageMetadata }
+        },
+      })
+      ;(adapter as any).createClient = () => ({ models: { generateContentStream } })
+
+      const tools = [
+        {
+          type: 'function' as const,
+          function: {
+            name: 'get_weather',
+            description: 'Get current weather',
+            parameters: {
+              type: 'object',
+              properties: { location: { type: 'string' } },
+              required: ['location'],
+            },
+          },
+        },
+      ]
+      const callbacks = {
+        onToken: vi.fn(),
+        onToolCall: vi.fn(),
+        onComplete: vi.fn(),
+        onError: vi.fn(),
+      }
+
+      await adapter.sendMessageStreamWithTools(mockMessages, mockConfig, tools, callbacks)
+
+      expect(generateContentStream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: mockConfig.modelMeta.id,
+          config: expect.objectContaining({
+            tools: [
+              {
+                functionDeclarations: [
+                  expect.objectContaining({
+                    name: 'get_weather',
+                    description: 'Get current weather',
+                  }),
+                ],
+              },
+            ],
+          }),
+        })
+      )
+      expect(callbacks.onToken).toHaveBeenCalledWith('Checking weather...')
+      expect(callbacks.onToolCall).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'function',
+          function: {
+            name: 'get_weather',
+            arguments: JSON.stringify({ location: 'Tokyo' }),
+          },
+        })
+      )
+      expect(callbacks.onComplete).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: 'Checking weather...',
+          toolCalls: [
+            expect.objectContaining({
+              type: 'function',
+              function: {
+                name: 'get_weather',
+                arguments: JSON.stringify({ location: 'Tokyo' }),
+              },
+            }),
+          ],
+          metadata: { model: mockConfig.modelMeta.id, usage: expectedUsage },
+        })
+      )
+      expect(callbacks.onError).not.toHaveBeenCalled()
+    })
+  })
 });
