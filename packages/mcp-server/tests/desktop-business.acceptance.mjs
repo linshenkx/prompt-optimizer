@@ -197,31 +197,29 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
     ['whitespace', ' \t '],
     ['explicit-target', '', { workspacePrompt: 'Edited after the test' }],
   ]) {
-    await context.test(`evaluate a user-only test: ${name}`, async () => {
-      const userTest = await finish((await start({ kind: 'test', request: {
-        modelKey: 'fixture', systemPrompt, userPrompt: 'Summarize for {{audience}}', variables: { audience: 'readers' },
-      } }, `test-user-${name}`)).id);
-      assert.equal(userTest.status, 'succeeded', JSON.stringify(userTest));
-      const prompt = 'Summarize for readers';
-      assert.deepEqual(requests.at(-1).messages, [{ role: 'user', content: prompt }]);
+    const userTest = await finish((await start({ kind: 'test', request: {
+      modelKey: 'fixture', systemPrompt, userPrompt: 'Summarize for {{audience}}', variables: { audience: 'readers' },
+    } }, `test-user-${name}`)).id);
+    assert.equal(userTest.status, 'succeeded', JSON.stringify(userTest));
+    const prompt = 'Summarize for readers';
+    assert.deepEqual(requests.at(-1).messages, [{ role: 'user', content: prompt }]);
 
-      evaluate = true;
-      const assessment = await finish((await start({ kind: 'evaluate', inputRunId: userTest.id, request: {
-        type: 'result', evaluationModelKey: 'second', mode: { functionMode: 'basic', subMode: 'user' }, target,
-      } }, `evaluate-user-${name}`)).id);
-      evaluate = false;
-      assert.equal(assessment.status, 'succeeded', JSON.stringify(assessment));
-      assert.equal(assessment.output.score.overall, 88);
-      const { snapshot, target: resolvedTarget } = assessment.input.request;
-      assert.equal(resolvedTarget.workspacePrompt, target?.workspacePrompt ?? prompt);
-      assert.equal(snapshot.promptText, prompt);
-      assert.equal(snapshot.output, userTest.output);
-      assert.equal(snapshot.modelKey, 'fixture');
-      assert.equal(requests.at(-1).model, 'fixture-second');
-      const evidence = requests.at(-1).messages.at(-1).content;
-      assert.ok(evidence.includes(`"promptText": ${JSON.stringify(prompt)}`));
-      assert.ok(evidence.includes(`"output": ${JSON.stringify(userTest.output)}`));
-    });
+    evaluate = true;
+    const assessment = await finish((await start({ kind: 'evaluate', inputRunId: userTest.id, request: {
+      type: 'result', evaluationModelKey: 'second', mode: { functionMode: 'basic', subMode: 'user' }, target,
+    } }, `evaluate-user-${name}`)).id);
+    evaluate = false;
+    assert.equal(assessment.status, 'succeeded', JSON.stringify(assessment));
+    assert.equal(assessment.output.score.overall, 88);
+    const { snapshot, target: resolvedTarget } = assessment.input.request;
+    assert.equal(resolvedTarget.workspacePrompt, target?.workspacePrompt ?? prompt);
+    assert.equal(snapshot.promptText, prompt);
+    assert.equal(snapshot.output, userTest.output);
+    assert.equal(snapshot.modelKey, 'fixture');
+    assert.equal(requests.at(-1).model, 'fixture-second');
+    const evidence = requests.at(-1).messages.at(-1).content;
+    assert.ok(evidence.includes(`"promptText": ${JSON.stringify(prompt)}`));
+    assert.ok(evidence.includes(`"output": ${JSON.stringify(userTest.output)}`));
   }
 
   const batch = await start({ kind: 'test-batch', request: { candidates: [
