@@ -83,6 +83,15 @@ export interface RunInput {
 type ActiveRun = { controller: AbortController; task: Promise<void>; state: DesktopRun };
 type RunResult = Pick<DesktopRun, 'status' | 'output' | 'toolCalls' | 'error'>;
 
+function sourcePrompt(kind: string, request: Record<string, unknown>): unknown {
+  if (kind === 'optimize-message' && Array.isArray(request.messages)) {
+    // Match the turn and version that optimizeMessageStream actually optimized.
+    const selected = request.messages.find(message => message?.id === request.selectedMessageId);
+    if (typeof selected?.content === 'string') return selected.content;
+  }
+  return request.targetPrompt ?? request.originalPrompt;
+}
+
 export class ProductRuns {
   readonly repository;
   private readonly archive;
@@ -131,7 +140,7 @@ export class ProductRuns {
       if (input.kind === 'test') request[input.promptField ?? 'systemPrompt'] = output;
       else if (input.kind === 'optimize') request.targetPrompt ??= output;
       else if (input.kind === 'iterate') {
-        request.originalPrompt ??= original.targetPrompt ?? original.originalPrompt ?? output;
+        request.originalPrompt ??= sourcePrompt(dependency.kind, original) ?? output;
         request.lastOptimizedPrompt ??= output;
       } else if (input.kind === 'image' || input.kind === 'video') {
         request.prompt ??= output;
@@ -142,7 +151,7 @@ export class ProductRuns {
           request.snapshot = { id: dependency.id, label: 'MCP test result', testCaseId: dependency.id,
             promptRef: { kind: 'custom' }, promptText: original.systemPrompt ?? '', output, modelKey: original.modelKey };
         } else {
-          const refPrompt = original.targetPrompt ?? original.originalPrompt;
+          const refPrompt = sourcePrompt(dependency.kind, original);
           const baseTarget = request.target && typeof request.target === 'object' && !Array.isArray(request.target)
             ? request.target as Record<string, unknown> : {};
           request.target = {
@@ -624,7 +633,7 @@ export class ProductRuns {
         } catch { /* Fallback to optimizationMode when template is no longer present. */ }
       }
       const chain = await (await stage.service('history')).createNewChain({
-        id: randomUUID(), originalPrompt: input.targetPrompt ?? input.originalPrompt ?? '', optimizedPrompt: run.output,
+        id: randomUUID(), originalPrompt: sourcePrompt(run.kind, input) ?? '', optimizedPrompt: run.output,
         type: recordType, timestamp: Date.now(),
         modelKey: input.modelKey, templateId, metadata: { desktopRunId: run.id },
       }) as { chainId: string };
