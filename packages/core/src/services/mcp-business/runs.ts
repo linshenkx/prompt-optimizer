@@ -146,10 +146,14 @@ export class ProductRuns {
         request.prompt ??= output;
       } else if (input.kind === 'evaluate') {
         if (request.type === 'result') {
-          request.target ??= { workspacePrompt: dependency.kind === 'optimize' ? output : original.systemPrompt || original.userPrompt };
+          // testPromptStream omits the system turn when it is absent or blank.
+          const userOnlyTest = dependency.kind === 'test' &&
+            (typeof original.systemPrompt !== 'string' || !original.systemPrompt.trim());
+          const promptText = userOnlyTest ? original.userPrompt : original.systemPrompt;
+          request.target ??= { workspacePrompt: dependency.kind === 'optimize' ? output : promptText || original.userPrompt };
           request.testCase = { id: dependency.id, input: { kind: 'text', label: 'MCP test input', content: original.userPrompt ?? '' } };
           request.snapshot = { id: dependency.id, label: 'MCP test result', testCaseId: dependency.id,
-            promptRef: { kind: 'custom' }, promptText: original.systemPrompt ?? '', output, modelKey: original.modelKey };
+            promptRef: { kind: 'custom' }, promptText: promptText ?? '', output, modelKey: original.modelKey };
         } else {
           const refPrompt = sourcePrompt(dependency.kind, original);
           const baseTarget = request.target && typeof request.target === 'object' && !Array.isArray(request.target)
