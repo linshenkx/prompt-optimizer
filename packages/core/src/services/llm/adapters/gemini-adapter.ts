@@ -892,6 +892,19 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
   }
 
   /**
+   * 发送带工具调用的流式消息（覆盖基类模板方法）
+   */
+  public async sendMessageStreamWithTools(
+    messages: Message[],
+    config: TextModelConfig,
+    tools: ToolDefinition[],
+    callbacks: StreamHandlers
+  ): Promise<void> {
+    this.validateMessages(messages)
+    await this.doSendMessageStreamWithTools(messages, config, tools, callbacks)
+  }
+
+  /**
    * 发送带工具调用的流式消息
    * 使用新版 SDK 的工具调用功能
    *
