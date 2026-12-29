@@ -62,7 +62,7 @@ export function usePromptPreview(
    * 注意：这里使用简单的正则替换而不是 Mustache，因为：
    * 1. UI 预览不需要 Mustache 的条件渲染等高级特性
    * 2. 简单替换性能更好，适合实时预览
-   * 3. 与后端 Mustache 行为一致（都会保留值中的占位符）
+   * 3. 与后端行为一致（都会保留值中的占位符）
    */
   const previewContent = computed(() => {
     if (!content.value) {
