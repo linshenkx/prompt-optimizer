@@ -904,6 +904,59 @@ describe('OpenAIAdapter', () => {
       expect(callbacks.onComplete).not.toHaveBeenCalled();
     });
 
+    it.each([
+      {
+        label: 'flat error event',
+        event: {
+          type: 'error',
+          code: 'rate_limit_exceeded',
+          message: 'Rate limit reached for requests'
+        },
+        expectedMessage: 'rate_limit_exceeded: Rate limit reached for requests'
+      },
+      {
+        label: 'nested error event',
+        event: {
+          type: 'error',
+          error: {
+            code: 'server_error',
+            message: 'Upstream failure'
+          }
+        },
+        expectedMessage: 'server_error: Upstream failure'
+      }
+    ])('should surface Responses stream type="error" ($label)', async ({ event, expectedMessage }) => {
+      const responsesConfig: TextModelConfig = {
+        ...mockConfig,
+        connectionConfig: {
+          ...mockConfig.connectionConfig,
+          requestStyle: 'responses'
+        }
+      };
+
+      const mockStream = {
+        [Symbol.asyncIterator]: async function* () {
+          yield event;
+        }
+      };
+
+      mockOpenAIInstance.responses.create.mockResolvedValue(mockStream);
+
+      const callbacks = {
+        onToken: vi.fn(),
+        onReasoningToken: vi.fn(),
+        onComplete: vi.fn(),
+        onError: vi.fn()
+      };
+
+      await expect(
+        adapter.sendMessageStream(mockMessages, responsesConfig, callbacks)
+      ).rejects.toThrow(expectedMessage);
+
+      expect(callbacks.onError).toHaveBeenCalled();
+      expect(callbacks.onComplete).not.toHaveBeenCalled();
+    });
+
     it('should stream Responses API tool calls when requestStyle is responses', async () => {
       const responsesConfig: TextModelConfig = {
         ...mockConfig,
