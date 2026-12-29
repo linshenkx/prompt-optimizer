@@ -378,6 +378,28 @@ export abstract class AbstractTextProviderAdapter implements ITextProviderAdapte
   }
 
   /**
+   * 流结束时发送缓冲区中剩余的内容。
+   * 末尾的 `<`、`<th`、`</thi` 等可能是不完整的think标签而被保留，流结束后它们就是普通文本。
+   *
+   * @param callbacks 流式回调
+   * @param thinkState processStreamContentWithThinkTags 使用的状态对象
+   */
+  protected flushThinkTagBuffer(
+    callbacks: StreamHandlers,
+    thinkState: { isInThinkMode: boolean; buffer: string }
+  ): void {
+    const remaining = thinkState.buffer
+    thinkState.buffer = ''
+    if (!remaining) return
+
+    if (thinkState.isInThinkMode) {
+      callbacks.onReasoningToken?.(remaining)
+    } else {
+      callbacks.onToken(remaining)
+    }
+  }
+
+  /**
    * 根据modelId获取模型信息
    * @param modelId 模型ID
    * @returns 模型对象或undefined

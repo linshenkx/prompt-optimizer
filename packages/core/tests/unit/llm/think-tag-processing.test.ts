@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { AnthropicAdapter } from '../../../src/services/llm/adapters/anthropic-adapter';
 import { OpenAIAdapter } from '../../../src/services/llm/adapters/openai-adapter';
 
 describe('Think标签处理测试', () => {
@@ -118,6 +119,85 @@ describe('Think标签处理测试', () => {
 
       // 当没有推理回调时，think标签内容被过滤，只返回正文
       expect(mockCallbacks.onToken).toHaveBeenCalledWith('正文内容');
+    });
+  });
+
+  describe('流结束时的剩余内容', () => {
+    const createCallbacks = () => {
+      const output = { content: '', reasoning: '' };
+      return {
+        output,
+        onToken: (token: string) => { output.content += token; },
+        onReasoningToken: (token: string) => { output.reasoning += token; },
+        onComplete: vi.fn(),
+        onError: vi.fn()
+      };
+    };
+    const messages = [{ role: 'user' as const, content: 'hi' }];
+    const imageRequest = { userPrompt: 'hi', images: [{ b64: 'aGk=', mimeType: 'image/png' }] };
+    const createConfig = (adapter: OpenAIAdapter | AnthropicAdapter, requestStyle?: string) => ({
+      id: 'test',
+      name: 'test',
+      enabled: true,
+      providerMeta: adapter.getProvider(),
+      modelMeta: adapter.buildDefaultModel('test-model'),
+      connectionConfig: { apiKey: 'test', ...(requestStyle ? { requestStyle } : {}) },
+      paramOverrides: {}
+    }) as any;
+    const send = (adapter: OpenAIAdapter | AnthropicAdapter, mode: string, config: any, callbacks: any) => {
+      if (mode === 'image') return adapter.sendImageUnderstandingStream(imageRequest, config, callbacks);
+      if (mode === 'tools') return adapter.sendMessageStreamWithTools(messages, config, [], callbacks);
+      return adapter.sendMessageStream(messages, config, callbacks);
+    };
+
+    const cases = [
+      { chunks: ['if a ', '<'], content: 'if a <', reasoning: '' },
+      { chunks: ['use <th'], content: 'use <th', reasoning: '' },
+      { chunks: ['<think>a </'], content: '', reasoning: 'a </' }
+    ];
+
+    it.each(['chat', 'tools', 'image', 'responses'])('OpenAI (%s) 不应丢弃末尾类似标签的文本', async (mode) => {
+      for (const { chunks, content, reasoning } of cases) {
+        const adapter = new OpenAIAdapter();
+        const create = async () => (async function* () {
+          for (const text of chunks) {
+            yield mode === 'responses'
+              ? { type: 'response.output_text.delta', delta: text }
+              : { choices: [{ delta: { content: text } }] };
+          }
+        })();
+        vi.spyOn(adapter as any, 'createOpenAIInstance').mockReturnValue({ chat: { completions: { create } }, responses: { create } });
+
+        const callbacks = createCallbacks();
+        await send(adapter, mode, createConfig(adapter, mode === 'responses' ? 'responses' : undefined), callbacks);
+
+        expect(callbacks.output).toEqual({ content, reasoning });
+        expect(callbacks.onComplete).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it.each(['chat', 'tools', 'image'])('Anthropic (%s) 不应丢弃末尾类似标签的文本', async (mode) => {
+      for (const { chunks, content, reasoning } of cases) {
+        const adapter = new AnthropicAdapter();
+        const textHandlers: Array<(text: string) => void> = [];
+        const stream = {
+          on: (event: string, handler: (text: string) => void) => {
+            if (event === 'text') textHandlers.push(handler);
+            return stream;
+          },
+          finalMessage: async () => {
+            for (const text of chunks) textHandlers.forEach(handler => handler(text));
+            return { content: [{ type: 'text', text: chunks.join('') }], model: 'test-model', stop_reason: 'end_turn' };
+          }
+        };
+        vi.spyOn(adapter as any, 'createClient').mockReturnValue({ messages: { stream: async () => stream } });
+
+        const callbacks = createCallbacks();
+        await send(adapter, mode, createConfig(adapter), callbacks);
+
+        expect(callbacks.output).toEqual({ content, reasoning });
+        expect(callbacks.onComplete).toHaveBeenCalledTimes(1);
+      }
     });
   });
 });

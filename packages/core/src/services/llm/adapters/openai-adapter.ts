@@ -686,6 +686,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     }
 
     if (requireCompleted && !completed) throw new Error('chatgptSubscription.incomplete')
+    this.flushThinkTagBuffer(callbacks, thinkState)
     await callbacks.onComplete({
       content: accumulatedContent,
       reasoning: accumulatedReasoning || undefined,
@@ -1245,6 +1246,8 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
         }
       }
 
+      this.flushThinkTagBuffer(callbacks, thinkState)
+
       await callbacks.onComplete({
         content: accumulatedContent,
         reasoning: accumulatedReasoning || undefined,
@@ -1535,6 +1538,8 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
         }
       }
 
+      this.flushThinkTagBuffer(callbacks, thinkState)
+
       // 构建完整响应
       const response: LLMResponse = {
         content: accumulatedContent,
@@ -1670,6 +1675,8 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
           this.processStreamContentWithThinkTags(content, callbacks, thinkState)
         }
       }
+
+      this.flushThinkTagBuffer(callbacks, thinkState)
 
       const response: LLMResponse = {
         content: accumulatedContent,
