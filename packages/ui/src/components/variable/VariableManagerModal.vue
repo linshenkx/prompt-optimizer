@@ -634,7 +634,7 @@ const customTableColumns = computed<DataTableColumns<VariableRow>>(() => [
                 "span",
                 {
                     class: "cursor-pointer",
-                    onClick: () => startInlineEdit(row.name, row.value),
+                    onClick: () => startInlineEdit(row),
                 },
                 truncateValue(row.value),
             );
@@ -745,9 +745,14 @@ const editVariable = (variable: VariableRow) => {
 };
 
 // 内联编辑处理函数
-const startInlineEdit = (rowKey: string, currentValue: string) => {
-    editingRowKey.value = rowKey;
-    editingValue.value = currentValue;
+const startInlineEdit = (row: VariableRow) => {
+    // 单行输入框会丢弃换行符，多行值改用编辑弹窗
+    if (/[\r\n]/.test(row.value)) {
+        editVariable(row);
+        return;
+    }
+    editingRowKey.value = row.name;
+    editingValue.value = row.value;
 };
 
 const saveInlineEdit = async (rowKey: string) => {
