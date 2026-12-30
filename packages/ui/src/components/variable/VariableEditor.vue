@@ -107,6 +107,7 @@ import {
 } from "naive-ui";
 import {
     PREDEFINED_VARIABLES,
+    VARIABLE_VALIDATION,
     getVariableNameValidationError,
 } from "../../types/variable";
 
@@ -227,7 +228,7 @@ const formRules: FormRules = {
         },
         {
             validator: (_rule: unknown, value: string) => {
-                if (value && value.trim().length > 5000) {
+                if (value && value.trim().length > VARIABLE_VALIDATION.MAX_VALUE_LENGTH) {
                     return new Error(t("variables.editor.errors.valueTooLong"));
                 }
             },
