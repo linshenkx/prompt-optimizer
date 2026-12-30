@@ -73,6 +73,26 @@ describe('DataImportExportManager', () => {
     ])
   })
 
+  it.each([
+    ['openai', (messages: unknown[]) => ({ model: 'gpt-test', messages })],
+    ['langfuse', (messages: unknown[]) => ({ id: 'trace-1', input: { messages } })],
+    ['conversation', (messages: unknown[]) => messages],
+  ])('imports developer messages as system messages from the %s format', (format, wrap) => {
+    const manager = new DataImportExportManager()
+    const data = wrap([
+      { role: 'developer', content: 'Answer in French.' },
+      { role: 'user', content: 'hello' },
+      { role: 'assistant', content: 'bonjour' },
+    ])
+
+    expect(manager.detectFormat(data)).toBe(format)
+    expect(manager.importFromClipboard(JSON.stringify(data)).data?.messages).toEqual([
+      { role: 'system', content: 'Answer in French.' },
+      { role: 'user', content: 'hello' },
+      { role: 'assistant', content: 'bonjour' },
+    ])
+  })
+
   it('marks standard exports so model and metadata round-trip unambiguously', async () => {
     const manager = new DataImportExportManager()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()

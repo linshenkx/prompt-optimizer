@@ -204,6 +204,7 @@ import {
 import { useContextEditor } from '../../composables/context/useContextEditor';
 import { STANDARD_PROMPT_FORMAT } from '../../services/DataImportExportManager';
 import { messageContentToText } from '../../utils/message-content';
+import { toMessageRole } from '../../utils/message-role';
 import type { ConversationMessage, ToolDefinition } from "@prompt-optimizer/core";
 import type { StandardPromptData } from "../../types";
 
@@ -371,10 +372,8 @@ const handleClose = () => {
 const normalizeMessage = (
     msg: Partial<ConversationMessage>,
 ): ConversationMessage => {
-    const normalizedRole = (msg.role ?? "user") as ConversationMessage["role"];
-
     const normalized: ConversationMessage = {
-        role: normalizedRole,
+        role: toMessageRole(msg.role),
         content: messageContentToText(msg.content),
     };
 
