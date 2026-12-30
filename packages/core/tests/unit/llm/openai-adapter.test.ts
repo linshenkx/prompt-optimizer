@@ -769,6 +769,48 @@ describe('OpenAIAdapter', () => {
       });
     });
 
+    it.each(['chat_completions', 'responses'])('reports each complete tool call once while streaming %s', async requestStyle => {
+      const received: string[] = [];
+      const calls = [
+        ['{"where":{"city":"Paris"}', '}', ' ', '\n'],
+        ['{"where":', '{"city":"Oslo"}}  '],
+        ['{"where":"unfinished}']
+      ];
+      const stream = {
+        async *[Symbol.asyncIterator]() {
+          for (const [index, fragments] of calls.entries()) {
+            const id = `call_${index}`;
+            if (requestStyle === 'responses') {
+              yield {
+                type: 'response.output_item.added', output_index: index,
+                item: { type: 'function_call', call_id: id, name: 'lookup', arguments: '' }
+              };
+              for (const delta of fragments) {
+                yield { type: 'response.function_call_arguments.delta', output_index: index, delta };
+              }
+            } else {
+              yield { choices: [{ delta: { tool_calls: [{ index, id, type: 'function', function: { name: 'lookup' } }] } }] };
+              for (const delta of fragments) {
+                yield { choices: [{ delta: { tool_calls: [{ index, function: { arguments: delta } }] } }] };
+              }
+            }
+            if (index === 0) expect(received).toEqual(['call_0']);
+          }
+        }
+      };
+      const endpoint = requestStyle === 'responses' ? mockOpenAIInstance.responses : mockOpenAIInstance.chat.completions;
+      endpoint.create.mockResolvedValue(stream);
+      const onComplete = vi.fn();
+      await adapter.sendMessageStreamWithTools(mockMessages, {
+        ...mockConfig, connectionConfig: { ...mockConfig.connectionConfig, requestStyle }
+      }, [{ type: 'function', function: { name: 'lookup' } }], {
+        onToken: vi.fn(), onToolCall: call => received.push(call.id), onComplete, onError: vi.fn()
+      });
+
+      expect(received).toEqual(['call_0', 'call_1']);
+      expect(onComplete.mock.calls[0][0].toolCalls[0].function.arguments).toBe(calls[0].join(''));
+    });
+
     it('should capture usage-only Chat Completions chunks in tool streams', async () => {
       mockOpenAIInstance.chat.completions.create.mockResolvedValue({
         async *[Symbol.asyncIterator]() {

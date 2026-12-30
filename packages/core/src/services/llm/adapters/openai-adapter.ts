@@ -14,9 +14,28 @@ import type {
   LLMResponse,
   LLMTokenUsage,
   StreamHandlers,
+  ToolCall,
   ToolDefinition,
   ParameterDefinition
 } from '../types'
+
+function createToolCallEmitter(callbacks: StreamHandlers) {
+  const emitted = new Set<ToolCall>()
+  return (call: ToolCall, delta?: string) => {
+    if (!callbacks.onToolCall || emitted.has(call) || !call.id || !call.function.name) return
+
+    // Only a closing brace can complete object arguments. Check the new
+    // fragment, not the growing buffer. At stream end also accept other JSON.
+    if (delta !== undefined && !delta.trimEnd().endsWith('}')) return
+    try {
+      JSON.parse(call.function.arguments)
+    } catch {
+      return
+    }
+    emitted.add(call)
+    callbacks.onToolCall(call)
+  }
+}
 
 interface ModelOverride {
   id: string
@@ -582,7 +601,8 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     let accumulatedReasoning = ''
     let usage: LLMTokenUsage | undefined
     const thinkState = { isInThinkMode: false, buffer: '' }
-    const toolCalls = new Map<number, any>()
+    const toolCalls = new Map<number, ToolCall>()
+    const emitToolCall = createToolCallEmitter(callbacks)
 
     for await (const event of stream) {
       if (
@@ -631,7 +651,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
           break
         }
         case 'response.function_call_arguments.delta': {
-          const currentToolCall = toolCalls.get(event.output_index) || {
+          const currentToolCall: ToolCall = toolCalls.get(event.output_index) || {
             id: event.item_id || '',
             type: 'function',
             function: {
@@ -642,15 +662,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
           currentToolCall.function.arguments += event.delta || ''
           toolCalls.set(event.output_index, currentToolCall)
-
-          if (callbacks.onToolCall) {
-            try {
-              JSON.parse(currentToolCall.function.arguments)
-              callbacks.onToolCall(currentToolCall)
-            } catch {
-              // Ignore incomplete JSON deltas until the payload becomes valid.
-            }
-          }
+          emitToolCall(currentToolCall, event.delta || '')
           break
         }
         case 'response.completed': {
@@ -693,6 +705,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     }
 
     if (requireCompleted && !completed) throw new Error('chatgptSubscription.incomplete')
+    for (const call of toolCalls.values()) emitToolCall(call)
     this.flushThinkTagBuffer(callbacks, thinkState)
     await callbacks.onComplete({
       content: accumulatedContent,
@@ -1617,7 +1630,8 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
       let accumulatedReasoning = ''
       let accumulatedContent = ''
       let usage: LLMTokenUsage | undefined
-      const toolCalls: any[] = []
+      const toolCalls: ToolCall[] = []
+      const emitToolCall = createToolCallEmitter(callbacks)
       const thinkState = { isInThinkMode: false, buffer: '' }
 
       for await (const chunk of stream as any) {
@@ -1657,19 +1671,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
                 }
 
                 // 当工具调用完整时，通知回调
-                if (
-                  currentToolCall.id &&
-                  currentToolCall.function.name &&
-                  toolCallDelta.function.arguments &&
-                  callbacks.onToolCall
-                ) {
-                  try {
-                    JSON.parse(currentToolCall.function.arguments)
-                    callbacks.onToolCall(currentToolCall)
-                  } catch {
-                    // JSON 还不完整
-                  }
-                }
+                emitToolCall(currentToolCall, toolCallDelta.function.arguments || '')
               }
             }
           }
@@ -1683,6 +1685,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
         }
       }
 
+      for (const call of toolCalls) emitToolCall(call)
       this.flushThinkTagBuffer(callbacks, thinkState)
 
       const response: LLMResponse = {
