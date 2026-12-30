@@ -6,6 +6,7 @@ import {
   EvaluationModelError,
   EvaluationTemplateError,
 } from '../../../src/services/evaluation/errors'
+import { applyPatchOperationsToText } from '../../../src/utils/patch-plan'
 import type {
   CompareEvaluationRequest,
   EvaluationModeConfig,
@@ -487,6 +488,28 @@ describe('EvaluationService', () => {
       expect(res.score.overall).toBe(88)
       expect(res.score.dimensions).toHaveLength(1)
       expect(res.score.dimensions[0].key).toBe('overall')
+    })
+
+    it('unescapes HTML entities in patchPlan only when the prompt does not contain them', async () => {
+      const workspacePrompt = 'Escape HTML.\nWrite < as &lt;.\n<role>Helper</role>'
+      const patches = [
+        ['Escape HTML.', 'Write & as &amp;.'],
+        ['Write < as &lt;.', 'Write < as &lt; and > as &gt;.'],
+        ['&lt;role&gt;Helper&lt;/role&gt;', '&lt;role&gt;Translator&lt;/role&gt;'],
+      ]
+      mockLLMService.sendMessage.mockResolvedValueOnce(
+        JSON.stringify({
+          ...JSON.parse(mockEvaluationResult),
+          patchPlan: patches.map(([oldText, newText]) => ({ op: 'replace', oldText, newText })),
+        })
+      )
+
+      const res = await evaluationService.evaluate(createPromptOnlyRequest({ target: { workspacePrompt } }))
+      const patched = res.patchPlan.reduce((text, op) => applyPatchOperationsToText(text, op).text, workspacePrompt)
+
+      expect(patched).toBe(
+        'Write & as &amp;.\nWrite < as &lt; and > as &gt;.\n<role>Translator</role>'
+      )
     })
 
     it('extracts overall score from plain text when JSON parsing fails', async () => {
