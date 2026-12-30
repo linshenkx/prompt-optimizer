@@ -188,7 +188,40 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   const evaluatedResult = await finish(evaluated.id);
   assert.equal(evaluatedResult.status, 'succeeded', JSON.stringify(evaluatedResult));
   assert.equal(evaluatedResult.output.score.overall, 88);
+  assert.equal(evaluatedResult.input.request.snapshot.promptText, optimizedResult.output);
+  assert.equal(evaluatedResult.input.request.testCase.input.content, 'A short test input');
   evaluate = false;
+
+  for (const [name, systemPrompt, target] of [
+    ['omitted', undefined],
+    ['whitespace', ' \t '],
+    ['explicit-target', '', { workspacePrompt: 'Edited after the test' }],
+  ]) {
+    const userTest = await finish((await start({ kind: 'test', request: {
+      modelKey: 'fixture', systemPrompt, userPrompt: 'Summarize for {{audience}}', variables: { audience: 'readers' },
+    } }, `test-user-${name}`)).id);
+    assert.equal(userTest.status, 'succeeded', JSON.stringify(userTest));
+    const prompt = 'Summarize for readers';
+    assert.deepEqual(requests.at(-1).messages, [{ role: 'user', content: prompt }]);
+
+    evaluate = true;
+    const assessment = await finish((await start({ kind: 'evaluate', inputRunId: userTest.id, request: {
+      type: 'result', evaluationModelKey: 'second', mode: { functionMode: 'basic', subMode: 'user' }, target,
+    } }, `evaluate-user-${name}`)).id);
+    evaluate = false;
+    assert.equal(assessment.status, 'succeeded', JSON.stringify(assessment));
+    assert.equal(assessment.output.score.overall, 88);
+    const { snapshot, target: resolvedTarget } = assessment.input.request;
+    assert.equal(resolvedTarget.workspacePrompt, target?.workspacePrompt ?? prompt);
+    assert.equal(snapshot.promptText, prompt);
+    assert.equal(snapshot.output, userTest.output);
+    assert.equal(snapshot.modelKey, 'fixture');
+    assert.equal(requests.at(-1).model, 'fixture-second');
+    const evidence = requests.at(-1).messages.at(-1).content;
+    assert.ok(evidence.includes(`"promptText": ${JSON.stringify(prompt)}`));
+    assert.ok(evidence.includes(`"output": ${JSON.stringify(userTest.output)}`));
+  }
+
   const batch = await start({ kind: 'test-batch', request: { candidates: [
     { systemPrompt: 'Version one', userPrompt: 'Same input', modelKey: 'fixture' },
     { systemPrompt: 'Version two', userPrompt: 'Same input', modelKey: 'fixture' },
