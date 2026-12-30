@@ -305,10 +305,9 @@ test('independent desktop stdio: favorite → optimization → test → evaluati
   assert.equal(result.output, '');
   assert.deepEqual(result.toolCalls, calls);
 
-  const messageTemplates = await query('templates', 'listTemplatesByType', ['conversationMessageOptimize']);
   const selectedText = 'Summarize the meeting in three bullets';
   const messageRun = await finish((await start({ kind: 'optimize-message', request: {
-    modelKey: 'fixture', templateId: messageTemplates.result[0].id, selectedMessageId: 'chosen',
+    modelKey: 'fixture', selectedMessageId: 'chosen',
     messages: [
       { id: 'first', role: 'system', content: 'Be concise' },
       { id: 'chosen', role: 'user', content: selectedText, originalContent: 'Earlier draft' },

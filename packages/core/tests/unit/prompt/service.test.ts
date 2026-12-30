@@ -90,6 +90,48 @@ describe('PromptService', () => {
     });
   });
 
+  describe('message optimization templates', () => {
+    const request = {
+      modelKey: 'test-model',
+      selectedMessageId: 'selected',
+      messages: [{ id: 'selected', role: 'user' as const, content: 'Summarize the meeting' }],
+    };
+    const handlers = { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() };
+
+    it.each([
+      ['en-US', 'context-message-optimize-en'],
+      ['zh-CN', 'context-message-optimize'],
+    ])('uses the %s default for both message APIs', async (language, expectedId) => {
+      await languageService.setLanguage(language);
+      const getTemplate = vi.spyOn(templateManager, 'getTemplate');
+      const send = vi.spyOn(llmService, 'sendMessage').mockResolvedValue('Summarize in three bullets');
+      const stream = vi.spyOn(llmService, 'sendMessageStream').mockResolvedValue(undefined);
+
+      await promptService.optimizeMessage(request);
+      expect(getTemplate).toHaveBeenLastCalledWith(expectedId);
+      await promptService.optimizeMessageStream(request, handlers);
+      expect(getTemplate).toHaveBeenLastCalledWith(expectedId);
+      expect(stream.mock.calls[0][0]).toEqual(send.mock.calls[0][0]);
+    });
+
+    it('honors explicit message templates and rejects unknown IDs', async () => {
+      await languageService.setLanguage('en-US');
+      const getTemplate = vi.spyOn(templateManager, 'getTemplate');
+      const send = vi.spyOn(llmService, 'sendMessage').mockResolvedValue('Summarize in three bullets');
+      const stream = vi.spyOn(llmService, 'sendMessageStream').mockResolvedValue(undefined);
+      const explicit = { ...request, templateId: 'context-analytical-optimize-en' };
+      await promptService.optimizeMessage(explicit);
+      await promptService.optimizeMessageStream(explicit, handlers);
+      expect(getTemplate.mock.calls).toEqual([[explicit.templateId], [explicit.templateId]]);
+
+      const missing = { ...request, templateId: 'missing' };
+      await expect(promptService.optimizeMessage(missing)).rejects.toThrow(OptimizationError);
+      await expect(promptService.optimizeMessageStream(missing, handlers)).rejects.toThrow(OptimizationError);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(stream).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('testPrompt', () => {
     it('应该成功测试提示词', async () => {
       vi.spyOn(llmService, 'sendMessage').mockResolvedValue('测试结果');
