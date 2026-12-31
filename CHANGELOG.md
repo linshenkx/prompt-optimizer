@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.19.5] - 2026-12-31
+
+- EN: Harden OpenAI, Anthropic, and Gemini tool-call streaming, parallel tool round-trips, Responses API stream errors, and Gemini reasoning preservation (#415, #417, #419, #421–#423, #431); fix evaluation HTML entity preservation (#430) and active-language default message template resolution (#425); harden MCP run cancellation, idempotent concurrent history saves, slot cleanup, tool-call retention, chained message selection, and user-only test evaluations (#410–#413, #416, #424, #426); and improve variable CSV/TXT import, multi-line table editing, 10,000-character limit parity, brace preservation, OpenAI `developer`/content-part context imports, and video reverse modal cancellation (#409, #418, #420, #427–#429, #432). [Release notes](releases/v2.19.5.en.md)
+- 中文：全面加固 OpenAI、Anthropic 与 Gemini 的流式工具调用、并行工具往返、Responses API 流式错误上报与非流式思考内容保留（#415、#417、#419、#421–#423、#431）；修复评估建议应用破坏 HTML 实体（#430）与默认对话消息模板语言解析问题（#425）；加固 MCP 运行取消、并发历史写入幂等、槽位释放、工具调用保留、链式消息优化目标持久化与无系统提示词测试评估（#410–#413、#416、#424、#426）；并完善变量 CSV/TXT 导入回环、多行编辑、10,000 字符上限对齐、花括号保留、OpenAI `developer`/分段文本上下文导入及视频复刻弹窗取消处理（#409、#418、#420、#427–#429、#432）。[版本说明](releases/v2.19.5.zh-CN.md)
+
 ## [2.19.4] - 2026-12-22
 
 - EN: Refine data backup reminders into a change-aware 30-day policy backed by asset fingerprinting across favorites, custom templates, and model connections, add last-backup status and a reminder toggle in Data Manager with calmer warning-dot badges in the header, and refresh the Chrome extension's bilingual store summaries and archived store screenshots. [Release notes](releases/v2.19.4.en.md)
