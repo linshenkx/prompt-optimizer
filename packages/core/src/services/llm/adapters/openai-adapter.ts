@@ -37,6 +37,11 @@ function createToolCallEmitter(callbacks: StreamHandlers) {
   }
 }
 
+// DeepSeek and SiliconFlow send reasoning_content. Ollama, OpenRouter and vLLM send reasoning.
+function readReasoning(message: any): string {
+  return message?.reasoning_content || message?.reasoning || ''
+}
+
 interface ModelOverride {
   id: string
   name: string
@@ -1253,7 +1258,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
       for await (const chunk of stream as any) {
         usage = normalizeChatCompletionUsage(chunk?.usage) ?? usage
-        const reasoningContent = chunk.choices?.[0]?.delta?.reasoning_content || ''
+        const reasoningContent = readReasoning(chunk.choices?.[0]?.delta)
         if (reasoningContent) {
           accumulatedReasoning += reasoningContent
           callbacks.onReasoningToken?.(reasoningContent)
@@ -1293,7 +1298,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
       return await this.consumeStreamResponse(response as AsyncIterable<any>, modelId)
     }
 
-    // 处理响应中的 reasoning_content 和普通 content
+    // 处理响应中的推理内容和普通 content
     if (!response.choices || response.choices.length === 0) {
       throw new APIError('API returned invalid response: choices is empty or missing')
     }
@@ -1304,13 +1309,9 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     }
 
     let content = choice.message.content || ''
-    let reasoning: string
+    let reasoning = readReasoning(choice.message)
 
-    // 处理推理内容（如果存在）
-    // SiliconFlow 等提供商在 choice.message 中并列提供 reasoning_content 字段
-    if ((choice.message as any).reasoning_content) {
-      reasoning = (choice.message as any).reasoning_content
-    } else {
+    if (!reasoning) {
       // 检测并分离content中的think标签
       const processed = this.processThinkTags(content)
       content = processed.content
@@ -1367,7 +1368,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
           usage = normalizeChatCompletionUsage(chunk?.usage) ?? usage
 
           // 处理推理内容
-          const reasoningContent = chunk.choices?.[0]?.delta?.reasoning_content || ''
+          const reasoningContent = readReasoning(chunk.choices?.[0]?.delta)
           if (reasoningContent) {
             accumulatedReasoning += reasoningContent
           }
@@ -1394,7 +1395,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
         const fallbackJson = JSON.parse(sseString)
         // 尝试提取标准 OpenAI 响应格式
         const fallbackContent = fallbackJson.choices?.[0]?.message?.content || ''
-        const fallbackReasoning = fallbackJson.choices?.[0]?.message?.reasoning_content || ''
+        const fallbackReasoning = readReasoning(fallbackJson.choices?.[0]?.message)
         if (fallbackContent || fallbackReasoning) {
           const processed = this.processThinkTags(fallbackContent)
           const fallbackUsage = normalizeChatCompletionUsage(fallbackJson.usage)
@@ -1467,7 +1468,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     for await (const chunk of stream) {
       usage = normalizeChatCompletionUsage(chunk?.usage) ?? usage
       // 处理推理内容
-      const reasoningContent = chunk.choices?.[0]?.delta?.reasoning_content || ''
+      const reasoningContent = readReasoning(chunk.choices?.[0]?.delta)
       if (reasoningContent) {
         accumulatedReasoning += reasoningContent
       }
@@ -1537,8 +1538,8 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
       for await (const chunk of stream as any) {
         usage = normalizeChatCompletionUsage(chunk?.usage) ?? usage
-        // 处理推理内容（SiliconFlow 等提供商在 delta 中提供 reasoning_content）
-        const reasoningContent = chunk.choices?.[0]?.delta?.reasoning_content || ''
+        // 处理推理内容
+        const reasoningContent = readReasoning(chunk.choices?.[0]?.delta)
         if (reasoningContent) {
           accumulatedReasoning += reasoningContent
 
@@ -1637,7 +1638,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
       for await (const chunk of stream as any) {
         usage = normalizeChatCompletionUsage(chunk?.usage) ?? usage
         // 处理推理内容
-        const reasoningContent = chunk.choices?.[0]?.delta?.reasoning_content || ''
+        const reasoningContent = readReasoning(chunk.choices?.[0]?.delta)
         if (reasoningContent) {
           accumulatedReasoning += reasoningContent
           if (callbacks.onReasoningToken) {
