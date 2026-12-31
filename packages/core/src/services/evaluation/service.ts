@@ -302,7 +302,7 @@ export class EvaluationService implements IEvaluationService {
         );
         const content = await this.executeMultimodalEvaluation(request, messages, modelConfig);
         responseMetadata.duration = Date.now() - startTime;
-        return this.parseEvaluationResult(content, request.type, responseMetadata);
+        return this.parseEvaluationResult(content, request, responseMetadata);
       }
 
       const result = await this.llmService.sendMessage(messages, request.evaluationModelKey);
@@ -317,7 +317,7 @@ export class EvaluationService implements IEvaluationService {
         normalizedCompare
       );
 
-      return this.parseEvaluationResult(result, request.type, responseMetadata);
+      return this.parseEvaluationResult(result, request, responseMetadata);
     } catch (error) {
       throw new EvaluationExecutionError(
         this.formatExecutionErrorMessage(error),
@@ -384,7 +384,7 @@ export class EvaluationService implements IEvaluationService {
         callbacks.onToken(content);
         const response = this.parseEvaluationResult(
           content,
-          request.type,
+          request,
           this.buildResponseMetadata(
             request,
             {
@@ -414,7 +414,7 @@ export class EvaluationService implements IEvaluationService {
         try {
           const response = this.parseEvaluationResult(
             fullContent,
-            request.type,
+            request,
             this.buildResponseMetadata(
               request,
               {
@@ -2199,7 +2199,7 @@ export class EvaluationService implements IEvaluationService {
         normalizedCompare
       );
 
-      return this.parseEvaluationResult(synthesisResult, request.type, responseMetadata);
+      return this.parseEvaluationResult(synthesisResult, request, responseMetadata);
     } catch (error) {
       throw new EvaluationExecutionError(
         this.formatExecutionErrorMessage(error),
@@ -2250,7 +2250,7 @@ export class EvaluationService implements IEvaluationService {
             const duration = Date.now() - startTime;
             const response = this.parseEvaluationResult(
               fullContent,
-              request.type,
+              request,
               this.buildResponseMetadata(
                 request,
                 {
@@ -2899,7 +2899,7 @@ export class EvaluationService implements IEvaluationService {
    */
   private parseEvaluationResult(
     content: string,
-    type: EvaluationType,
+    request: EvaluationRequest,
     metadata?: EvaluationResponse['metadata']
   ): EvaluationResponse {
     const findEvaluationPayload = (value: unknown): unknown | null => {
@@ -2958,7 +2958,7 @@ export class EvaluationService implements IEvaluationService {
           if (!payload) {
             throw new Error('Evaluation payload not found');
           }
-          return this.normalizeEvaluationResponse(payload as any, type, metadata);
+          return this.normalizeEvaluationResponse(payload as any, request, metadata);
         },
         onRepairWarn: (e) => {
           console.warn(
@@ -2972,7 +2972,7 @@ export class EvaluationService implements IEvaluationService {
     }
 
     // 降级解析
-    const textResult = this.parseTextEvaluation(content, type, metadata);
+    const textResult = this.parseTextEvaluation(content, request.type, metadata);
     if (textResult) {
       console.warn('[EvaluationService] Using text fallback parsing');
       return textResult;
@@ -3111,7 +3111,7 @@ export class EvaluationService implements IEvaluationService {
    */
   private normalizeEvaluationResponse(
     data: any,
-    type: EvaluationType,
+    request: EvaluationRequest,
     metadata?: EvaluationResponse['metadata']
   ): EvaluationResponse {
     if (!data || typeof data !== 'object') {
@@ -3250,7 +3250,7 @@ export class EvaluationService implements IEvaluationService {
         : [];
 
     // 解析 patchPlan（最多3条）
-    const patchPlan = this.normalizePatchPlan(data.patchPlan || []).slice(0, 3);
+    const patchPlan = this.normalizePatchPlan(data.patchPlan || [], request.target.workspacePrompt).slice(0, 3);
 
     const summary = typeof data.summary === 'string' ? data.summary : '';
 
@@ -3295,7 +3295,7 @@ export class EvaluationService implements IEvaluationService {
     }
 
     return {
-      type,
+      type: request.type,
       score,
       improvements,
       summary,
@@ -3364,7 +3364,7 @@ export class EvaluationService implements IEvaluationService {
   /**
    * 标准化补丁计划数组（简化版）
    */
-  private normalizePatchPlan(patchPlan: any[]): PatchOperation[] {
+  private normalizePatchPlan(patchPlan: any[], workspacePrompt: string): PatchOperation[] {
     if (!Array.isArray(patchPlan)) {
       return [];
     }
@@ -3382,15 +3382,18 @@ export class EvaluationService implements IEvaluationService {
           opType = op.op;
         }
 
-        // 反转义 HTML 实体（LLM 可能返回转义后的 XML 标签）
-        const oldText = this.unescapeHtmlEntities(String(op.oldText || ''));
+        let oldText = String(op.oldText || '');
+        let newText = op.newText !== undefined ? String(op.newText) : '';
         if (!oldText) {
           return null;
         }
 
-        const newText = this.unescapeHtmlEntities(
-          op.newText !== undefined ? String(op.newText) : ''
-        );
+        // 反转义 HTML 实体（LLM 可能返回转义后的 XML 标签）
+        // If the prompt contains oldText as it is, the model did not escape it: keep `&lt;` in both texts.
+        if (!workspacePrompt.includes(oldText)) {
+          oldText = this.unescapeHtmlEntities(oldText);
+          newText = this.unescapeHtmlEntities(newText);
+        }
 
         const operation: PatchOperation = {
           op: opType,
