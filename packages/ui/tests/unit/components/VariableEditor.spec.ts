@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import VariableEditor from '../../../src/components/variable/VariableEditor.vue'
+import { VARIABLE_VALIDATION } from '../../../src/types/variable'
 
 const stubs = {
   NModal: {
@@ -85,5 +86,31 @@ describe('VariableEditor', () => {
     })
 
     expect(wrapper.text()).toContain('Storage unavailable')
+  })
+
+  describe('value length', () => {
+    const max = VARIABLE_VALIDATION.MAX_VALUE_LENGTH
+    const saveValue = async (value: string) => {
+      const wrapper = mount(VariableEditor, {
+        props: { show: true, existingNames: ['brief'], variable: { name: 'brief', value: 'short' } },
+        global: { stubs: { AdaptiveModal: stubs.NModal, NModal: stubs.NModal } }
+      })
+      await wrapper.find('textarea').setValue(value)
+      await wrapper.findAll('.variable-editor-actions button')[1].trigger('click')
+      await flushPromises()
+      const saved = wrapper.emitted('save')
+      wrapper.unmount()
+      return saved
+    }
+
+    it.each([5001, max])('saves a value of %i characters', async (length) => {
+      const value = 'x'.repeat(length)
+      expect(await saveValue(value)).toEqual([[{ name: 'brief', value }]])
+    })
+
+    it('does not save a value over the shared limit', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      expect(await saveValue('x'.repeat(max + 1))).toBeUndefined()
+    })
   })
 })
