@@ -126,9 +126,14 @@ export function compileTextModelConfig(
     }
     : undefined)
 
+  const resolvedName =
+    entry.displayName && entry.displayName !== entry.modelId && entry.displayName !== modelMeta.name
+      ? entry.displayName
+      : connection.name
+
   return {
     id: entry.legacyConfigId,
-    name: entry.displayName || connection.name,
+    name: resolvedName,
     enabled: Boolean(connection.enabled && capability.enabled && entry.enabled),
     ...(activationState ? { activationState } : {}),
     providerId: adapterId,
@@ -234,10 +239,15 @@ export function compileImageModelConfig(
       ? { userConfigured: connection.activationState.userConfigured }
       : undefined
 
+  const resolvedName =
+    entry.displayName && entry.displayName !== entry.modelId && entry.displayName !== model.name
+      ? entry.displayName
+      : connection.name
+
   return {
     ...(activationState ? { activationState } : {}),
     id: entry.legacyConfigId,
-    name: entry.displayName || connection.name,
+    name: resolvedName,
     providerId: adapterId,
     modelId: entry.modelId,
     enabled: Boolean(connection.enabled && capability.enabled && entry.enabled),
@@ -262,10 +272,15 @@ export function compileVideoModelConfig(
   const spec = getVideoModelSpec(entry.modelId, providerId)
   const modelId = spec ? entry.modelId : VIDEO_PROVIDERS[providerId].defaultModelId
 
+  const resolvedName =
+    entry.displayName && entry.displayName !== entry.modelId && entry.displayName !== spec?.name
+      ? entry.displayName
+      : connection.name
+
   return {
     id: entry.legacyConfigId,
     providerId,
-    name: (entry.displayName || connection.name).trim() || VIDEO_PROVIDERS[providerId].id,
+    name: resolvedName.trim() || VIDEO_PROVIDERS[providerId].id,
     modelId,
     ...(entry.customModel?.trim() ? { customModel: entry.customModel.trim() } : {}),
     baseURL,

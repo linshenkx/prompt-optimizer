@@ -328,21 +328,30 @@ function handleRegionChange(region: ConnectionRegion) {
   background: var(--ui-surface);
   flex-wrap: wrap;
 }
-.editor-header-left,
+.editor-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
 .editor-header-right {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 .editor-name-input {
-  width: 220px;
-  max-width: 100%;
+  flex: 1 1 140px;
+  min-width: 120px;
+  max-width: 240px;
 }
 .editor-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 16px;
+  padding: 14px 16px 28px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -408,7 +417,10 @@ function handleRegionChange(region: ConnectionRegion) {
   justify-content: space-between;
   padding: 10px 16px;
   border-top: 1px solid var(--ui-border);
-  background: var(--ui-surface);
+  background: var(--ui-surface, #ffffff);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
 }
 .dirty-indicator {
   font-size: 12px;

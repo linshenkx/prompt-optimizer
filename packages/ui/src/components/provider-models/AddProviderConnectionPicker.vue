@@ -63,6 +63,7 @@ const providerGroups = computed<Array<{ titleKey: string; families: ProviderFami
     'grok',
     'dashscope',
     'volcengine-ark',
+    ...(props.isExtension ? [] : ['byteplus' as ProviderFamilyId]),
     'minimax',
     'openrouter',
     'siliconflow',
@@ -74,7 +75,6 @@ const providerGroups = computed<Array<{ titleKey: string; families: ProviderFami
     'anthropic',
     'zhipu',
     'xiaomi-mimo-token-plan',
-    ...(props.isExtension ? [] : ['byteplus' as ProviderFamilyId]),
   ]
   const localCustom: ProviderFamilyId[] = [
     'ollama',

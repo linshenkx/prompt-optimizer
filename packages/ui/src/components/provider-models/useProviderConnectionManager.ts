@@ -155,7 +155,6 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
           models.push({
             legacyConfigId: generateLegacyId('text', adapterId),
             modelId: staticModels[0].id,
-            displayName: staticModels[0].name,
             enabled: true,
           })
         }
@@ -170,7 +169,6 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
           models.push({
             legacyConfigId: generateLegacyId('image', adapterId),
             modelId: staticModels[0].id,
-            displayName: staticModels[0].name,
             enabled: true,
           })
         }
@@ -181,11 +179,9 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
       const videoProvider = VIDEO_PROVIDERS[adapterId as keyof typeof VIDEO_PROVIDERS]
       if (videoProvider) {
         defaultModelId = videoProvider.defaultModelId
-        const preset = listVideoModelPresets(videoProvider.id).find((p) => p.id === videoProvider.defaultModelId)
         models.push({
           legacyConfigId: generateLegacyId('video', adapterId),
           modelId: videoProvider.defaultModelId,
-          displayName: preset?.name || videoProvider.defaultModelId,
           enabled: true,
         })
       }

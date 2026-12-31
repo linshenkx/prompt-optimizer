@@ -179,7 +179,6 @@ function handleAddModel(modality: ModelModality, modelId: string) {
   cap.models.push({
     legacyConfigId: mgr.generateLegacyId(modality, cap.adapterId),
     modelId,
-    displayName: modelId,
     enabled: true,
   })
   if (!cap.defaultModelId) {
