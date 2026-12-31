@@ -49,15 +49,22 @@ export const persistFavoriteExampleImages = async (
     }
   }
 
-  const ensureExampleAssetsInFavoriteStorage = async (ids: string[]): Promise<string[]> => {
-    if (!preferred || !fallback || ids.length === 0) return ids
-    if (typeof preferred.getMetadata !== 'function' || typeof fallback.getImage !== 'function') return ids
+  const ensureExampleAssetsInFavoriteStorage = async (ids: string[]): Promise<{
+    resolved: string[]
+    idMap: Map<string, string>
+  }> => {
+    const idMap = new Map<string, string>()
+    if (!preferred || !fallback || ids.length === 0) return { resolved: ids, idMap }
+    if (typeof preferred.getMetadata !== 'function' || typeof fallback.getImage !== 'function') {
+      return { resolved: ids, idMap }
+    }
 
     const resolved: string[] = []
     for (const id of dedupeStrings(ids)) {
       try {
         if (await preferred.getMetadata(id)) {
           resolved.push(id)
+          idMap.set(id, id)
           continue
         }
         const image = await fallback.getImage(id)
@@ -70,13 +77,38 @@ export const persistFavoriteExampleImages = async (
           storageService: preferred,
           sourceType: image.metadata.source,
         })
-        resolved.push(copiedId || id)
+        const nextId = copiedId || id
+        resolved.push(nextId)
+        idMap.set(id, nextId)
       } catch (error) {
         console.warn('[Favorites] Failed to copy example image to favorite storage:', id, error)
         resolved.push(id)
       }
     }
-    return resolved
+    return { resolved, idMap }
+  }
+
+  const remapVideoMetadata = (
+    metadata: Record<string, unknown> | undefined,
+    outputIdMap: Map<string, string>,
+    inputIdMap: Map<string, string>,
+  ): Record<string, unknown> | undefined => {
+    if (!metadata) return undefined
+    const next: Record<string, unknown> = { ...metadata }
+    if (typeof next.coverAssetId === 'string' && outputIdMap.has(next.coverAssetId)) {
+      next.coverAssetId = outputIdMap.get(next.coverAssetId)
+    }
+    if (Array.isArray(next.videoInputImages)) {
+      next.videoInputImages = next.videoInputImages.map((item) => {
+        if (!item || typeof item !== 'object') return item
+        const record = item as Record<string, unknown>
+        const id = typeof record.assetId === 'string' ? record.assetId : ''
+        return id && inputIdMap.has(id)
+          ? { ...record, assetId: inputIdMap.get(id) }
+          : { ...record }
+      })
+    }
+    return next
   }
 
   const examples: FavoriteReproducibilityExample[] = []
@@ -84,8 +116,8 @@ export const persistFavoriteExampleImages = async (
   for (const example of draft.examples) {
     const exampleImages = await persistSourcesForFavoriteAssets(example.images || [])
     const inputImages = await persistSourcesForFavoriteAssets(example.inputImages || [])
-    const copiedOutputIds = await ensureExampleAssetsInFavoriteStorage(example.imageAssetIds || [])
-    const copiedInputIds = await ensureExampleAssetsInFavoriteStorage(example.inputImageAssetIds || [])
+    const copiedOutput = await ensureExampleAssetsInFavoriteStorage(example.imageAssetIds || [])
+    const copiedInput = await ensureExampleAssetsInFavoriteStorage(example.inputImageAssetIds || [])
 
     examples.push({
       ...example,
@@ -94,15 +126,15 @@ export const persistFavoriteExampleImages = async (
       outputText: example.outputText,
       images: exampleImages.fallbackSources,
       imageAssetIds: dedupeStrings([
-        ...copiedOutputIds,
+        ...copiedOutput.resolved,
         ...exampleImages.assetIds,
       ]),
       inputImages: inputImages.fallbackSources,
       inputImageAssetIds: dedupeStrings([
-        ...copiedInputIds,
+        ...copiedInput.resolved,
         ...inputImages.assetIds,
       ]),
-      metadata: example.metadata ? { ...example.metadata } : undefined,
+      metadata: remapVideoMetadata(example.metadata, copiedOutput.idMap, copiedInput.idMap),
     })
   }
 

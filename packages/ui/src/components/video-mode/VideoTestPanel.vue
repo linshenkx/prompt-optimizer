@@ -34,7 +34,7 @@
     <template #results>
       <div ref="deck" class="result-grid" :class="{ 'result-grid--compact': compact }" :style="{ gridTemplateColumns: compact ? 'minmax(0, 1fr)' : grid }">
         <VideoResultCard v-for="{ id, run, headerModelName } in results"
-          :key="id" :group="id" :run="run"
+          :key="id" :group="id" :run="run" :original-prompt="state.originalPrompt"
           v-bind="compact ? {} : { headerStyle: { padding: 0 } }"
           :header-model-name="!extension ? headerModelName : undefined"
           :extension="extension"

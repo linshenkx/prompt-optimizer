@@ -1,4 +1,5 @@
 import { useVideoCreateSession } from '../../stores/session/useVideoCreateSession'
+import { applyVideoFavoriteToSession } from '../../utils/favorite-video-apply'
 /**
  * App 级别收藏管理 Composable
  *
@@ -707,8 +708,8 @@ export function useAppFavorite(options: AppFavoriteOptions): AppFavoriteReturn {
             if (beforeApplyToWorkspace && !(await beforeApplyToWorkspace(targetKey))) return false
             if (await navigateToSubModeKey(targetKey) === false || store.busy) return false
             const brief = typeof favorite.metadata?.originalContent === 'string' ? favorite.metadata.originalContent : ''
-            store.applyPrompt(brief, draft.content)
-            const saved = await store.saveSession()
+            const { saved } = await applyVideoFavoriteToSession({ brief, prompt: draft.selectedExample?.text || draft.content,
+                selectedExample: draft.selectedExample, favoriteStorage: getFavoriteImageStorageService?.() || null })
             if (saved) toast.success(t('toast.success.favoriteLoaded'))
             else toast.warning(t('video.error.save'))
             return saved

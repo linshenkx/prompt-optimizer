@@ -11,7 +11,7 @@
         </ThemedTooltip>
         <span v-if="specsLabel">{{ specsLabel }}</span>
       </div>
-      <video v-if="hasPlayableVideo" :key="videoRunKey(run)" controls playsinline preload="metadata"
+      <video v-if="hasPlayableVideo" ref="videoElRef" :key="videoRunKey(run)" controls playsinline preload="metadata"
         :aria-label="group.toUpperCase() + ' · ' + sourceLabel" :src="run.videoUrl" />
       <p v-if="expired">{{ t('video.linkExpired') }}</p>
       <p v-if="status === 'unknown'">{{ t('video.unknownHint') }}</p>
@@ -27,6 +27,34 @@
           <span v-else class="usage" :data-testid="'video-usage-' + group">{{ costLabel }}</span>
         </template>
         <NFlex align="center" :size="[6, 4]" class="result-actions">
+          <SaveTestResultExampleButton
+            v-if="status === 'succeeded'"
+            sub-mode-key="video-create"
+            :variant-id="group"
+            :content="run.prompt"
+            :original-content="originalPrompt"
+            function-mode="video"
+            :video-run="run"
+            :video-element="videoElRef"
+            :video-model-label="modelName"
+            :video-specs="specs"
+            :video-cost-label="showCost ? costLabel : ''"
+            size="tiny"
+            :test-id="'video-save-example-' + group"
+          />
+          <NDropdown
+            v-if="hasPlayableVideo && !extension"
+            trigger="click"
+            placement="bottom-end"
+            :options="handoffOptions"
+            :disabled="capturing"
+            @select="handleHandoffAction"
+          >
+            <NButton size="tiny" secondary :loading="capturing" :data-testid="'video-handoff-' + group">
+              <template #icon><Send :size="13" /></template>
+              {{ t('mediaHandoff.videoMenu') }}
+            </NButton>
+          </NDropdown>
           <template v-if="hasPlayableVideo">
             <NButton size="tiny" secondary :loading="downloading" @click="download">
               <template #icon><Download :size="13" /></template>
@@ -51,19 +79,27 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { NButton, NCard, NFlex, NText, useThemeVars } from 'naive-ui'
-import { Download, ExternalLink, Film } from '@lucide/vue'
+import { NButton, NCard, NDropdown, NFlex, NText, useThemeVars, type DropdownOption } from 'naive-ui'
+import { Download, ExternalLink, Film, Send } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { getVideoModelSpec, videoRunKey,
   type VideoRun, type VideoVariantId } from '@prompt-optimizer/core'
+import { getPiniaServices } from '../../plugins/pinia'
 import { useVideoSettings } from './useVideoSettings'
 import { useToast } from '../../composables/ui/useToast'
+import { useMediaHandoff } from '../../composables/media/useMediaHandoff'
+import {
+  captureAndPersistVideoFrame,
+  isCorsOrSecurityError,
+  type VideoFrameTarget,
+} from '../../services/video-frame-capture'
 import { videoModelLabel } from '../../utils/video-model-label'
+import SaveTestResultExampleButton from '../SaveTestResultExampleButton.vue'
 import StudioEmptyState from '../common/StudioEmptyState.vue'
 import ThemedTooltip from '../common/ThemedTooltip.vue'
 
 const props = defineProps<{
-  group: VideoVariantId; run?: VideoRun
+  group: VideoVariantId; run?: VideoRun; originalPrompt?: string
   extension: boolean; querying: boolean; headerModelName?: string
   sourceLabel: string; specs: string; status: string; now: number; pollError?: string; canAcknowledge?: boolean
 }>()
@@ -73,7 +109,74 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const { formatMoney } = useVideoSettings()
 const toast = useToast()
+const mediaHandoff = useMediaHandoff()
 const theme = useThemeVars()
+const videoElRef = ref<HTMLVideoElement | null>(null)
+const capturing = ref(false)
+const handoffOptions = computed<DropdownOption[]>(() => [
+  { key: 'last-to-first', label: t('mediaHandoff.captureLastFrameToNextShot') },
+  { key: 'current-to-first', label: t('mediaHandoff.captureCurrentFrameToFirst') },
+  { key: 'current-to-i2i', label: t('mediaHandoff.captureCurrentFrameToI2I') },
+  { key: 'current-to-multi', label: t('mediaHandoff.captureCurrentFrameToMulti') },
+])
+const handleHandoffAction = async (key: string | number) => {
+  const run = props.run
+  if (!run?.videoUrl || capturing.value) return
+  if (
+    key !== 'last-to-first' &&
+    key !== 'current-to-first' &&
+    key !== 'current-to-i2i' &&
+    key !== 'current-to-multi'
+  ) {
+    return
+  }
+  const storageService = getPiniaServices()?.imageStorageService
+  const target: VideoFrameTarget = key === 'last-to-first' ? 'last' : 'current'
+  capturing.value = true
+  try {
+    const captured = await captureAndPersistVideoFrame(run.videoUrl, storageService, {
+      target,
+      videoElement: videoElRef.value,
+      metadata: {
+        prompt: run.prompt,
+        modelId: run.modelId,
+        configId: run.configId,
+      },
+    })
+    const source = {
+      assetId: captured.assetId,
+      b64: captured.b64,
+      mimeType: captured.mimeType,
+      name: `${run.id || 'video'}-${target}-frame.jpg`,
+    }
+    if (key === 'last-to-first') {
+      await mediaHandoff.sendToVideo(source, 'first_frame', {
+        clearLastFrame: true,
+        nextShot: true,
+        releaseLease: captured.release,
+        skipNavigate: true,
+      })
+    } else if (key === 'current-to-first') {
+      await mediaHandoff.sendToVideo(source, 'first_frame', {
+        releaseLease: captured.release,
+        skipNavigate: true,
+      })
+    } else if (key === 'current-to-i2i') {
+      await mediaHandoff.sendToImage2Image(source, { releaseLease: captured.release })
+    } else {
+      await mediaHandoff.sendToMultiImage(source, { releaseLease: captured.release })
+    }
+  } catch (error) {
+    if (isCorsOrSecurityError(error)) {
+      toast.warning(t('mediaHandoff.corsBlocked'))
+    } else {
+      const message = error instanceof Error ? error.message : ''
+      toast.error(message.startsWith('video.reverse.') || message.startsWith('video.error.') ? t(message) : t('mediaHandoff.captureFailed'))
+    }
+  } finally {
+    capturing.value = false
+  }
+}
 const tokenCount = (value: number) => value.toLocaleString(locale.value)
 const expired = computed(() => !!props.run?.expiresAt && props.run.expiresAt <= props.now)
 const hasPlayableVideo = computed(() => !!props.run?.videoUrl && !expired.value)

@@ -1,7 +1,9 @@
 import {
   promptExampleFromTestRun,
+  videoRunKey,
   type PromptSession,
   type PromptTestRun,
+  type VideoRun,
 } from '@prompt-optimizer/core'
 
 import { isValidVariableName } from '../types/variable'
@@ -125,5 +127,75 @@ export const buildTestResultExampleDraft = (
   return {
     variables: buildTestResultVariableDraft(examples, prompt),
     examples,
+  }
+}
+
+export interface VideoResultExampleInput {
+  run: VideoRun
+  coverAssetId?: string
+  modelName?: string
+  specs?: string
+  costLabel?: string
+}
+
+const dedupeIds = (items: string[]): string[] => Array.from(new Set(items.filter(Boolean)))
+
+export const buildVideoResultExampleEntry = (
+  input: VideoResultExampleInput,
+): TestResultExampleEntry => {
+  const { run, coverAssetId, modelName, specs, costLabel } = input
+  const parameters: Record<string, string> = {
+    capabilityMode: run.capabilityMode,
+  }
+  for (const [key, value] of Object.entries(run.params || {})) {
+    if (value !== undefined && value !== null) {
+      parameters[key] = String(value)
+    }
+  }
+
+  const resolvedModelName = modelName?.trim() || run.modelName?.trim() || run.model
+  const outputSummary = [resolvedModelName, specs?.trim(), costLabel?.trim()]
+    .filter((item): item is string => Boolean(item))
+    .join(' · ')
+  const inputImageAssetIds = dedupeIds(run.images.map((image) => image.id))
+  const videoInputImages = run.images.map((image) => ({
+    assetId: image.id,
+    name: image.name,
+    role: image.role,
+  }))
+  const variantId = run.variantId ?? 'b'
+
+  return {
+    variantId,
+    promptText: run.prompt,
+    example: {
+      id: `test-run:${videoRunKey(run)}`,
+      text: run.prompt,
+      parameters,
+      ...(outputSummary ? { outputText: outputSummary } : {}),
+      // Never persist expiring remote video URLs as static image URLs.
+      images: [],
+      imageAssetIds: coverAssetId ? [coverAssetId] : [],
+      inputImages: [],
+      inputImageAssetIds,
+      metadata: {
+        providerId: run.providerId,
+        modelId: run.modelId,
+        ...(run.configId ? { modelKey: run.configId } : {}),
+        modelName: resolvedModelName,
+        wireModel: run.model,
+        ...(run.configModelId ? { configModelId: run.configModelId } : {}),
+        ...(run.baseURL ? { baseURL: run.baseURL } : {}),
+        capabilityMode: run.capabilityMode,
+        videoParams: { ...(run.params || {}) },
+        ...(run.cost ? { cost: { ...run.cost } } : {}),
+        ...(run.usage ? { usage: { ...run.usage } } : {}),
+        ...(run.id ? { taskId: run.id } : {}),
+        submittedAt: run.submittedAt,
+        ...(run.expiresAt ? { expiresAt: run.expiresAt } : {}),
+        ...(coverAssetId ? { coverAssetId } : {}),
+        ...(videoInputImages.length > 0 ? { videoInputImages } : {}),
+      },
+    },
   }
 }

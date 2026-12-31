@@ -136,6 +136,42 @@ export const useArenaSession = defineStore('arena-session', () => {
     }
   }))
   const addImages = (images: ImageInputRef[]) => writeInput(images)
+  const addAssetImage = (assetId: string, releaseLease?: () => void) =>
+    runSessionWrite(getPiniaServices()?.preferenceService, () => queueImageStorageMaintenance(async () => {
+      const release = pauseImageStorageGc()
+      let refItem: ImageRef | null = null
+      let leaseTransferred = false
+      try {
+        const stored = await getPiniaServices()?.imageStorageService?.getMetadata(assetId)
+        if (!stored) throw new Error('arena.missingImage')
+        refItem = { id: assetId, _type: 'image-ref' }
+        state.value.images.push(refItem)
+        pendingGcResumes.add(release)
+        if (releaseLease) pendingGcResumes.add(releaseLease)
+        leaseTransferred = true
+        const saved = await persistSnapshot()
+        if (!saved) {
+          const idx = state.value.images.indexOf(refItem)
+          if (idx >= 0) state.value.images.splice(idx, 1)
+          pendingGcResumes.delete(release)
+          release()
+          if (releaseLease) { pendingGcResumes.delete(releaseLease); releaseLease() }
+        }
+        return saved
+      } catch (error) {
+        if (refItem) {
+          const idx = state.value.images.indexOf(refItem)
+          if (idx >= 0) state.value.images.splice(idx, 1)
+        }
+        pendingGcResumes.delete(release)
+        release()
+        if (releaseLease) {
+          pendingGcResumes.delete(releaseLease)
+          releaseLease()
+        }
+        throw error
+      }
+    }))
   const replaceInput = (prompt: string, images: ImageInputRef[] = []) => writeInput(images, prompt)
 
   const busy = (id: string) => state.value.results[id]?.status === 'running'
@@ -275,5 +311,5 @@ export const useArenaSession = defineStore('arena-session', () => {
     state.value.lastActiveAt = Date.now()
   }, { deep: true, flush: 'sync' })
   return { state, configurations, refreshConfigs, resolveConfig, running, lastActiveAt, saveError, hasInvalidSnapshot, saveSession, restoreSession,
-    isStale, resolveImages, addImages, replaceInput, busy, cancellable, run, runAll, stop, addContestant, removeContestant }
+    isStale, resolveImages, addImages, addAssetImage, replaceInput, busy, cancellable, run, runAll, stop, addContestant, removeContestant }
 })

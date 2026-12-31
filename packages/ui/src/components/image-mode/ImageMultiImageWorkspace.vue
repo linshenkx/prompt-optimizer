@@ -373,6 +373,7 @@
                       />
 
                       <NSpace class="image-result-actions" justify="center" :size="8">
+                        <MediaHandoffMenu :source="getVariantResult(id)?.images?.[0]" :disabled="variantRunning[id] || !getVariantResult(id)?.images?.[0]" :test-id="`media-handoff-multi-${id}`" />
                         <NButton size="small" :disabled="!getVariantResult(id)?.images?.[0]" @click="downloadImageFromResult(getVariantResult(id)?.images?.[0])">
                           <template #icon>
                             <NIcon :size="16">
@@ -561,6 +562,7 @@ import TextModelSelector from '../TextModelSelector.vue'
 import TestSourceLinkedCard from '../TestSourceLinkedCard.vue'
 import FullscreenDialog from '../FullscreenDialog.vue'
 import AppPreviewImage from '../media/AppPreviewImage.vue'
+import MediaHandoffMenu from '../media/MediaHandoffMenu.vue'
 import ReferenceImagePicker, { type ReferenceImageItem } from '../media/ReferenceImagePicker.vue'
 import { VariableAwareInput } from '../variable-extraction'
 import TemporaryVariablesPanel from '../variable/TemporaryVariablesPanel.vue'

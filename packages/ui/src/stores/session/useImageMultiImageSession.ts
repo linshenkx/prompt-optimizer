@@ -482,12 +482,12 @@ export const useImageMultiImageSession = defineStore('imageMultiImageSession', (
     touch()
   }
 
-  const addInputImage = async (image: ImageInputRef) => {
+  const addInputImage = async (image: ImageInputRef & { assetId?: string | null }) => {
     inputImages.value = [
       ...inputImages.value,
       {
         id: createRuntimeImageId(),
-        assetId: null,
+        assetId: image.assetId || null,
         b64: image.b64,
         mimeType: image.mimeType || 'image/png',
       },

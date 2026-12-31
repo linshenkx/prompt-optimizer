@@ -587,6 +587,7 @@
                                                 <ImageTokenUsage :compact="isCompact" :metadata="getVariantResult(id)?.metadata" :image="getVariantResult(id)?.images?.[0]" />
 
                                                 <NSpace class="image-result-actions" justify="center" :size="8">
+                                                    <MediaHandoffMenu :source="getVariantResult(id)?.images?.[0]" :disabled="variantRunning[id]" :test-id="`media-handoff-t2i-${id}`" />
                                                     <NButton
                                                         size="small"
                                                         @click="downloadImageFromResult(getVariantResult(id)?.images?.[0])"
@@ -790,6 +791,7 @@ import { VariableAwareInput } from '../variable-extraction'
 import TemporaryVariablesPanel from '../variable/TemporaryVariablesPanel.vue'
 import VariableValuePreviewDialog from '../variable/VariableValuePreviewDialog.vue'
 import AppPreviewImage from '../media/AppPreviewImage.vue'
+import MediaHandoffMenu from '../media/MediaHandoffMenu.vue'
 import SaveTestResultExampleButton from '../SaveTestResultExampleButton.vue'
 import SaveTestResultExamplesBatchButton from '../SaveTestResultExamplesBatchButton.vue'
 import { useTemporaryVariables } from '../../composables/variable/useTemporaryVariables'

@@ -223,6 +223,65 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
     imageLeases.add(release)
     if (!await saveSession()) throw new Error('video.error.save')
   }
+  const attachAssetImage = async (params: {
+    assetId: string
+    name: string
+    role: VideoReferenceRole
+    capabilityMode: 'frames' | 'references'
+    clearLastFrame?: boolean
+    releaseLease?: () => void
+  }): Promise<boolean> => {
+    const draft = state.value
+    const { assetId, name, role, capabilityMode, clearLastFrame = false, releaseLease } = params
+    const previousImages = draft.images.map(image => ({ ...image }))
+    const previousMode = draft.capabilityMode
+    if (role === 'reference_image') {
+      if (referenceImages.value.length >= MAX_STORED_VIDEO_REFERENCES) {
+        releaseLease?.()
+        throw new Error('video.error.tooManyReferences')
+      }
+      draft.images.push({ _type: 'image-ref', id: assetId, name, role })
+    } else {
+      if (role === 'last_frame' && !firstFrame.value) {
+        releaseLease?.()
+        throw new Error('video.error.firstFrameRequired')
+      }
+      if (role === 'first_frame' && clearLastFrame) {
+        draft.images = draft.images.filter(image => image.role !== 'last_frame')
+      }
+      const ref: VideoImageRef = { _type: 'image-ref', id: assetId, name, role }
+      const index = draft.images.findIndex(image => image.role === role)
+      if (index < 0) draft.images.push(ref)
+      else draft.images.splice(index, 1, ref)
+    }
+    draft.capabilityMode = capabilityMode
+    if (releaseLease) imageLeases.add(releaseLease)
+    try {
+      const saved = await saveSession()
+      if (!saved) {
+        if (state.value === draft) {
+          draft.images = previousImages
+          draft.capabilityMode = previousMode
+        }
+        if (releaseLease) {
+          imageLeases.delete(releaseLease)
+          releaseLease()
+        }
+        return false
+      }
+      return true
+    } catch (error) {
+      if (state.value === draft) {
+        draft.images = previousImages
+        draft.capabilityMode = previousMode
+      }
+      if (releaseLease) {
+        imageLeases.delete(releaseLease)
+        releaseLease()
+      }
+      throw error
+    }
+  }
   const resolveImages = async (refs: VideoImageRef[]) => Promise.all(refs.map(async ref => {
     const asset = await getPiniaServices()?.imageStorageService?.getImage(ref.id)
     if (!asset) throw new Error('video.error.missingImage')
@@ -338,7 +397,7 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
     Object.assign(state.value, { originalPrompt: brief, optimizedPrompt: prompt, currentVersionId, currentChainId, lastGeneratedPrompt: currentVersionId ? prompt : '',
       evaluation: null, images: [], capabilityMode: 'text2video' })
   }
-  return { state, versions, currentVersion, historyById, historyReady, activeImages, referenceImages, firstFrame, lastFrame, inputContext, resolveColumn, setColumnModel, setColumnParam, refreshHistory, reset, updateTemplate, updateIterateTemplate, applyPrompt, saveSession, restoreSession, addImages, resolveImages, prepareRun, submit, refresh, cancel, acknowledge,
+  return { state, versions, currentVersion, historyById, historyReady, activeImages, referenceImages, firstFrame, lastFrame, inputContext, resolveColumn, setColumnModel, setColumnParam, refreshHistory, reset, updateTemplate, updateIterateTemplate, applyPrompt, saveSession, restoreSession, addImages, attachAssetImage, resolveImages, prepareRun, submit, refresh, cancel, acknowledge,
     activeRun, activeRuns, activeFor, displayStatus, canAcknowledge, isQuerying, pollErrors, hasInvalidSnapshot, busy, optimizing, iterating, querying, submitting }
 })
 export type VideoCreateSessionApi = ReturnType<typeof useVideoCreateSession>

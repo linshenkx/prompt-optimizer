@@ -1,6 +1,8 @@
 import type { ImageInputRef } from '@prompt-optimizer/core'
 import { DEFAULT_MAX_IMAGE_BYTES, prepareImageFiles, type ImageCompressionOptions } from './image-compression'
 
+export const MULTIIMAGE_MAX_REQUEST_BYTES = 20 * 1024 * 1024
+
 export interface ImageBatchCompressionOptions extends ImageCompressionOptions {
   maxTotalBytes: number
 }

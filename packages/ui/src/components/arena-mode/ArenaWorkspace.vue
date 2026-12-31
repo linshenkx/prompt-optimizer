@@ -72,7 +72,7 @@
             </div>
             <div class="arena-result-body">
               <p v-if="session.state.results[c.id]?.error" role="alert" class="compact-test-error">{{ translateError(session.state.results[c.id].error!) }}</p>
-              <AppPreviewImageGroup v-if="session.state.results[c.id]?.images.length"><div class="result-images"><ArenaImage v-for="(image, i) in session.state.results[c.id].images" :key="image.id + '-' + i" :asset-id="image.id" :label="c.modelId + ' ' + (i + 1)" :width="280" /></div></AppPreviewImageGroup>
+              <AppPreviewImageGroup v-if="session.state.results[c.id]?.images.length"><div class="result-images"><div v-for="(image, i) in session.state.results[c.id].images" :key="image.id + '-' + i" class="result-image-item"><ArenaImage :asset-id="image.id" :label="c.modelId + ' ' + (i + 1)" :width="280" /><div class="result-image-actions"><MediaHandoffMenu :source="{ assetId: image.id, name: `${c.modelId}-${i + 1}.png` }" size="tiny" :icon-only="compactColumns" :disabled="session.busy(c.id)" :test-id="`media-handoff-arena-${c.id}-${i}`" /></div></div></div></AppPreviewImageGroup>
               <OutputDisplay v-if="!session.state.results[c.id]?.images.length || session.state.results[c.id]?.output.result || session.state.results[c.id]?.output.reasoning" :content="session.state.results[c.id]?.output.result || ''" :reasoning="session.state.results[c.id]?.output.reasoning" :show-toolbar="showResultToolbar(c.id)" :output-record="session.state.results[c.id]?.output" :token-usage="session.state.results[c.id]?.output.tokenUsage" :placeholder="t('test.emptyHint.arena')" :loading="session.busy(c.id)" :enable-stop="session.cancellable(c.id)" mode="readonly" reasoning-mode="auto" :enable-edit="false" :enable-favorite="false" :enable-diff="false" :streaming="session.state.results[c.id]?.status === 'running' && c.kind === 'text'" height="100%" />
             </div>
           </NCard>
@@ -105,6 +105,7 @@ import OutputDisplay from '../OutputDisplay.vue'
 import TestInputSection from '../TestInputSection.vue'
 import TestWorkspaceToolbar from '../TestWorkspaceToolbar.vue'
 import AppPreviewImageGroup from '../media/AppPreviewImageGroup.vue'
+import MediaHandoffMenu from '../media/MediaHandoffMenu.vue'
 import PromptGardenInspirationPopover from '../common/PromptGardenInspirationPopover.vue'
 import PromptGardenImportDialog from '../common/PromptGardenImportDialog.vue'
 import QuickModelSetupCard from '../common/QuickModelSetupCard.vue'
@@ -299,6 +300,8 @@ defineExpose({ isUpdateBusy: () => session.running || uploading.value })
 }
 .arena-result-card :deep(.compact-test-error) { flex-shrink: 0; }
 .result-images { display: flex; flex-wrap: wrap; flex-shrink: 1; min-height: 0; max-height: 100%; box-sizing: border-box; gap: 8px; padding: 12px; overflow: auto; }
+.result-image-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
+.result-image-actions { display: flex; justify-content: flex-end; }
 .result-images :deep(.n-image) { min-width: 0; max-width: 100%; }
 .result-images :deep(img) { max-width: 100%; }
 @media (max-width: 760px) {

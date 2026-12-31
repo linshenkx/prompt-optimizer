@@ -117,6 +117,10 @@ function collectFavoriteAssetIds(value: unknown, out: Set<string>) {
   if (typeof value !== 'object') return
 
   const obj = value as Record<string, unknown>
+  const coverAssetId = obj['coverAssetId']
+  if (typeof coverAssetId === 'string' && coverAssetId.trim()) {
+    out.add(coverAssetId.trim())
+  }
   const assetId = obj['assetId']
   if (typeof assetId === 'string' && assetId.trim()) {
     out.add(assetId.trim())
