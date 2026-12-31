@@ -19,6 +19,16 @@ import type {
   ParameterDefinition
 } from '../types'
 
+// Keep Gemini's opaque replay metadata out of Chat Completions requests.
+function toChatMessage(message: Message): Message {
+  const result = toModelMessage(message)
+  if (!result.tool_calls?.some(call => call.geminiThoughtSignature !== undefined)) return result
+  return {
+    ...result,
+    tool_calls: result.tool_calls.map(({ geminiThoughtSignature: _signature, ...call }) => call)
+  }
+}
+
 function createToolCallEmitter(callbacks: StreamHandlers) {
   const emitted = new Set<ToolCall>()
   return (call: ToolCall, delta?: string) => {
@@ -421,7 +431,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     const { timeout: _timeout, model: _model, messages: _messages, stream: _stream, ...parameters } = config.paramOverrides ?? {}
     return {
       model: config.modelMeta.id,
-      messages: messages.map(toModelMessage),
+      messages: messages.map(toChatMessage),
       stream: true as const,
       ...(this.shouldIncludeStreamUsage(config, parameters)
         ? { stream_options: { include_usage: true } }
@@ -1061,7 +1071,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
     const completionConfig: any = {
       model: config.modelMeta.id,
-      messages: messages.map(toModelMessage),
+      messages: messages.map(toChatMessage),
       ...restParams // 展开其他参数
     }
 
@@ -1613,7 +1623,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
       const completionConfig: any = {
         model: config.modelMeta.id,
-        messages: messages.map(toModelMessage),
+        messages: messages.map(toChatMessage),
         tools: tools,
         tool_choice: 'auto',
         stream: true,

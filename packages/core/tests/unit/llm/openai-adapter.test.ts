@@ -207,7 +207,7 @@ describe('OpenAIAdapter', () => {
     }));
     const messages = TemplateProcessor.processConversationMessages([
       { role: 'user', content: 'Compare {{locations}}', id: 'local-id', originalContent: 'draft' },
-      { role: 'assistant', content: '', tool_calls: calls },
+      { role: 'assistant', content: '', tool_calls: calls.map(call => ({ ...call, geminiThoughtSignature: 'c2ln' })) },
       { role: 'tool', content: '{{value}}', tool_call_id: 'call_south' },
       { role: 'tool', content: '', tool_call_id: 'call_north' }
     ], { locations: 'both regions', value: '21' });

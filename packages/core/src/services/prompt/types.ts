@@ -1,19 +1,10 @@
 import { PromptRecord } from "../history/types";
-import { StreamHandlers } from "../llm/types";
+import type { StreamHandlers, ToolCall } from "../llm/types";
 import type { ImageInputRef } from "../image/types";
 
 /**
  * 工具调用相关类型
  */
-export interface ToolCall {
-  id: string;
-  type: "function";
-  function: {
-    name: string;
-    arguments: string;
-  };
-}
-
 export interface FunctionDefinition {
   name: string;
   description?: string;
@@ -211,4 +202,4 @@ export interface IPromptService {
   ): Promise<void>;
 }
 
-export type { StreamHandlers };
+export type { StreamHandlers, ToolCall };

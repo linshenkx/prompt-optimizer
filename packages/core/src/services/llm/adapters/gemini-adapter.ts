@@ -1,4 +1,5 @@
-import { GoogleGenAI } from '@google/genai'
+import { GoogleGenAI, type FunctionCall, type Part } from '@google/genai'
+import { RequestConfigError } from '../errors'
 import { AbstractTextProviderAdapter } from './abstract-adapter'
 import { normalizeGeminiUsage } from '../usage'
 import type {
@@ -21,7 +22,6 @@ type Content = any
 type GenerateContentConfig = any
 type FunctionDeclaration = any
 type Tool = any
-type FunctionCall = any
 
 interface ModelOverride {
   id: string
@@ -479,12 +479,17 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
    * @param functionCalls Gemini 返回的函数调用数组
    * @returns 标准格式的工具调用数组
    */
-  private convertGeminiFunctionCallsToToolCalls(functionCalls: FunctionCall[]): ToolCall[] {
+  private convertGeminiFunctionCallsToToolCalls(functionCalls: FunctionCall[], parts: Part[] = []): ToolCall[] {
     if (!functionCalls || functionCalls.length === 0) {
       return []
     }
 
-    return functionCalls.map((fc) => ({
+    // The SDK's functionCalls getter drops metadata from the containing parts.
+    const callParts = parts.filter(part => part.functionCall)
+    return functionCalls.map((fc, index) => ({
+      ...(callParts[index]?.thoughtSignature
+        ? { geminiThoughtSignature: callParts[index].thoughtSignature }
+        : {}),
       id: fc.id || `call_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       type: 'function' as const,
       function: {
@@ -504,19 +509,53 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
   private formatMessages(messages: Message[]): Content[] {
     const formattedContents: Content[] = []
 
-    for (const msg of messages) {
-      if (msg.role === 'user') {
-        formattedContents.push({
-          role: 'user',
-          parts: [{ text: msg.content }]
-        })
-      } else if (msg.role === 'assistant') {
-        formattedContents.push({
-          role: 'model', // Gemini 使用 'model' 而非 'assistant'
-          parts: [{ text: msg.content }]
+    for (let index = 0; index < messages.length; index++) {
+      const msg = messages[index]
+      if (msg.role === 'system') continue
+      if (msg.role === 'tool') {
+        throw new RequestConfigError('Tool result needs a matching tool_call_id')
+      }
+      if (msg.role !== 'assistant' || !msg.tool_calls?.length) {
+        formattedContents.push({ role: msg.role === 'assistant' ? 'model' : 'user', parts: [{ text: msg.content }] })
+        continue
+      }
+
+      const parts: Part[] = msg.content ? [{ text: msg.content }] : []
+      for (const call of msg.tool_calls) {
+        let args: unknown
+        try {
+          args = JSON.parse(call.function.arguments)
+        } catch {
+          throw new RequestConfigError('Tool arguments must be valid JSON')
+        }
+        if (!args || typeof args !== 'object' || Array.isArray(args)) {
+          throw new RequestConfigError('Tool arguments must be a JSON object')
+        }
+        parts.push({
+          functionCall: { id: call.id, name: call.function.name, args: args as Record<string, unknown> },
+          ...(call.geminiThoughtSignature ? { thoughtSignature: call.geminiThoughtSignature } : {})
         })
       }
-      // 跳过 system 消息，它们会在 systemInstruction 中处理
+      formattedContents.push({ role: 'model', parts })
+
+      // Parallel results may arrive out of order. Gemini expects one response
+      // turn in call order, even when several calls share the same name.
+      const results = new Map<string, string>()
+      while (messages[index + 1]?.role === 'tool') {
+        const result = messages[++index]
+        if (!result.tool_call_id || results.has(result.tool_call_id)) {
+          throw new RequestConfigError('Tool results require a unique tool_call_id')
+        }
+        results.set(result.tool_call_id, result.content)
+      }
+      const responses = msg.tool_calls.map(call => {
+        const output = results.get(call.id)
+        if (output === undefined) throw new RequestConfigError('Missing result for tool_call_id')
+        results.delete(call.id)
+        return { functionResponse: { id: call.id, name: call.function.name, response: { output } } }
+      })
+      if (results.size) throw new RequestConfigError('Unmatched tool_call_id')
+      formattedContents.push({ role: 'user', parts: responses })
     }
 
     return formattedContents
@@ -940,7 +979,9 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
 
         // 检查是否有函数调用
         if (chunk.functionCalls && chunk.functionCalls.length > 0) {
-          const convertedCalls = this.convertGeminiFunctionCallsToToolCalls(chunk.functionCalls)
+          const convertedCalls = this.convertGeminiFunctionCallsToToolCalls(
+            chunk.functionCalls, chunk.candidates?.[0]?.content?.parts
+          )
           toolCalls.push(...convertedCalls)
 
           // 通知每个工具调用
