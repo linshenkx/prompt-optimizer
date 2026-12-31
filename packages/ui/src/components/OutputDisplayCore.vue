@@ -405,6 +405,7 @@ interface Props {
   enableStop?: boolean
   streaming?: boolean
   tokenUsage?: LLMTokenUsage | null
+  showTokenUsage?: boolean
   
   // 服务
   compareService?: ICompareService
@@ -423,7 +424,8 @@ const props = withDefaults(defineProps<Props>(), {
   enabledActions: () => ['fullscreen', 'diff', 'copy', 'edit', 'reasoning', 'favorite'],
   height: '100%',
   placeholder: '',
-  tokenUsage: null
+  tokenUsage: null,
+  showTokenUsage: true
 })
 
 const testId = computed(() => props.testId || undefined)
@@ -594,6 +596,7 @@ const tokenUsageSummary = computed(() => {
 })
 
 const showTokenUsageFooter = computed(() =>
+  props.showTokenUsage !== false &&
   !isStreaming.value &&
   !props.loading &&
   (!documentPhase.value || documentPhase.value === 'complete') &&

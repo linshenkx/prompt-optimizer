@@ -18,6 +18,7 @@
     :streaming="streaming"
     :enable-stop="enableStop"
     :token-usage="tokenUsage"
+    :show-token-usage="showTokenUsage"
     :preview-suspended="isShowingFullscreen"
     :compareService="compareService"
     :test-id="testId"
@@ -94,6 +95,7 @@ interface Props {
   enableStop?: boolean
   streaming?: boolean
   tokenUsage?: LLMTokenUsage | null
+  showTokenUsage?: boolean
 
   /** 透传给 OutputDisplayCore 的 data-testid（挂在根节点） */
   testId?: string
@@ -108,6 +110,7 @@ const props = withDefaults(defineProps<Props>(), {
     enableDiff: true,
     enableFavorite: true,
     tokenUsage: null,
+    showTokenUsage: true,
     testId: undefined,
 });
 

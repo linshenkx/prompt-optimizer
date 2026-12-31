@@ -34,7 +34,7 @@ const Button = defineComponent({
 })
 const Output = defineComponent({
   name: 'OutputDisplay',
-  props: { content: String, outputRecord: Object, loading: Boolean, streaming: Boolean, enableStop: Boolean, reasoningMode: String },
+  props: { content: String, outputRecord: Object, loading: Boolean, streaming: Boolean, enableStop: Boolean, reasoningMode: String, showTokenUsage: Boolean },
   template: '<div class="shared-output" />',
 })
 const Input = defineComponent({
@@ -50,8 +50,13 @@ const render = (realOutput = false) => mount(ArenaWorkspace, {
     TextModelSelector: { template: '<button class="text-model-selector" />' },
     TestInputSection: Input, OutputDisplay: realOutput ? false : Output,
     OutputDisplayFullscreen: true,
+    ArenaExportDialog: defineComponent({
+      name: 'ArenaExportDialog', props: { show: Boolean, defaultAnonymous: Boolean }, emits: ['update:show'],
+      template: '<div v-if="show" data-testid="arena-export-dialog-stub" :data-anonymous="String(defaultAnonymous)" />',
+    }),
+    ThemedTooltip: { template: '<div><slot /><slot name="content" /></div>' },
     PromptGardenInspirationPopover: true, PromptGardenImportDialog: true,
-    AppPreviewImageGroup: { template: '<div><slot /></div>' }, ArenaImage: true,
+    AppPreviewImageGroup: { template: '<div><slot /></div>' }, MediaHandoffMenu: true, ArenaImage: true,
   } },
 })
 
@@ -167,6 +172,55 @@ describe('Arena shared workspace presentation', () => {
     await flushPromises()
     expect(toastError).toHaveBeenCalledWith('Local catalog unavailable')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('masks models in blind mode without mutating persisted order, reveals, and passes anonymity to export', async () => {
+    const originalOrder = current.store.state.contestants.map((c: any) => c.id)
+    const wrapper = render()
+    await wrapper.get('[data-testid="arena-blind-toggle"]').trigger('click')
+    expect(wrapper.findAll('.text-model-selector')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid="arena-blind-label"]').map((el) => el.text())).toEqual([
+      'arena.blind.modelLabel',
+      'arena.blind.modelLabel',
+    ])
+    expect(current.store.state.contestants.map((c: any) => c.id)).toEqual(originalOrder)
+
+    await wrapper.get('[data-testid="arena-export-open"]').trigger('click')
+    expect(wrapper.get('[data-testid="arena-export-dialog-stub"]').attributes('data-anonymous')).toBe('true')
+
+    await wrapper.get('[data-testid="arena-blind-reveal"]').trigger('click')
+    expect(wrapper.findAll('.text-model-selector')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="arena-blind-bar"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="arena-blind-exit"]').trigger('click')
+    expect(wrapper.find('[data-testid="arena-blind-bar"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('renders Arena telemetry metrics footer for completed text and image results', () => {
+    const [textCol, imageCol] = current.store.state.contestants
+    textCol.kind = 'text'
+    imageCol.kind = 'image'
+    current.store.state.results[textCol.id] = {
+      model: { ...textCol }, status: 'success', startedAt: 1000, firstTokenAt: 1500, completedAt: 3500,
+      output: { result: 'ok', reasoning: '', tokenUsage: { inputTokens: 10, outputTokens: 100, cachedInputTokens: null, totalTokens: 110 } },
+      images: [],
+    }
+    current.store.state.results[imageCol.id] = {
+      model: { ...imageCol }, status: 'success', startedAt: 1000, completedAt: 5200,
+      output: { result: '', reasoning: '' },
+      images: [{ id: 'img-1', _type: 'image-ref' }],
+    }
+    const wrapper = render()
+    const metricFooters = wrapper.findAll('[data-testid="arena-result-metrics"]')
+    expect(metricFooters).toHaveLength(2)
+    expect(metricFooters[0].find('[data-testid="arena-metric-ttft"]').exists()).toBe(true)
+    expect(metricFooters[0].find('[data-testid="arena-metric-duration"]').text()).toBe('2.50s')
+    expect(metricFooters[0].find('[data-testid="arena-metric-speed"]').exists()).toBe(true)
+    expect(metricFooters[0].find('[data-testid="arena-metric-tokens"]').exists()).toBe(true)
+    expect(metricFooters[1].find('[data-testid="arena-metric-ttft"]').exists()).toBe(false)
+    expect(metricFooters[1].find('[data-testid="arena-metric-duration"]').text()).toBe('4.20s')
     wrapper.unmount()
   })
 })

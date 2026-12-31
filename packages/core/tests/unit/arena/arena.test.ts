@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createArenaState, createArenaContestant, isArenaState, normalizeArenaState, arenaFingerprint } from '../../../src/services/arena/types'
+import { createArenaState, createArenaContestant, isArenaState, normalizeArenaState, arenaFingerprint, computeArenaResultMetrics } from '../../../src/services/arena/types'
 import { resolveRuntimeTextModel, resolveRuntimeImageModel, describeRuntimeModel } from '../../../src/services/model/runtime-selection'
 import { createTextAdapterRegistry } from '../../../src/services/llm/adapters/registry'
 import { createImageAdapterRegistry } from '../../../src/services/image/adapters/registry'
@@ -85,5 +85,71 @@ describe('arena runtime contracts', () => {
     expect(restored).not.toHaveProperty('concurrency')
     expect(restored.contestants[0]).not.toHaveProperty('parameters')
     expect(restored.contestants.map(c => c.id)).toEqual(legacy.contestants.map(c => c.id))
+  })
+
+  it('keeps telemetry fields optional and backwards compatible', () => {
+    const state = createArenaState()
+    const col = state.contestants[0]
+    state.results[col.id] = {
+      runId: 'run-1', fingerprint: 'fp', prompt: 'hi', inputs: [], model: col,
+      status: 'success', output: { result: 'ok', reasoning: '' }, images: [], startedAt: 1000,
+    }
+    expect(isArenaState(state)).toBe(true)
+    expect(isArenaState({ ...state, results: { [col.id]: { ...state.results[col.id], firstTokenAt: 1200, completedAt: 3200 } } })).toBe(true)
+    expect(isArenaState({ ...state, results: { [col.id]: { ...state.results[col.id], firstTokenAt: -1 } } })).toBe(false)
+    expect(isArenaState({ ...state, results: { [col.id]: { ...state.results[col.id], completedAt: 'bad' as any } } })).toBe(false)
+  })
+
+  it('computes TTFT, duration, and token speed accurately without fabricating metrics', () => {
+    const textModel = createArenaContestant()
+    const imageModel = { ...createArenaContestant(), kind: 'image' as const }
+    const textMetrics = computeArenaResultMetrics({
+      model: textModel,
+      startedAt: 1000,
+      firstTokenAt: 1500,
+      completedAt: 3500,
+      output: { result: 'hi', reasoning: '', tokenUsage: { inputTokens: 100, outputTokens: 80, cachedInputTokens: null, totalTokens: 180 } },
+    })
+    expect(textMetrics).toEqual({
+      ttftMs: 500,
+      totalDurationMs: 2500,
+      generationDurationMs: 2000,
+      tokensPerSecond: 40,
+      speedBasis: 'generation',
+      outputTokens: 80,
+      totalTokens: 180,
+    })
+
+    const fallbackMetrics = computeArenaResultMetrics({
+      model: textModel,
+      startedAt: 1000,
+      completedAt: 3000,
+      output: { result: 'hi', reasoning: '', tokenUsage: { inputTokens: 20, outputTokens: 50, cachedInputTokens: null, totalTokens: null } },
+    })
+    expect(fallbackMetrics.ttftMs).toBeNull()
+    expect(fallbackMetrics.generationDurationMs).toBeNull()
+    expect(fallbackMetrics.tokensPerSecond).toBe(25)
+    expect(fallbackMetrics.speedBasis).toBe('total')
+    expect(fallbackMetrics.totalTokens).toBe(70)
+
+    const tinyWindow = computeArenaResultMetrics({
+      model: textModel,
+      startedAt: 1000,
+      firstTokenAt: 1010,
+      completedAt: 1020,
+      output: { result: 'hi', reasoning: '', tokenUsage: { inputTokens: 10, outputTokens: 100, cachedInputTokens: null, totalTokens: 110 } },
+    })
+    expect(tinyWindow.tokensPerSecond).toBeNull()
+    expect(tinyWindow.speedBasis).toBeNull()
+
+    const imageMetrics = computeArenaResultMetrics({
+      model: imageModel,
+      startedAt: 2000,
+      completedAt: 6500,
+      output: { result: '', reasoning: '' },
+    })
+    expect(imageMetrics.ttftMs).toBeNull()
+    expect(imageMetrics.totalDurationMs).toBe(4500)
+    expect(imageMetrics.tokensPerSecond).toBeNull()
   })
 })

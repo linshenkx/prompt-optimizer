@@ -264,4 +264,65 @@ describe('arena execution and persistence', () => {
     expect(JSON.stringify(preferences.get('session/v1/arena'))).not.toContain('image-secret')
     expect(assets.get(store.state.results[c.id].images[0].id).data).toBe('b3V0cHV0')
   })
+
+  it('records firstTokenAt on first non-empty token/reasoning and completedAt on finish/cancel', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(1_000)
+      const [a, b] = store.state.contestants
+      const runA = store.run(a.id); await tick()
+      vi.setSystemTime(1_250)
+      calls[0].handlers.onToken('')
+      expect(store.state.results[a.id].firstTokenAt).toBeUndefined()
+      vi.setSystemTime(1_400)
+      calls[0].handlers.onReasoningToken?.('thinking')
+      expect(store.state.results[a.id].firstTokenAt).toBe(1_400)
+      vi.setSystemTime(1_900)
+      calls[0].handlers.onToken('answer')
+      expect(store.state.results[a.id].firstTokenAt).toBe(1_400)
+      vi.setSystemTime(3_400)
+      calls[0].handlers.onComplete({
+        content: 'answer',
+        reasoning: 'thinking',
+        metadata: { usage: { inputTokens: 10, outputTokens: 100, cachedInputTokens: null, totalTokens: 110 } },
+      })
+      calls[0].gate.resolve(); await runA
+      expect(store.state.results[a.id].completedAt).toBe(3_400)
+
+      vi.setSystemTime(4_000)
+      const runB = store.run(b.id); await tick()
+      vi.setSystemTime(4_600)
+      store.stop(b.id)
+      expect(store.state.results[b.id].completedAt).toBe(4_600)
+      calls[1].gate.resolve(); await runB
+      expect(store.state.results[b.id].status).toBe('cancelled')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records completedAt without firstTokenAt for image runs', async () => {
+    vi.useFakeTimers()
+    try {
+      const services = getPiniaServices()!
+      const assets = new Map<string, any>()
+      services.imageStorageService = { getImage: async id => assets.get(id), getMetadata: async id => assets.get(id)?.metadata,
+        saveImage: async image => { assets.set(image.metadata.id, image) } } as any
+      const registry = createImageAdapterRegistry(); const adapter = registry.getAdapter('openai')
+      const model = adapter.buildDefaultModel('gpt-image-1')
+      const imageConfig = { id: 'image', name: 'Image', enabled: true, providerId: 'openai', modelId: model.id, model, provider: adapter.getProvider(), paramOverrides: {}, connectionConfig: { apiKey: 'secret' } }
+      services.imageAdapterRegistry = registry
+      services.imageModelManager = { getAllConfigs: async () => [imageConfig], getConfig: async () => imageConfig } as any
+      await store.refreshConfigs()
+      services.imageService = { generateText2Image: vi.fn(async () => { vi.setSystemTime(5_500); return { text: 'caption', images: [{ b64: 'b3V0cHV0', mimeType: 'image/png' }] } }) } as any
+      const c = store.state.contestants[0]; c.kind = 'image'; c.configKey = 'image'; c.modelId = model.id
+      vi.setSystemTime(2_000)
+      await store.run(c.id)
+      expect(store.state.results[c.id].firstTokenAt).toBeUndefined()
+      expect(store.state.results[c.id].completedAt).toBe(5_500)
+      expect(store.isStale(c.id)).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

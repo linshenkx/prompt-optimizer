@@ -29,6 +29,17 @@ export interface ArenaResult {
   images: ImageRef[]
   error?: string
   startedAt: number
+  firstTokenAt?: number
+  completedAt?: number
+}
+export interface ArenaResultMetrics {
+  ttftMs: number | null
+  totalDurationMs: number | null
+  generationDurationMs: number | null
+  tokensPerSecond: number | null
+  speedBasis: 'generation' | 'total' | null
+  outputTokens: number | null
+  totalTokens: number | null
 }
 export interface ArenaState {
   schemaVersion: 1
@@ -48,6 +59,8 @@ export const createArenaState = (): ArenaState => ({
   results: {}, lastActiveAt: Date.now(),
 })
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+const optionalTimestamp = (x: unknown): boolean => x === undefined || (typeof x === 'number' && Number.isFinite(x) && x >= 0)
+const safeTokenCount = (x: unknown): number | null => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0 ? x : null
 const refs = (x: unknown): x is ImageRef[] => Array.isArray(x) && x.every(i => record(i) && i._type === 'image-ref' && typeof i.id === 'string' && !!i.id)
 const contestant = (x: unknown): x is ArenaContestant => record(x) && typeof x.id === 'string' && /^[\w-]{1,100}$/.test(x.id) &&
   (x.kind === 'text' || x.kind === 'image') && typeof x.configKey === 'string' && typeof x.modelId === 'string' &&
@@ -65,7 +78,9 @@ export const isArenaState = (x: unknown): x is ArenaState => {
     (r.output.status === undefined || ['streaming', 'complete', 'cancelled', 'capacity', 'failed'].includes(String(r.output.status))) &&
     // Accept the old queued status only to recover interrupted sessions.
     (r.effective === undefined || effective(r.effective)) && refs(r.images) && ['queued', 'running', 'success', 'error', 'cancelled'].includes(String(r.status)) &&
-    typeof r.startedAt === 'number' && Number.isFinite(r.startedAt) && (r.error === undefined || typeof r.error === 'string'))
+    typeof r.startedAt === 'number' && Number.isFinite(r.startedAt) &&
+    optionalTimestamp(r.firstTokenAt) && optionalTimestamp(r.completedAt) &&
+    (r.error === undefined || typeof r.error === 'string'))
 }
 /** Drop retired controls while preserving saved inputs and historical outputs. */
 export const normalizeArenaState = (value: ArenaState): ArenaState => {
@@ -84,3 +99,32 @@ const stable = (value: unknown): unknown => Array.isArray(value) ? value.map(sta
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value
 export const arenaFingerprint = (prompt: string, images: ImageRef[], model: ArenaContestant, effective?: ArenaEffectiveConfig): string =>
   JSON.stringify(stable({ prompt, images, model, effective }))
+const MIN_SPEED_WINDOW_MS = 100
+export const computeArenaResultMetrics = (result: Pick<ArenaResult, 'model' | 'startedAt' | 'firstTokenAt' | 'completedAt' | 'output'>): ArenaResultMetrics => {
+  const startedAt = Number.isFinite(result.startedAt) && result.startedAt >= 0 ? result.startedAt : null
+  const completedAt = typeof result.completedAt === 'number' && Number.isFinite(result.completedAt) && result.completedAt >= 0 ? result.completedAt : null
+  const firstTokenAt = typeof result.firstTokenAt === 'number' && Number.isFinite(result.firstTokenAt) && result.firstTokenAt >= 0 ? result.firstTokenAt : null
+  const totalDurationMs = startedAt !== null && completedAt !== null && completedAt >= startedAt ? completedAt - startedAt : null
+  const ttftMs = startedAt !== null && firstTokenAt !== null && firstTokenAt >= startedAt && (completedAt === null || firstTokenAt <= completedAt)
+    ? firstTokenAt - startedAt : null
+  const generationDurationMs = ttftMs !== null && completedAt !== null && firstTokenAt !== null && completedAt >= firstTokenAt
+    ? completedAt - firstTokenAt : null
+  const usage = result.output.tokenUsage
+  const outputTokens = safeTokenCount(usage?.outputTokens)
+  const inputTokens = safeTokenCount(usage?.inputTokens)
+  const rawTotal = safeTokenCount(usage?.totalTokens)
+  const totalTokens = rawTotal !== null ? rawTotal
+    : (inputTokens !== null && outputTokens !== null && Number.isSafeInteger(inputTokens + outputTokens) ? inputTokens + outputTokens : null)
+  let tokensPerSecond: number | null = null
+  let speedBasis: 'generation' | 'total' | null = null
+  if (result.model.kind === 'text' && outputTokens !== null && outputTokens > 0) {
+    if (generationDurationMs !== null && generationDurationMs >= MIN_SPEED_WINDOW_MS) {
+      tokensPerSecond = outputTokens / (generationDurationMs / 1000)
+      speedBasis = 'generation'
+    } else if (totalDurationMs !== null && totalDurationMs >= MIN_SPEED_WINDOW_MS) {
+      tokensPerSecond = outputTokens / (totalDurationMs / 1000)
+      speedBasis = 'total'
+    }
+  }
+  return { ttftMs, totalDurationMs, generationDurationMs, tokensPerSecond, speedBasis, outputTokens, totalTokens }
+}
