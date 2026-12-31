@@ -14,3 +14,13 @@ export function toolMessageFields(message: Message) {
 export function toModelMessage(message: Message): Message {
   return { role: message.role, content: message.content, ...toolMessageFields(message) }
 }
+
+// Keep Gemini's opaque replay metadata out of Chat Completions requests.
+export function toChatCompletionMessage(message: Message): Message {
+  const result = toModelMessage(message)
+  if (!result.tool_calls?.some(call => call.geminiThoughtSignature !== undefined)) return result
+  return {
+    ...result,
+    tool_calls: result.tool_calls.map(({ geminiThoughtSignature: _signature, ...call }) => call)
+  }
+}
