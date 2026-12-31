@@ -149,7 +149,7 @@ const handleSaveVideoExample = async () => {
       specs: props.videoSpecs,
       costLabel: props.videoCostLabel,
     })
-    const reproducibilityDraft = buildTestResultExampleDraft([entry])
+    const reproducibilityDraft = buildTestResultExampleDraft([entry], run.prompt)
     const media = buildFavoriteMediaMetadata({
       coverAssetId,
       coverUrl: !coverAssetId && run.coverUrl ? run.coverUrl : undefined,

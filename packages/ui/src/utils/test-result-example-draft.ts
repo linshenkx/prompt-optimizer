@@ -106,6 +106,14 @@ export const buildTestResultVariableDraft = (
 ): FavoriteReproducibilityVariable[] => {
   const names = new Set(scanVariableNames(prompt))
   for (const example of examples) {
+    // Video examples store model generation parameters (duration/ratio/audio) in
+    // `parameters` for display; only scan actual `{{var}}` placeholders from prompt text.
+    if (example.metadata && 'videoParams' in example.metadata) {
+      for (const name of scanVariableNames(example.text || '')) {
+        if (isValidVariableName(name)) names.add(name)
+      }
+      continue
+    }
     for (const name of Object.keys(example.parameters || {})) {
       if (isValidVariableName(name)) names.add(name)
     }

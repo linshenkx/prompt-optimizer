@@ -88,7 +88,14 @@ describe('video favorite reproducible examples', () => {
       ],
     })
 
-    const draft = buildTestResultExampleDraft([entry])
+    const draft = buildTestResultExampleDraft([entry], sampleRun.prompt)
+    expect(draft.variables).toEqual([])
+
+    const templatedEntry = buildVideoResultExampleEntry({
+      run: { ...sampleRun, prompt: 'Pan slowly across {{city}} rooftops.' },
+    })
+    expect(buildTestResultExampleDraft([templatedEntry]).variables.map((v) => v.name)).toEqual(['city'])
+
     const favorite: FavoritePrompt = {
       id: 'fav-1',
       title: 'Neon Rooftops',
