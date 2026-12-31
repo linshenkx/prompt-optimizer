@@ -108,6 +108,8 @@ const {
   createTemplateLanguageService,
   createDataManager,
   createContextRepo,
+  createProviderConnectionManager,
+  createConnectionProbeService,
   FavoriteManager,
   safeSerializeForIPC,
   runStorageStartupSafetyCheck,
@@ -143,6 +145,7 @@ let modelNetwork;
 let networkRestarting = false;
 let modelManager, templateManager, historyManager, llmService, promptService, templateLanguageService, preferenceService, dataManager, contextRepo, favoriteManager;
 let imageModelManager, imageService, imageUnderstandingService;
+let videoService, providerConnectionManager, connectionProbeService;
 let imageAdapterRegistry; // 全局引用以供 IPC 处理器使用
 let storageProvider; // 全局存储提供器引用，用于退出时保存数据
 
@@ -719,7 +722,12 @@ async function initializeServices() {
     chatgptSubscription = new ChatGPTSubscription({
       store: new ChatGPTSessionStore(userDataPath, safeStorage),
       openBrowser: url => shell.openExternal(url),
-      syncModels: (ref, models) => modelManager.syncSubscriptionModels(ref, models),
+      syncModels: async (ref, models) => {
+        await modelManager.syncSubscriptionModels(ref, models);
+        if (providerConnectionManager) {
+          await providerConnectionManager.syncSubscriptionConnection(ref, models);
+        }
+      },
     });
     const textRegistry = new TextAdapterRegistry(chatgptSubscription);
     modelManager = createModelManager(storageProvider, textRegistry);
@@ -748,6 +756,14 @@ async function initializeServices() {
     imageAdapterRegistry = createImageAdapterRegistry();
     imageModelManager = createImageModelManager(storageProvider, imageAdapterRegistry);
     await imageModelManager.ensureInitialized();
+
+    console.log('[DESKTOP] Creating provider connection manager...');
+    providerConnectionManager = createProviderConnectionManager(storageProvider, {
+      textRegistry,
+      imageRegistry: imageAdapterRegistry,
+    });
+    await providerConnectionManager.ensureInitialized();
+    videoService = createVideoService(preferenceService);
     
     // 在创建任何网络相关服务前，先根据系统代理设置 undici 全局分发器
     await setupGlobalProxyDispatcherFromSystem();
@@ -785,12 +801,27 @@ async function initializeServices() {
     imageService = createImageService(imageModelManager, imageAdapterRegistry, {
       imageInputConverter: convertImageInputWithElectronNativeImage,
     });
+    connectionProbeService = createConnectionProbeService({
+      llmService,
+      imageService,
+      videoService,
+      textRegistry,
+      imageRegistry: imageAdapterRegistry,
+    });
     
     console.log('[DESKTOP] Creating Context repository...');
     contextRepo = createContextRepo(storageProvider);
 
     console.log('[DESKTOP] Creating Data manager...');
-    dataManager = createDataManager(modelManager, templateManager, historyManager, preferenceService, contextRepo, imageModelManager);
+    dataManager = createDataManager(
+      modelManager,
+      templateManager,
+      historyManager,
+      preferenceService,
+      contextRepo,
+      imageModelManager,
+      providerConnectionManager,
+    );
 
     console.log('[DESKTOP] Creating Favorite manager...');
     favoriteManager = new FavoriteManager(storageProvider);
@@ -1478,18 +1509,92 @@ function setupIPC() {
     catch (error) { return createErrorResponse(error) }
   })
 
-  const videoService = createVideoService(preferenceService);
-  for (const method of ['model', 'listModels', 'getConfig', 'saveConfig', 'setEnabled', 'removeConfig', 'testConnection', 'create', 'query', 'cancel']) {
+  const activeVideoService = (typeof videoService !== 'undefined' && videoService) ? videoService : createVideoService(preferenceService);
+  for (const method of ['model', 'listModels', 'getConfig', 'saveConfig', 'setEnabled', 'removeConfig', 'testConnection', 'testConnectionDraft', 'create', 'query', 'cancel']) {
     const handle = async (_event, ...args) => {
       try {
-        return createSuccessResponse(await videoService[method](...args));
+        return createSuccessResponse(await activeVideoService[method](...args));
       } catch (error) {
         return createStructuredErrorResponse(error);
       }
     };
-    const usesNetwork = ['testConnection', 'create', 'query', 'cancel'].includes(method);
-    ipcMain.handle('video-' + method, usesNetwork ? withModelNetwork(handle, method === 'testConnection') : handle);
+    const isTest = method === 'testConnection' || method === 'testConnectionDraft';
+    const usesNetwork = isTest || ['create', 'query', 'cancel'].includes(method);
+    ipcMain.handle('video-' + method, usesNetwork ? withModelNetwork(handle, isTest) : handle);
   }
+
+  // Provider Connection Manager & Draft Probe IPC handlers
+  ipcMain.handle('provider-conn-ensureInitialized', async () => {
+    try {
+      await providerConnectionManager.ensureInitialized();
+      return createSuccessResponse(null);
+    } catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-isInitialized', async () => {
+    try { return createSuccessResponse(await providerConnectionManager.isInitialized()); }
+    catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-list', async () => {
+    try { return createSuccessResponse(await providerConnectionManager.listConnections()); }
+    catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-get', async (_e, id) => {
+    try { return createSuccessResponse(await providerConnectionManager.getConnection(id)); }
+    catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-save', async (_e, connection) => {
+    try {
+      const saved = await providerConnectionManager.saveConnection(safeSerialize(connection));
+      return createSuccessResponse(saved);
+    } catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-delete', async (_e, id) => {
+    try {
+      await providerConnectionManager.deleteConnection(id);
+      return createSuccessResponse(null);
+    } catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-setEnabled', async (_e, id, enabled) => {
+    try {
+      await providerConnectionManager.setConnectionEnabled(id, enabled);
+      return createSuccessResponse(null);
+    } catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-clone', async (_e, id, nextName) => {
+    try {
+      const cloned = await providerConnectionManager.cloneConnection(id, nextName);
+      return createSuccessResponse(cloned);
+    } catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-reconcile', async () => {
+    try { return createSuccessResponse(await providerConnectionManager.reconcileFromLegacyStorage()); }
+    catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-exportSnapshot', async () => {
+    try { return createSuccessResponse(await providerConnectionManager.exportStoreSnapshot()); }
+    catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-importSnapshot', async (_e, snapshot) => {
+    try {
+      await providerConnectionManager.importStoreSnapshot(safeSerialize(snapshot));
+      if (storageProvider && typeof storageProvider.flush === 'function') {
+        await storageProvider.flush();
+      }
+      return createSuccessResponse(null);
+    } catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-validateData', async (_e, data) => {
+    try { return createSuccessResponse(await providerConnectionManager.validateData(safeSerialize(data))); }
+    catch (error) { return createStructuredErrorResponse(error); }
+  });
+  ipcMain.handle('provider-conn-testDraft', withModelNetwork(async (_e, draft) => {
+    try { return createSuccessResponse(await connectionProbeService.testConnectionDraft(safeSerialize(draft))); }
+    catch (error) { return createStructuredErrorResponse(error); }
+  }, true));
+  ipcMain.handle('provider-conn-testModalityDraft', withModelNetwork(async (_e, draft, modality, modelId) => {
+    try { return createSuccessResponse(await connectionProbeService.testModalityDraft(safeSerialize(draft), modality, modelId)); }
+    catch (error) { return createStructuredErrorResponse(error); }
+  }, true));
   ipcMain.handle('video-downloadResult', (event, url) => {
     try {
       if (!mainWindow || event.sender !== mainWindow.webContents || !event.senderFrame ||

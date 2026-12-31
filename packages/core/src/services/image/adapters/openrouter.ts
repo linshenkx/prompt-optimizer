@@ -75,9 +75,14 @@ export class OpenRouterImageAdapter extends AbstractImageProviderAdapter {
    */
   public async getModelsAsync(connectionConfig: Record<string, any>): Promise<ImageModel[]> {
     const apiKey = connectionConfig?.apiKey
+    const baseUrl = this.normalizeBaseUrl(
+      (typeof connectionConfig?.baseURL === 'string' && connectionConfig.baseURL.trim())
+        ? connectionConfig.baseURL.trim()
+        : this.getProvider().defaultBaseURL,
+    )
 
     try {
-      const response = await fetch('https://openrouter.ai/api/v1/models', {
+      const response = await fetch(`${baseUrl}/models`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

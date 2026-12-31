@@ -1,6 +1,6 @@
 import type { IPreferenceService } from '../preference/types'
 import { ARK_VIDEO_BASE_URL, getVideoModelSpec, resolveVideoConfigModel, videoWireModel } from '../video-model/catalog'
-import { DEFAULT_VIDEO_CONFIG_ID, VideoModelManager, summarizeVideoModel, type VideoModelConfig, type VideoModelSummary } from '../video-model/manager'
+import { DEFAULT_VIDEO_CONFIG_ID, VideoModelManager, normalizeVideoBaseURL, summarizeVideoModel, type VideoModelConfig, type VideoModelSummary } from '../video-model/manager'
 import { validateVideoImages } from './http'
 import { MiniMaxVideoAdapter } from './minimax'
 import { checkVideoInputCompatibility, inferVideoCapabilityMode, resolveVideoParams } from './params'
@@ -10,6 +10,7 @@ import type { VideoGenerationInput, VideoProviderId, VideoRunIdentity, VideoTask
 export interface VideoService extends Pick<VideoModelManager, 'listModels' | 'getConfig' | 'saveConfig' | 'setEnabled' | 'removeConfig'> {
   model(configId?: string): Promise<VideoModelSummary>
   testConnection(configId: string): Promise<void>
+  testConnectionDraft(draft: VideoModelConfig): Promise<void>
   create(input: VideoGenerationInput, submitSignal?: AbortSignal): Promise<string>
   query(id: string, configId?: string, baseURL?: string, identity?: VideoRunIdentity): Promise<VideoTaskResult>
   cancel(id: string, configId?: string, baseURL?: string, identity?: VideoRunIdentity): Promise<void>
@@ -56,6 +57,18 @@ export function createVideoService(preferences: IPreferenceService, send: typeof
     async testConnection(id) {
       const config = await manager.getConfig(id)
       await registry.get(config.providerId).testConnection(config)
+    },
+    async testConnectionDraft(draft) {
+      const baseURL = normalizeVideoBaseURL(draft.baseURL)
+      if (!getVideoModelSpec(draft.modelId, draft.providerId)) {
+        throw new Error('video.error.config')
+      }
+      const normalized: VideoModelConfig = {
+        ...draft,
+        baseURL,
+        apiKey: (draft.apiKey ?? '').trim(),
+      }
+      await registry.get(normalized.providerId).testConnection(normalized)
     },
     async create(input, submitSignal) {
       const config = await configForRun(input.configId, input.baseURL, input)

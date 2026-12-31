@@ -17,53 +17,27 @@
           test-id="model-manager-help-button"
           style="margin-right: 8px"
         />
-        <NButton v-if="hasDesktopNetwork" :size="isCompact ? 'medium' : 'small'" @click="showNetworkSettings = true" style="margin-right: 12px" data-testid="network-settings-open">
+        <NButton
+          v-if="hasDesktopNetwork"
+          :size="isCompact ? 'medium' : 'small'"
+          style="margin-right: 12px"
+          data-testid="network-settings-open"
+          @click="showNetworkSettings = true"
+        >
           {{ t('networkSettings.title') }}
         </NButton>
-        <NTooltip v-if="activeTab === 'text' && showSubscriptionShortcut" trigger="manual" :show="shortcutHint">
-          <template #trigger>
-            <NButton quaternary circle class="subscription-shortcut" :aria-label="t('chatgptSubscription.connect')"
-              data-testid="chatgpt-subscription-shortcut" @mouseenter="shortcutHint = true" @mouseleave="shortcutHint = false"
-              @focus="shortcutHint = true" @blur="shortcutHint = false" @click="textManagerRef?.openSubscription()">
-              <span class="subscription-shortcut-logo"><img :src="chatgptLogo" width="17" height="17" alt="" /></span>
-            </NButton>
-          </template>
-          {{ t('chatgptSubscription.connect') }}
-        </NTooltip>
         <NButton
-          v-if="activeTab === 'text'"
+          v-if="activeTab === 'providers'"
           type="primary"
           :size="isCompact ? 'medium' : 'small'"
           :ghost="isCompact"
-          @click="openAddForActiveTab"
+          data-testid="add-provider-connection"
+          @click="workbenchRef?.openAdd()"
         >
           <template #icon>
             <UiFilePlus2 />
           </template>
-          {{ isCompact ? t('common.add') : t('modelManager.addModel') }}
-        </NButton>
-        <NButton
-          v-else-if="activeTab === 'image'"
-          type="primary"
-          :size="isCompact ? 'medium' : 'small'"
-          :ghost="isCompact"
-          @click="handleAddImageModel"
-        >
-          <template #icon>
-            <UiFilePlus2 />
-          </template>
-          {{ isCompact ? t('common.add') : t('modelManager.addImageModel') }}
-        </NButton>
-        <NButton
-          v-else-if="activeTab === 'video'"
-          type="primary"
-          :size="isCompact ? 'medium' : 'small'"
-          :ghost="isCompact"
-          data-testid="add-video-model"
-          @click="videoListRef?.openAdd()"
-        >
-          <template #icon><UiFilePlus2 /></template>
-          {{ isCompact ? t('common.add') : t('video.addModel') }}
+          {{ isCompact ? t('common.add') : t('modelManager.providerModels.addConnection') }}
         </NButton>
       </template>
 
@@ -93,28 +67,22 @@
             :bordered="false"
             class="model-manager-shell"
             :class="{ 'model-manager-shell--desktop': !isCompact }"
-            :content-style="{ padding: isCompact ? '0' : 'var(--ui-space-4)', display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: '0' }"
+            :content-style="{
+              padding: activeTab === 'providers' ? '0' : (isCompact ? '0' : 'var(--ui-space-4)'),
+              display: 'flex',
+              flexDirection: 'column',
+              flex: '1 1 auto',
+              minHeight: '0',
+            }"
           >
-            <div ref="scrollAreaRef" class="model-manager-scroll-area">
-              <TextModelManager
-                v-show="activeTab === 'text'"
-                :active="show && activeTab === 'text'"
-                ref="textManagerRef"
-                @models-updated="handleTextModelsUpdated"
-                @subscription-availability="showSubscriptionShortcut = !$event"
-              />
-              <ImageModelManager
-                v-show="activeTab === 'image'"
-                ref="imageListRef"
-                @edit="handleEditImageModel"
-                @clone="handleCloneImageModel"
-                @add="handleAddImageModel"
-              />
-              <VideoModelPanel v-if="activeTab === 'video'" ref="videoListRef" />
-              <FunctionModelManager
-                v-show="activeTab === 'function'"
-                ref="functionManagerRef"
-              />
+            <ProviderConnectionsWorkbench
+              v-show="activeTab === 'providers'"
+              ref="workbenchRef"
+              :active="show && activeTab === 'providers'"
+              @models-updated="handleModelsUpdated"
+            />
+            <div v-show="activeTab === 'function'" class="model-manager-scroll-area">
+              <FunctionModelManager ref="functionManagerRef" />
             </div>
           </NCard>
         </div>
@@ -122,32 +90,18 @@
       <ModelNetworkStatus />
     </ManagementModalShell>
 
-    <ImageModelEditModal
-      :show="showImageModelEdit"
-      :config-id="editingImageModelId"
-      :initial-config="draftImageModelConfig"
-      @update:show="updateImageEditModalVisibility"
-      @saved="handleImageModelSaved"
-    />
     <NetworkSettingsModal v-if="hasDesktopNetwork" v-model:show="showNetworkSettings" />
   </ToastUI>
 </template>
 
 <script setup lang="ts">
-import chatgptLogo from '../assets/chatgpt-logo-white.svg'
 import { FilePlus2 as UiFilePlus2 } from '@lucide/vue'
-import ManagementModalShell from "./common/ManagementModalShell.vue"
-import DocHelpButton from "./common/DocHelpButton.vue"
-import { inject, nextTick, onMounted, onUnmounted, provide, ref, watch, type Ref } from 'vue'
-
+import { inject, nextTick, onMounted, onUnmounted, provide, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NTooltip, NTabs, NTabPane } from 'naive-ui'
-import type { ImageModelConfig } from '@prompt-optimizer/core'
-import ImageModelEditModal from './ImageModelEditModal.vue'
-import VideoModelPanel from './video-mode/VideoModelPanel.vue'
-import { isVideoExtension } from '../stores/session/useVideoCreateSession'
-import ImageModelManager from './ImageModelManager.vue'
-import TextModelManager from './TextModelManager.vue'
+import { NButton, NCard, NTabs, NTabPane } from 'naive-ui'
+import ManagementModalShell from './common/ManagementModalShell.vue'
+import DocHelpButton from './common/DocHelpButton.vue'
+import ProviderConnectionsWorkbench from './provider-models/ProviderConnectionsWorkbench.vue'
 import FunctionModelManager from './FunctionModelManager.vue'
 import ToastUI from './Toast.vue'
 import NetworkSettingsModal from './NetworkSettingsModal.vue'
@@ -158,8 +112,8 @@ import { useWorkspaceLayout } from '../composables/ui/useWorkspaceLayout'
 defineProps({
   show: {
     type: Boolean,
-    default: false
-  }
+    default: false,
+  },
 })
 
 const emit = defineEmits(['modelsUpdated', 'close', 'select', 'update:show'])
@@ -167,57 +121,46 @@ const emit = defineEmits(['modelsUpdated', 'close', 'select', 'update:show'])
 const { t } = useI18n()
 const { isCompact } = useWorkspaceLayout()
 
-const extension = isVideoExtension()
-const modelTabs = [
-  { name: 'text', label: 'modelManager.textModels' },
-  { name: 'image', label: 'modelManager.imageModels' },
-  { name: 'video', label: 'modelManager.videoConnections' },
+const modelTabs: ReadonlyArray<{
+  name: 'providers' | 'function'
+  label: string
+  compactLabel?: string
+}> = [
+  { name: 'providers', label: 'modelManager.providerConnections' },
   { name: 'function', label: 'modelManager.functionModels', compactLabel: 'modelManager.functions' },
-].filter(tab => tab.name !== 'video' || !extension)
-const activeTab = ref<'text' | 'image' | 'video' | 'function'>('text')
-const scrollAreaRef = ref<HTMLElement | null>(null)
-const compactScrollTop = { text: 0, image: 0, video: 0, function: 0 }
-watch(activeTab, async (tab, previous) => {
-  if (!isCompact.value) return
-  compactScrollTop[previous] = scrollAreaRef.value?.scrollTop ?? 0
-  await nextTick()
-  if (isCompact.value && activeTab.value === tab && scrollAreaRef.value) {
-    scrollAreaRef.value.scrollTop = compactScrollTop[tab]
-  }
-}, { flush: 'pre' })
-const showSubscriptionShortcut = ref(false)
-const shortcutHint = ref(false)
+]
+
+const activeTab = ref<'providers' | 'function'>('providers')
 const hasDesktopNetwork = typeof window !== 'undefined' && !!window.electronAPI?.network
 const showNetworkSettings = ref(false)
-const textManagerRef = ref<InstanceType<typeof TextModelManager> | null>(null)
-const openTextModel = async (id: string) => {
-  activeTab.value = 'text'
-  await nextTick()
-  await textManagerRef.value?.openEditModal(id)
-}
-const openImageModel = async (id: string) => {
-  activeTab.value = 'image'
-  await nextTick()
-  handleEditImageModel(id)
-}
-const videoListRef = ref<InstanceType<typeof VideoModelPanel> | null>(null)
-const openVideoModel = async (id: string) => {
-  activeTab.value = 'video'
-  await nextTick()
-  await videoListRef.value?.openEdit(id)
-}
-const openAddConnection = async (tab: 'text' | 'image' | 'video') => {
-  activeTab.value = tab
-  await nextTick()
-  if (tab === 'video') return videoListRef.value?.openAdd()
-  return openAddForActiveTab()
-}
-defineExpose({ openTextModel, openImageModel, openVideoModel, openAddConnection })
-const imageListRef = ref<InstanceType<typeof ImageModelManager> | null>(null)
+const workbenchRef = ref<InstanceType<typeof ProviderConnectionsWorkbench> | null>(null)
 const functionManagerRef = ref<InstanceType<typeof FunctionModelManager> | null>(null)
-const showImageModelEdit = ref(false)
-const editingImageModelId = ref<string | undefined>(undefined)
-const draftImageModelConfig = ref<ImageModelConfig | undefined>(undefined)
+
+const openTextModel = async (id: string) => {
+  activeTab.value = 'providers'
+  await nextTick()
+  await workbenchRef.value?.openByLegacyId('text', id)
+}
+
+const openImageModel = async (id: string) => {
+  activeTab.value = 'providers'
+  await nextTick()
+  await workbenchRef.value?.openByLegacyId('image', id)
+}
+
+const openVideoModel = async (id: string) => {
+  activeTab.value = 'providers'
+  await nextTick()
+  await workbenchRef.value?.openByLegacyId('video', id)
+}
+
+const openAddConnection = async (tab: 'text' | 'image' | 'video' = 'text') => {
+  activeTab.value = 'providers'
+  await nextTick()
+  workbenchRef.value?.openAdd(tab)
+}
+
+defineExpose({ openTextModel, openImageModel, openVideoModel, openAddConnection })
 
 const services = inject<Ref<AppServices | null>>('services')
 if (!services?.value) {
@@ -234,54 +177,9 @@ const close = () => {
   emit('close')
 }
 
-const openAddForActiveTab = () => {
-  if (activeTab.value === 'text') {
-    textManagerRef.value?.openAddModal()
-  } else if (activeTab.value === 'image') {
-    handleAddImageModel()
-  }
-}
-
-const handleTextModelsUpdated = async (id?: string) => {
+const handleModelsUpdated = async (id?: string) => {
   emit('modelsUpdated', id)
   await functionManagerRef.value?.refresh?.()
-}
-
-const handleAddImageModel = () => {
-  editingImageModelId.value = undefined
-  draftImageModelConfig.value = undefined
-  showImageModelEdit.value = true
-}
-
-const handleEditImageModel = (configId: string) => {
-  editingImageModelId.value = configId
-  draftImageModelConfig.value = undefined
-  showImageModelEdit.value = true
-}
-
-const handleCloneImageModel = (draft: ImageModelConfig) => {
-  editingImageModelId.value = undefined
-  draftImageModelConfig.value = draft
-  showImageModelEdit.value = true
-}
-
-const updateImageEditModalVisibility = (value: boolean) => {
-  showImageModelEdit.value = value
-  if (!value) {
-    editingImageModelId.value = undefined
-    draftImageModelConfig.value = undefined
-  }
-}
-
-const handleImageModelSaved = () => {
-  showImageModelEdit.value = false
-  editingImageModelId.value = undefined
-  draftImageModelConfig.value = undefined
-  try {
-    imageListRef.value?.refresh?.()
-  } catch {
-      // 静默处理错误
-    }
 }
 
 if (typeof window !== 'undefined') {
@@ -291,9 +189,13 @@ if (typeof window !== 'undefined') {
   const tabHandler = (e: Event) => {
     try {
       const tab = (e as CustomEvent).detail
-      if (tab === 'text' || tab === 'image' || (tab === 'video' && !extension) || tab === 'function') activeTab.value = tab
+      if (tab === 'function') {
+        activeTab.value = 'function'
+      } else if (tab === 'providers' || tab === 'text' || tab === 'image' || tab === 'video') {
+        activeTab.value = 'providers'
+      }
     } catch {
-      // 静默处理错误
+      // ignore malformed event
     }
   }
   onMounted(() => window.addEventListener('model-manager:set-tab', tabHandler))
@@ -302,8 +204,6 @@ if (typeof window !== 'undefined') {
 </script>
 
 <style scoped>
-.subscription-shortcut { margin-inline-end: 6px; }
-.subscription-shortcut-logo { display: grid; place-items: center; background: #171717; border-radius: 50%; height: 27px; width: 27px; }
 .model-manager-content {
   flex: 1;
   display: flex;
@@ -396,15 +296,4 @@ if (typeof window !== 'undefined') {
 .model-manager--compact .model-manager-content { gap: 8px; }
 .model-manager--compact .model-manager-shell { border-radius: 0; background: transparent; }
 .model-manager--compact .model-manager-scroll-area { padding: 0; overscroll-behavior: contain; }
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: all 0.3s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-  transform: scale(0.95);
-}
 </style>

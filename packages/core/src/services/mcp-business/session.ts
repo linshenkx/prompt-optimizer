@@ -90,7 +90,7 @@ export function createProductBusiness(storage: BusinessStorage, sourceId: string
       if (args.domain === 'settings' && args.operation === 'get' && typeof parameters[0] === 'string') {
         result = (redactConfiguration({ [parameters[0]]: result }) as Record<string, unknown>)[parameters[0]];
       }
-      if (['models', 'imageModels', 'videoModels', 'settings', 'data'].includes(args.domain as string)) {
+      if (['models', 'imageModels', 'videoModels', 'providerConnections', 'settings', 'data'].includes(args.domain as string)) {
         result = typeof result === 'string' && args.domain === 'data'
           ? JSON.stringify(redactConfiguration(JSON.parse(result))) : redactConfiguration(result);
       }

@@ -23,6 +23,13 @@ import {
   type ImageResourceStorage,
 } from './image-resource-backup'
 import { collectBackupImageReferences, findMissingBackupImageReferences } from './image-resource-references'
+import {
+  PROVIDER_CONNECTIONS_FILE_NAME,
+  exportProviderConnectionsCompanionJson,
+  restoreProviderConnectionsCompanionSnapshot,
+  validateProviderConnectionsCompanionJson,
+  type BackupProviderConnectionManager,
+} from './provider-connections-backup'
 
 export const DATA_MANAGER_RESOURCE_PACKAGE_SCHEMA_VERSION = 'prompt-optimizer/app-backup/v1' as const
 
@@ -54,6 +61,7 @@ export type DataManagerResourcePackageManifest = {
   createdAt: string
   appDataPath: 'app-data.json'
   favoritesPath: 'favorites.json'
+  providerConnectionsPath?: string
   resources: DataManagerResourceManifestEntry[]
   missingResources: Array<{ store: DataManagerImageStoreKey; id: string }>
   resourceCounts: Record<DataManagerImageStoreKey, number>
@@ -84,6 +92,7 @@ type ExportDataManagerResourcePackageOptions = {
   favoriteManager: Pick<IFavoriteManager, 'exportFavorites'> | null | undefined
   imageStorageService?: Pick<IImageStorageService, 'listAllMetadata' | 'getImage'> | null
   favoriteImageStorageService?: Pick<IImageStorageService, 'listAllMetadata' | 'getImage'> | null
+  providerConnectionManager?: BackupProviderConnectionManager | null
   sections?: Partial<DataManagerPackageSectionSelection>
 }
 
@@ -97,6 +106,7 @@ type ImportDataManagerResourcePackageOptions = {
   favoriteManager: BackupImportFavoriteManager | null | undefined
   imageStorageService?: BackupImageRestoreStorage | null
   favoriteImageStorageService?: BackupImageRestoreStorage | null
+  providerConnectionManager?: BackupProviderConnectionManager | null
   sections?: Partial<DataManagerPackageSectionSelection>
   favoriteMergeStrategy?: DataManagerFavoritesMergeStrategy
 }
@@ -266,6 +276,12 @@ export const createDataManagerResourcePackage = async (
     [`${IMAGE_STORE_ROOTS.imageCache}.keep`]: new globalThis.Uint8Array(),
     [`${IMAGE_STORE_ROOTS.favoriteImages}.keep`]: new globalThis.Uint8Array(),
   }
+  const providerConnectionsJson = sections.appData
+    ? await exportProviderConnectionsCompanionJson(options.providerConnectionManager)
+    : null
+  if (providerConnectionsJson) {
+    files[PROVIDER_CONNECTIONS_FILE_NAME] = textToZipBytes(providerConnectionsJson)
+  }
   const resources: DataManagerResourceManifestEntry[] = []
   const missingResources: Array<{ store: DataManagerImageStoreKey; id: string }> = []
   const references = collectBackupImageReferences(appDataJson, favoritesJson)
@@ -301,6 +317,7 @@ export const createDataManagerResourcePackage = async (
     createdAt: new Date().toISOString(),
     appDataPath: APP_DATA_JSON_PATH,
     favoritesPath: FAVORITES_JSON_PATH,
+    ...(providerConnectionsJson ? { providerConnectionsPath: PROVIDER_CONNECTIONS_FILE_NAME } : {}),
     resources,
     missingResources,
     resourceCounts: {
@@ -500,6 +517,12 @@ export const importDataManagerResourcePackage = async (
   const effectiveOptions = { ...options, sections }
   await preflightBackupData(sections.appData ? appDataJson : null, sections.favorites ? favoritesJson : null,
     options.dataManager, options.favoriteManager, options.favoriteMergeStrategy)
+  const providerConnPath = manifest.providerConnectionsPath || PROVIDER_CONNECTIONS_FILE_NAME
+  const providerConnRaw = sections.appData && files[providerConnPath] ? strFromU8(files[providerConnPath]) : null
+  const validatedProviderConnections = await validateProviderConnectionsCompanionJson(
+    providerConnRaw,
+    options.providerConnectionManager,
+  )
   const { report: resources, images, checks } = await preparePackageResources(manifest, files, effectiveOptions, appDataJson, favoritesJson)
   const written: Array<{ storage: BackupImageRestoreStorage; image: FullImageData }> = []
   let publishingReferences = false
@@ -526,6 +549,10 @@ export const importDataManagerResourcePackage = async (
     if (sections.appData) {
       publishingReferences = true
       await options.dataManager.importAllData(appDataJson)
+      await restoreProviderConnectionsCompanionSnapshot(
+        validatedProviderConnections,
+        options.providerConnectionManager,
+      )
     }
   } catch (error) {
     // A service may have published references before a storage error. Keep their images alive.

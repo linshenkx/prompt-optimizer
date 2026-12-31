@@ -31,6 +31,7 @@ import {
   type ImageResourceRestoreReport,
 } from './image-resource-backup'
 import { collectBackupImageReferences, findMissingBackupImageReferences } from './image-resource-references'
+import { PROVIDER_CONNECTIONS_FILE_NAME, loadAndValidateRemoteProviderConnectionsCompanion, restoreProviderConnectionsCompanionSnapshot, uploadRemoteProviderConnectionsCompanion, type BackupProviderConnectionManager } from './provider-connections-backup'
 import { joinRemotePath, type RemoteObjectEntry, type RemoteObjectStore } from './remote-backup'
 
 export const REMOTE_SNAPSHOT_SCHEMA_VERSION = 'prompt-optimizer/remote-snapshot/v1' as const
@@ -68,6 +69,7 @@ export type RemoteSnapshotManifest = {
   createdAt: string
   appDataPath: string
   favoritesPath: string
+  providerConnectionsPath?: string
   assets: RemoteSnapshotAsset[]
   missingAssets: Array<{ store: DataManagerImageStoreKey; id: string }>
   assetCounts: Record<DataManagerImageStoreKey, number>
@@ -150,6 +152,7 @@ type ExportRemoteSnapshotOptions = {
   favoriteManager: Pick<IFavoriteManager, 'exportFavorites'> | null | undefined
   imageStorageService?: Pick<IImageStorageService, 'listAllMetadata' | 'getImage'> | null
   favoriteImageStorageService?: Pick<IImageStorageService, 'listAllMetadata' | 'getImage'> | null
+  providerConnectionManager?: BackupProviderConnectionManager | null
   sections?: Partial<DataManagerPackageSectionSelection>
   onProgress?: RemoteSnapshotProgressReporter
 }
@@ -161,6 +164,7 @@ type RestoreRemoteSnapshotOptions = {
   favoriteManager: BackupImportFavoriteManager | null | undefined
   imageStorageService?: BackupImageRestoreStorage | null
   favoriteImageStorageService?: BackupImageRestoreStorage | null
+  providerConnectionManager?: BackupProviderConnectionManager | null
   sections?: Partial<DataManagerPackageSectionSelection>
   favoriteMergeStrategy?: DataManagerFavoritesMergeStrategy
   onProgress?: RemoteSnapshotProgressReporter
@@ -467,12 +471,14 @@ export const createRemoteSnapshotBackup = async (
     }
   }
 
+  const providerConnectionsPath = await uploadRemoteProviderConnectionsCompanion(options.objectStore, joinRemotePath(snapshotDirectory(snapshotId), PROVIDER_CONNECTIONS_FILE_NAME), sections.appData, options.providerConnectionManager)
   const manifest: RemoteSnapshotManifest = {
     schemaVersion: REMOTE_SNAPSHOT_SCHEMA_VERSION,
     snapshotId,
     createdAt: new Date().toISOString(),
     appDataPath: snapshotAppDataPath(snapshotId),
     favoritesPath: snapshotFavoritesPath(snapshotId),
+    ...(providerConnectionsPath ? { providerConnectionsPath } : {}),
     assets,
     missingAssets,
     assetCounts: {
@@ -670,6 +676,7 @@ export const restoreRemoteSnapshotBackup = async (
   options.onProgress?.({ phase: 'restore-validate', current: 0, total: 1, item: MANIFEST_FILE_NAME })
   const manifest = parseManifest(await options.objectStore.getText(snapshotManifestPath(options.snapshotId)))
   const prepared = await prepareRemoteSnapshotRestore(manifest, options)
+  const validatedProviderConnections = await loadAndValidateRemoteProviderConnectionsCompanion(options.objectStore, manifest.providerConnectionsPath, prepared.appDataJson !== null, options.providerConnectionManager)
   const written: Array<{ storage: BackupImageRestoreStorage; image: FullImageData }> = []
   let publishingReferences = false
   try {
@@ -709,6 +716,7 @@ export const restoreRemoteSnapshotBackup = async (
       publishingReferences = true
       options.onProgress?.({ phase: 'restore-write', item: APP_DATA_FILE_NAME })
       await options.dataManager.importAllData(prepared.appDataJson)
+      await restoreProviderConnectionsCompanionSnapshot(validatedProviderConnections, options.providerConnectionManager)
     }
   } catch (error) {
     try { if (!publishingReferences) await rollbackAddedBackupImages(written) } catch (rollbackError) {

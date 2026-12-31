@@ -250,11 +250,81 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   // Forward the full video IPC arguments, including the stored run identity for task lookups.
-  video: Object.fromEntries(['model', 'listModels', 'getConfig', 'saveConfig', 'setEnabled', 'removeConfig', 'testConnection', 'create', 'query', 'cancel', 'downloadResult', 'fetchReference'].map(method => [method, async (...args) => {
+  video: Object.fromEntries(['model', 'listModels', 'getConfig', 'saveConfig', 'setEnabled', 'removeConfig', 'testConnection', 'testConnectionDraft', 'create', 'query', 'cancel', 'downloadResult', 'fetchReference'].map(method => [method, async (...args) => {
     const result = await ipcRenderer.invoke('video-' + method, ...args);
     if (!result.success) throw createIpcError(result.error);
     return result.data;
   }])),
+
+  // Provider Connections Manager & Draft Probe interface
+  providerConnections: {
+    ensureInitialized: async () => {
+      const result = await ipcRenderer.invoke('provider-conn-ensureInitialized');
+      if (!result.success) throw createIpcError(result.error);
+    },
+    isInitialized: async () => {
+      const result = await ipcRenderer.invoke('provider-conn-isInitialized');
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    list: async () => {
+      const result = await ipcRenderer.invoke('provider-conn-list');
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    get: async (id) => {
+      const result = await ipcRenderer.invoke('provider-conn-get', id);
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    save: async (connection) => {
+      const result = await ipcRenderer.invoke('provider-conn-save', connection);
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    delete: async (id) => {
+      const result = await ipcRenderer.invoke('provider-conn-delete', id);
+      if (!result.success) throw createIpcError(result.error);
+    },
+    setEnabled: async (id, enabled) => {
+      const result = await ipcRenderer.invoke('provider-conn-setEnabled', id, enabled);
+      if (!result.success) throw createIpcError(result.error);
+    },
+    clone: async (id, nextName) => {
+      const result = await ipcRenderer.invoke('provider-conn-clone', id, nextName);
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    reconcile: async () => {
+      const result = await ipcRenderer.invoke('provider-conn-reconcile');
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    exportSnapshot: async () => {
+      const result = await ipcRenderer.invoke('provider-conn-exportSnapshot');
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    importSnapshot: async (snapshot) => {
+      const result = await ipcRenderer.invoke('provider-conn-importSnapshot', snapshot);
+      if (!result.success) throw createIpcError(result.error);
+    },
+    validateData: async (data) => {
+      const result = await ipcRenderer.invoke('provider-conn-validateData', data);
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    testDraft: async (draft) => {
+      const result = await ipcRenderer.invoke('provider-conn-testDraft', draft);
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+    testModalityDraft: async (draft, modality, modelId) => {
+      const result = await ipcRenderer.invoke('provider-conn-testModalityDraft', draft, modality, modelId);
+      if (!result.success) throw createIpcError(result.error);
+      return result.data;
+    },
+  },
 
   imageUnderstanding: {
     understand: async (request) => {

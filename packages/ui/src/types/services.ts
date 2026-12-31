@@ -22,7 +22,17 @@ import type {
   IVariableValueGenerationService,
   IImageStorageService,
   BrowserBridgeHost,
+  IProviderConnectionManager,
+  ConnectionProbeResult,
+  ModalityProbeStatus,
+  ModelModality,
+  ProviderConnection,
 } from '@prompt-optimizer/core'
+
+export interface ConnectionProbeClient {
+  testConnectionDraft(draft: ProviderConnection): Promise<ConnectionProbeResult>;
+  testModalityDraft(draft: ProviderConnection, modality: ModelModality, modelId?: string): Promise<ModalityProbeStatus>;
+}
 
 /**
  * 统一的应用服务接口定义
@@ -58,4 +68,7 @@ export interface AppServices {
   variableExtractionService?: IVariableExtractionService;
   // 🆕 变量值生成服务（可选）
   variableValueGenerationService?: IVariableValueGenerationService;
+  // Unified provider connection manager & draft probe service
+  providerConnectionManager?: IProviderConnectionManager;
+  connectionProbeService?: ConnectionProbeClient;
 }
