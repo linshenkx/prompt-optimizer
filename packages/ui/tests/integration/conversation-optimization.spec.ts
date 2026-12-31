@@ -29,6 +29,21 @@ import { useProMultiMessageSession } from '../../src/stores/session/useProMultiM
 import { createPreferenceServiceStub, createTestPinia } from '../utils/pinia-test-helpers'
 import { useConversationOptimization } from '../../src/composables/prompt/useConversationOptimization'
 
+const toolExchange = (): ConversationMessage[] => [
+  {
+    id: 'calls',
+    role: 'assistant',
+    content: '',
+    tool_calls: ['a', 'b'].map(id => ({
+      id,
+      type: 'function',
+      function: { name: 'lookup', arguments: JSON.stringify({ id }) }
+    }))
+  },
+  { id: 'r2', role: 'tool', name: 'lookup', tool_call_id: 'b', content: 'second' },
+  { id: 'r1', role: 'tool', name: 'lookup', tool_call_id: 'a', content: 'first' }
+]
+
 describe('Conversation optimization (integration)', () => {
   it('optimizes selected message, applies to conversation, and persists mapping in pro-system session', async () => {
     toast.success.mockReset()
@@ -75,7 +90,8 @@ describe('Conversation optimization (integration)', () => {
     } as unknown as AppServices)
 
     const conversationMessages = ref<ConversationMessage[]>([
-      { id: 'm1', role: 'user', content: 'hello', originalContent: 'hello' } as any
+      { id: 'm1', role: 'user', content: 'hello', originalContent: 'hello' },
+      ...toolExchange()
     ])
 
     const optimizationMode = ref<'system' | 'user'>('system')
@@ -97,6 +113,9 @@ describe('Conversation optimization (integration)', () => {
 
     expect(promptService.optimizeMessageStream).toHaveBeenCalledTimes(1)
     expect(historyManager.createNewChain).toHaveBeenCalledTimes(1)
+    const snapshot = historyManager.createNewChain.mock.calls[0]![0].metadata.conversationSnapshot
+    conversationMessages.value[1]!.tool_calls![0]!.function.arguments = 'changed'
+    expect(snapshot.slice(1)).toMatchObject(toolExchange())
 
     expect(conversationMessages.value[0]!.content).toBe('opt msg')
     expect(optimizer.optimizedPrompt.value).toBe('opt msg')
@@ -165,7 +184,8 @@ describe('Conversation optimization (integration)', () => {
     } as unknown as AppServices)
 
     const conversationMessages = ref<ConversationMessage[]>([
-      { id: 'm1', role: 'system', content: 'hello', originalContent: 'hello' } as any
+      { id: 'm1', role: 'system', content: 'hello', originalContent: 'hello' },
+      ...toolExchange()
     ])
 
     const optimizer = useConversationOptimization(
@@ -192,6 +212,9 @@ describe('Conversation optimization (integration)', () => {
 
     expect(promptService.iteratePromptStream).toHaveBeenCalledTimes(1)
     expect(historyManager.addIteration).toHaveBeenCalledTimes(1)
+    const snapshot = historyManager.addIteration.mock.calls[0]![0].metadata.conversationSnapshot
+    conversationMessages.value[1]!.tool_calls![0]!.function.arguments = 'changed'
+    expect(snapshot.slice(1)).toMatchObject(toolExchange())
     expect(optimizer.currentRecordId.value).toBe('v2')
     expect(preferenceSet).toHaveBeenCalledTimes(1)
     expect(preferenceSet).toHaveBeenCalledWith(

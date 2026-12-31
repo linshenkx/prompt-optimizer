@@ -1,3 +1,21 @@
+import type { ConversationMessage } from '@prompt-optimizer/core'
+
+/** Copy message data across the history boundary without leaking version or UI state. */
+export function copyConversationMessage(message: ConversationMessage) {
+  const { id, role, content, originalContent, name, tool_calls, tool_call_id } = message
+  return {
+    id: id ?? '',
+    role,
+    content,
+    originalContent,
+    ...(name !== undefined && { name }),
+    ...(tool_call_id !== undefined && { tool_call_id }),
+    ...(Array.isArray(tool_calls) && {
+      tool_calls: tool_calls.map(call => ({ ...call, function: { ...call.function } })),
+    }),
+  }
+}
+
 const isTextPart = (part: unknown): part is { type: 'text'; text: string } => {
   if (!part || typeof part !== 'object') return false
   const { type, text } = part as { type?: unknown; text?: unknown }

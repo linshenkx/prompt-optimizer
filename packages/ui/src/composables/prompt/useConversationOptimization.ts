@@ -17,6 +17,7 @@ import type {
 import type { AppServices } from '../../types/services'
 import { useProMultiMessageSession } from '../../stores/session/useProMultiMessageSession'
 import { withHistorySourceBindingMetadata } from '../../utils/history-source-binding'
+import { copyConversationMessage } from '../../utils/message-content'
 
 /**
  * 多轮对话消息优化 Composable 返回值接口
@@ -494,11 +495,8 @@ export function useConversationOptimization(
                     }
 
                     return {
-                      id: msg.id || '',
-                      role: msg.role,
-                      // 🔧 确保使用最新的优化内容
+                      ...copyConversationMessage(msg),
                       content: (msg.id === message.id) ? optimizedPrompt.value : msg.content,
-                      originalContent: msg.originalContent,
                       chainId: msgChainId,           // 🆕 记录优化链 ID
                       appliedVersion: appliedVersion // 🆕 记录应用的版本号
                     }
@@ -653,10 +651,7 @@ export function useConversationOptimization(
                     }
 
                     return {
-                      id: msg.id || '',
-                      role: msg.role,
-                      content: msg.content,
-                      originalContent: msg.originalContent,
+                      ...copyConversationMessage(msg),
                       chainId: msgChainId,
                       appliedVersion: appliedVersion // 🆕 记录应用的版本号
                     }

@@ -257,6 +257,19 @@ describe('useAppHistoryRestore', () => {
           chainId: 'chain-pro-system-1',
           appliedVersion: 1,
         },
+        {
+          id: 'msg-2',
+          role: 'assistant',
+          content: '',
+          tool_calls: [{ id: 'a', type: 'function', function: { name: 'lookup', arguments: '{}' } }],
+        },
+        {
+          id: 'msg-3',
+          role: 'tool',
+          content: 'original result',
+          name: 'lookup',
+          tool_call_id: 'a',
+        },
       ],
     }
     const chain: PromptRecordChain = {
@@ -299,6 +312,14 @@ describe('useAppHistoryRestore', () => {
 
     expect(navigateToSubModeKey).toHaveBeenCalledWith('pro-multi')
     expect(restoreFromHistory).toHaveBeenCalled()
+    const messages = proMultiMessageSession.conversationMessagesSnapshot
+    expect(messages[1]).toMatchObject({
+      role: 'assistant',
+      content: '',
+      tool_calls: [{ id: 'a', type: 'function', function: { name: 'lookup', arguments: '{}' } }],
+    })
+    expect(messages[2]).toMatchObject({ role: 'tool', name: 'lookup', tool_call_id: 'a' })
+    expect(messages[0]).not.toHaveProperty('chainId')
     expect(saveSessionForTargetKey).toHaveBeenCalledWith('pro-multi')
     expect(order).toEqual(['navigation-finished', 'history-selected', 'system-restored', 'session-saved'])
   })

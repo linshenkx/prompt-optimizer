@@ -23,6 +23,7 @@ import type {
     PromptSessionOrigin,
 } from '@prompt-optimizer/core'
 import { extractHistorySourceBinding } from '../../utils/history-source-binding'
+import { copyConversationMessage } from '../../utils/message-content'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === 'object'
@@ -76,11 +77,8 @@ export interface AppHistoryRestoreOptions {
     saveSessionForTargetKey?: (targetKey: string) => void | Promise<void>
 }
 
-type ConversationSnapshotMessage = {
+type ConversationSnapshotMessage = ConversationMessage & {
     id: string
-    role: ConversationMessage['role']
-    content: string
-    originalContent?: string
     chainId?: string
     appliedVersion?: number
 }
@@ -300,8 +298,9 @@ export function useAppHistoryRestore(options: AppHistoryRestoreOptions): AppHist
                     )
 
                     // 🆕 精确版本恢复：为每条消息加载其指定的版本
-                const restoredMessages = await Promise.all(
+                    const restoredMessages = await Promise.all(
                         conversationSnapshot.map(async (snapshotMsg) => {
+                            const message = copyConversationMessage(snapshotMsg)
                             // 如果快照包含 chainId 和 appliedVersion，尝试精确恢复
                             if (
                                 snapshotMsg.chainId &&
@@ -321,8 +320,7 @@ export function useAppHistoryRestore(options: AppHistoryRestoreOptions): AppHist
                                             snapshotMsg.content ??
                                             ''
                                         return {
-                                            id: snapshotMsg.id,
-                                            role: snapshotMsg.role,
+                                            ...message,
                                             content: original,
                                             originalContent: original,
                                         }
@@ -336,8 +334,7 @@ export function useAppHistoryRestore(options: AppHistoryRestoreOptions): AppHist
 
                                     if (targetVersion) {
                                         return {
-                                            id: snapshotMsg.id,
-                                            role: snapshotMsg.role,
+                                            ...message,
                                             content: targetVersion.optimizedPrompt,
                                             originalContent:
                                                 snapshotMsg.originalContent ||
@@ -361,12 +358,7 @@ export function useAppHistoryRestore(options: AppHistoryRestoreOptions): AppHist
                             }
 
                             // 回退策略：使用快照中保存的文本内容
-                            return {
-                                id: snapshotMsg.id,
-                                role: snapshotMsg.role,
-                                content: snapshotMsg.content,
-                                originalContent: snapshotMsg.originalContent,
-                            }
+                            return message
                         }),
                     )
 
