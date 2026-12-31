@@ -12,6 +12,7 @@ import type {
   ToolDefinition
 } from '../types'
 import { messageContentToText } from '../utils/message-content'
+import { toMessageRole } from '../utils/message-role'
 
 export class PromptDataConverter implements DataConverter {
   /**
@@ -26,13 +27,6 @@ export class PromptDataConverter implements DataConverter {
       const extractedTools: ToolDefinition[] = []
       let metadata: Record<string, unknown> = {}
       let messages: unknown[] | undefined
-
-      const coerceRole = (value: unknown): StandardMessage['role'] => {
-        const allowed: StandardMessage['role'][] = ['system', 'user', 'assistant', 'tool']
-        return typeof value === 'string' && allowed.includes(value as StandardMessage['role'])
-          ? (value as StandardMessage['role'])
-          : 'user'
-      }
 
       const ensureRecord = (value: unknown): Record<string, unknown> | undefined => {
         if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -113,11 +107,7 @@ export class PromptDataConverter implements DataConverter {
           continue
         }
 
-        const role = coerceRole(messageRecord.role)
-        if (typeof role !== 'string' || !['system', 'user', 'assistant', 'tool'].includes(role)) {
-          continue
-        }
-
+        const role = toMessageRole(messageRecord.role)
         const rawContent = messageRecord.content
         const standardMessage: StandardMessage = {
           role,
@@ -205,6 +195,7 @@ export class PromptDataConverter implements DataConverter {
       const standardData: StandardPromptData = {
         messages: request.messages.map((message) => ({
           ...message,
+          role: toMessageRole(message.role),
           content: messageContentToText(message.content)
         })),
         tools: request.tools,
@@ -250,12 +241,8 @@ export class PromptDataConverter implements DataConverter {
       }
 
       const standardMessages: StandardMessage[] = messages.map(rawMessage => {
-        const normalizedRole = ['system', 'user', 'assistant', 'tool'].includes(rawMessage.role as string)
-          ? (rawMessage.role as ConversationMessage['role'])
-          : 'user'
-
         const standardMessage: StandardMessage = {
-          role: normalizedRole,
+          role: toMessageRole(rawMessage.role),
           content: messageContentToText(rawMessage.content)
         }
 

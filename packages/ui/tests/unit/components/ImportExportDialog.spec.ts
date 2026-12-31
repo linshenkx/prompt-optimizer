@@ -142,6 +142,22 @@ describe('ImportExportDialog', () => {
     ])
   })
 
+  it('会话格式导入时应该把 developer 角色转换为 system', async () => {
+    const wrapper = createWrapper()
+    wrapper.vm.selectedImportFormat = 'conversation'
+    wrapper.vm.importData = JSON.stringify([
+      { role: 'developer', content: 'Answer in French.' },
+      { role: 'user', content: 'hello' }
+    ])
+
+    await wrapper.vm.handleImportSubmit()
+
+    expect(wrapper.emitted('import-success')?.[0]?.[0]?.messages).toEqual([
+      { role: 'system', content: 'Answer in French.' },
+      { role: 'user', content: 'hello' }
+    ])
+  })
+
   it('无效 JSON 数据会设置错误信息', async () => {
     const wrapper = createWrapper()
     wrapper.vm.importData = 'invalid json'
