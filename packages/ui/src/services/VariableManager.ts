@@ -10,6 +10,7 @@ import {
   isValidVariableName,
   getVariableNameValidationError,
   VariableError,
+  sanitizeVariableRecord,
   type IVariableManager, 
   type VariableStorage, 
   type ConversationMessage, 
@@ -22,6 +23,37 @@ const STORAGE_KEYS = {
   VARIABLES: 'variableManager.storage',
   ADVANCED_MODE: 'variableManager.advancedMode'
 } as const;
+
+type VariableStorageUpdate = (stored: VariableStorage) => VariableStorage;
+
+// Each useVariableManager() call owns a manager, so saves are queued per service, not per manager.
+const pendingWrites = new WeakMap<IPreferenceService, Promise<void>>();
+
+/**
+ * Apply one change to the latest stored value. Other managers, windows and the desktop MCP server
+ * write the same key, so saving this manager's own copy would drop their variables.
+ */
+async function applyStorageUpdate(service: IPreferenceService, update: VariableStorageUpdate): Promise<void> {
+  const read = () => service.get<VariableStorage | null>(STORAGE_KEYS.VARIABLES, null);
+  let stored = await read();
+  for (;;) {
+    const next = update({
+      ...stored,
+      customVariables: sanitizeVariableRecord(stored?.customVariables),
+      advancedModeEnabled: stored?.advancedModeEnabled ?? false,
+      lastConversationMessages: stored?.lastConversationMessages ?? []
+    });
+    if (await service.compareAndSet?.(STORAGE_KEYS.VARIABLES, stored, next)) return;
+
+    const latest = service.compareAndSet ? await read() : stored;
+    if (JSON.stringify(latest) === JSON.stringify(stored)) {
+      // No atomic write (Electron), or the stored text is not in the form compareAndSet expects.
+      await service.set(STORAGE_KEYS.VARIABLES, next);
+      return;
+    }
+    stored = latest;
+  }
+}
 
 /**
  * 变量扫描缓存条目
@@ -136,7 +168,7 @@ export class VariableManager implements IVariableManager {
     }
 
     this.customVariables[name] = value;
-    this.saveToStorage();
+    this.saveVariables({ [name]: value });
   }
 
   getVariable(name: string): string | undefined {
@@ -154,7 +186,10 @@ export class VariableManager implements IVariableManager {
     }
 
     delete this.customVariables[name];
-    this.saveToStorage();
+    this.saveToStorage(stored => {
+      delete stored.customVariables[name];
+      return stored;
+    });
   }
 
   listVariables(): Record<string, string> {
@@ -238,7 +273,7 @@ export class VariableManager implements IVariableManager {
 
   setAdvancedModeEnabled(enabled: boolean): void {
     this.advancedModeEnabled = enabled;
-    this.saveToStorage();
+    this.saveToStorage(stored => ({ ...stored, advancedModeEnabled: enabled }));
   }
 
   // 会话消息管理
@@ -248,7 +283,7 @@ export class VariableManager implements IVariableManager {
 
   setLastConversationMessages(messages: ConversationMessage[]): void {
     this.lastConversationMessages = [...messages];
-    this.saveToStorage();
+    this.saveToStorage(stored => ({ ...stored, lastConversationMessages: [...messages] }));
   }
 
   // 缺失变量检测
@@ -332,19 +367,21 @@ export class VariableManager implements IVariableManager {
     }
   }
 
-  private async saveToStorage(): Promise<void> {
-    try {
-      const storage: VariableStorage = {
-        customVariables: this.customVariables,
-        advancedModeEnabled: this.advancedModeEnabled,
-        lastConversationMessages: this.lastConversationMessages
-      };
+  private saveVariables(variables: Record<string, string>): void {
+    this.saveToStorage(stored => ({
+      ...stored,
+      customVariables: { ...stored.customVariables, ...variables }
+    }));
+  }
 
-      await this.preferenceService.set(STORAGE_KEYS.VARIABLES, storage);
-    } catch (error) {
+  private async saveToStorage(update: VariableStorageUpdate): Promise<void> {
+    const previous = pendingWrites.get(this.preferenceService) ?? Promise.resolve();
+    const current = previous.then(() => applyStorageUpdate(this.preferenceService, update)).catch(error => {
       console.error('[VariableManager] Failed to save to storage:', error);
       // 不抛出错误，避免影响用户操作
-    }
+    });
+    pendingWrites.set(this.preferenceService, current);
+    await current;
   }
 
   // 调试和工具方法
@@ -361,6 +398,7 @@ export class VariableManager implements IVariableManager {
   importVariables(jsonData: string): void {
     try {
       const data = JSON.parse(jsonData);
+      const imported: Record<string, string> = {};
       
       if (data.customVariables && typeof data.customVariables === 'object') {
         // 验证每个变量名、禁止覆盖预定义变量并限制长度
@@ -372,15 +410,16 @@ export class VariableManager implements IVariableManager {
             value.length <= VARIABLE_VALIDATION.MAX_VALUE_LENGTH
           ) {
             this.customVariables[name] = value;
+            imported[name] = value;
           }
         }
       }
 
       if (typeof data.advancedModeEnabled === 'boolean') {
-        this.advancedModeEnabled = data.advancedModeEnabled;
+        this.setAdvancedModeEnabled(data.advancedModeEnabled);
       }
 
-      this.saveToStorage();
+      this.saveVariables(imported);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       throw new VariableError(
