@@ -41,10 +41,15 @@ function restoreDraftImages(images: StoredImage[]) {
 const address = z.string().url().regex(/^https:\/\//i)
 export const VIDEO_VARIANT_IDS = ['a', 'b', 'c', 'd'] as const
 export type VideoVariantId = typeof VIDEO_VARIANT_IDS[number]
+const variableMap = z.record(z.string(), z.string())
 const column = z.object({
   source: z.string(), configId: z.string(), modelId: z.string().min(1).optional(), params: params.optional(),
+  variableOverrides: variableMap.optional(),
   selectedRunKey: z.string().optional(), // Accepted when reading sessions saved with the old result picker.
-}).strict().transform(({ selectedRunKey: _selectedRunKey, ...column }) => column)
+}).strict().transform(({ selectedRunKey: _selectedRunKey, variableOverrides, ...column }) => ({
+  ...column,
+  ...(variableOverrides && Object.keys(variableOverrides).length > 0 ? { variableOverrides } : {}),
+}))
 const columns = z.object({ a: column, b: column, c: column, d: column }).strict()
 const defaultColumns = (configId: string): z.infer<typeof columns> => ({
   a: { source: 'original', configId, params: undefined }, b: { source: 'workspace', configId, params: undefined },
@@ -119,6 +124,7 @@ const snapshot = z.object({
   columnCount: z.union([z.literal(2), z.literal(3), z.literal(4)]).default(2),
   columns: columns.optional(),
   selectedTemplateId: z.string().nullable().default(null), selectedIterateTemplateId: z.string().nullable().default(null),
+  temporaryVariables: variableMap.default({}),
   currentChainId: z.string().nullable().default(null), lastActiveAt: z.number().default(0),
   mainSplitLeftPct: z.number().min(25).max(50).default(50),
   params: params.optional(),

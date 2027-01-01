@@ -174,8 +174,12 @@ import {
   imagePromptMigrationTemplate,
   imagePromptMigrationTemplateEn,
 } from './image-prompt-migration';
-import { template as videoPromptCompositionTemplate } from './video-prompt-composition/composition';
-import { template as videoPromptCompositionTemplateEn } from './video-prompt-composition/composition_en';
+import {
+  videoPromptCompositionTemplate,
+  videoPromptCompositionTemplateEn,
+  videoPromptMigrationTemplate,
+  videoPromptMigrationTemplateEn,
+} from './video-prompt-composition';
 
 // 简单的模板集合 - 模板自身已包含完整信息（id、name、language、type等）
 export const ALL_TEMPLATES = {
@@ -330,4 +334,6 @@ export const ALL_TEMPLATES = {
   imagePromptMigrationTemplateEn,
   videoPromptCompositionTemplate,
   videoPromptCompositionTemplateEn,
+  videoPromptMigrationTemplate,
+  videoPromptMigrationTemplateEn,
 };

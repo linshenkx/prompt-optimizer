@@ -28,7 +28,12 @@
                 :label="t('video.promptLabel')" :placeholder="t('video.placeholder')"
                 :selected-model="selectedTextModelKey" :model-label="t('promptOptimizer.optimizeModel')" :template-label="t('imageWorkspace.input.optimizeTemplate')"
                 :button-text="t('imageWorkspace.input.optimizePrompt')" :compact-button-text="t('common.optimize')" :loading-text="t('common.loading')" :loading="session.optimizing"
-                :disabled="!selectedTextModelKey || !selectedTemplateId || !templateOptions.length || !!uploading || session.iterating" @submit="writePrompt()">
+                :enable-variable-extraction="!!variableInputData"
+                v-bind="variableInputData || {}"
+                :disabled="!selectedTextModelKey || !selectedTemplateId || !templateOptions.length || !!uploading || session.iterating"
+                @variable-extracted="handleVariableExtracted"
+                @add-missing-variable="handleAddMissingVariable"
+                @submit="writePrompt()">
                 <template #header-actions>
                   <VideoReverseAction v-if="!inputCollapsed" :disabled="workspaceBusy" :compact="isCompact" />
                 </template>
@@ -98,9 +103,11 @@
                   test-id="video" initial-view-mode="source" :mobile-layout="isCompact" :enable-evaluation="false"
                   :original-prompt="state.originalPrompt" :versions="session.versions" :current-version-id="state.currentVersionId || ''"
                   :is-optimizing="session.optimizing" :is-iterating="session.iterating" optimization-mode="user"
+                  :show-preview="true"
                   iterate-template-type="videoIterate" :selected-iterate-template="iterateTemplate"
                   @update:selected-iterate-template="template => session.updateIterateTemplate(template?.id ?? null)"
                   @iterate="payload => writePrompt(payload)" @open-template-manager="openTemplates"
+                  @open-preview="openPromptPreview"
                   @switch-version="selectVersion" @switch-to-v0="selectOriginal" @save-local-edit="saveLocalEdit" @save-favorite="favorite" />
                 <NText v-if="imageListOnly" depth="2" class="video-note" role="status">{{ t('video.warning.imageListOnly') }}</NText>
               </div>
@@ -120,6 +127,9 @@
     </WorkspaceSplitShell>
     <WorkspaceRegionSwitch v-if="isCompact" v-model="mobileRegion" :optimizing="session.optimizing || session.iterating" :testing="testing" />
     <TestSourcePreview v-model:show="showEvaluation" :title="t('video.viewEvaluation')" :content="currentEvaluation?.text || ''" :editable="false" />
+    <PromptPreviewPanel v-model:show="showPromptPreview" :preview-content="previewContent"
+      :missing-variables="missingVariables" :has-missing-variables="hasMissingVariables"
+      :variable-stats="variableStats" :context-mode="previewContextMode" :render-phase="previewRenderPhase" />
   </section>
 </template>
 <script setup lang="ts">
@@ -146,7 +156,12 @@ import { useWorkspacePresentation } from '../../composables/ui/useWorkspacePrese
 import { useWorkspaceTextModelSelection } from '../../composables/workspaces/useWorkspaceTextModelSelection'
 import InputPanel from '../InputPanel.vue'
 import PromptPanel from '../PromptPanel.vue'
+import PromptPreviewPanel from '../PromptPreviewPanel.vue'
 import TestSourceLinkedCard from '../TestSourceLinkedCard.vue'
+import { useLocalPromptPreviewPanel } from '../../composables/prompt/useLocalPromptPreviewPanel'
+import { useTemporaryVariables } from '../../composables/variable/useTemporaryVariables'
+import { useVariableAwareInputBridge } from '../../composables/variable/useVariableAwareInputBridge'
+import type { VariableManagerHooks } from '../../composables/prompt/useVariableManager'
 import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
 import WorkspaceRegionSwitch from '../common/WorkspaceRegionSwitch.vue'
 import OptimizeWorkspaceLayout from '../common/OptimizeWorkspaceLayout.vue'
@@ -199,6 +214,44 @@ const refreshHistory = () => session.refreshHistory().catch(report)
 const imageListOnly = ref(false)
 const evaluating = ref(false)
 const showEvaluation = ref(false)
+const variableManager = inject<VariableManagerHooks | null>('variableManager', null)
+const tempVarsManager = useTemporaryVariables()
+const { temporaryVariables } = tempVarsManager
+const {
+  variableInputData,
+  handleVariableExtracted,
+  handleAddMissingVariable,
+} = useVariableAwareInputBridge({
+  enabled: computed(() => true),
+  isReady: computed(() => variableManager?.isReady.value ?? false),
+  globalVariables: computed(() => variableManager?.customVariables.value || {}),
+  temporaryVariables,
+  allVariables: computed(() => variableManager?.allVariables.value || {}),
+  saveGlobalVariable: (name, value) => variableManager?.addVariable(name, value),
+  saveTemporaryVariable: (name, value) => tempVarsManager.setVariable(name, value),
+  logPrefix: 'VideoWorkspace',
+})
+const previewContextMode = computed(() => 'user' as const)
+const previewVariables = computed<Record<string, string>>(() => ({
+  ...(variableManager?.customVariables.value || {}),
+  ...(temporaryVariables.value || {}),
+  originalPrompt: state.value.originalPrompt.trim(),
+  lastOptimizedPrompt: state.value.optimizedPrompt.trim(),
+  currentPrompt: state.value.optimizedPrompt.trim(),
+  userQuestion: state.value.optimizedPrompt.trim(),
+}))
+const {
+  show: showPromptPreview,
+  renderPhase: previewRenderPhase,
+  previewContent,
+  missingVariables,
+  hasMissingVariables,
+  variableStats,
+  open: openLocalPromptPreview,
+} = useLocalPromptPreviewPanel(previewVariables, previewContextMode)
+const openPromptPreview = () => {
+  openLocalPromptPreview(state.value.optimizedPrompt || state.value.originalPrompt || '', { renderPhase: 'test' })
+}
 const currentEvaluation = computed(() => {
   const { evaluation, optimizedPrompt } = state.value
   return evaluation?.prompt === optimizedPrompt ? evaluation : null
@@ -223,8 +276,10 @@ const clearWorkspace = async () => {
   if (workspaceBusy.value || session.activeRun) return
   session.applyPrompt('', '')
   state.value.runs = []
+  state.value.temporaryVariables = {}
   for (const [id, column] of Object.entries(state.value.columns)) {
     column.source = id === 'a' ? 'original' : 'workspace'
+    delete column.variableOverrides
   }
   imageListOnly.value = false
   resetMobileView()

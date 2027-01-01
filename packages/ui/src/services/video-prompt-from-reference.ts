@@ -10,6 +10,7 @@ import {
 } from 'mediabunny'
 import type { VideoUnderstandingSource } from '@prompt-optimizer/core'
 import { parseModelJsonObject } from '../utils/model-response-json'
+import { isValidVariableName, VARIABLE_VALIDATION } from '../types/variable'
 
 export const MIN_CLIP_SECONDS = 1
 export const DEFAULT_SAMPLE_FPS = 1.5
@@ -17,7 +18,38 @@ export const MIN_SAMPLE_FRAMES = 4
 export const MAX_SAMPLE_FRAMES = 12
 export const MAX_FRAME_DIMENSION = 768
 export const MAX_REMOTE_VIDEO_BYTES = 100 * 1024 * 1024
+export const MAX_VIDEO_RECIPE_VARIABLES = 3
+export const VIDEO_PROMPT_COMPOSITION_TEMPLATE_ID = 'video-prompt-from-reference'
+export const VIDEO_PROMPT_MIGRATION_TEMPLATE_ID = 'video-prompt-migration'
 const REMOTE_FETCH_TIMEOUT_MS = 45_000
+
+const VIDEO_PARAM_AUTO_VAR_DENYLIST = new Set([
+  'duration',
+  'ratio',
+  'aspectratio',
+  'aspect_ratio',
+  'resolution',
+  'audio',
+  'generateaudio',
+  'generate_audio',
+  'fps',
+  'seed',
+  'width',
+  'height',
+  'capabilitymode',
+  'capability_mode',
+  'video_duration',
+  'video_ratio',
+  'video_resolution',
+])
+
+export type VideoReferenceApplicationMode = 'replicate' | 'migrate'
+
+export interface VideoReferencePromptPreview {
+  prompt: string
+  variableDefaults: Record<string, string>
+  rawText: string
+}
 
 export interface VideoClipRange {
   start: number
@@ -30,17 +62,147 @@ export interface SampledVideoFrame {
   timestamp: number
 }
 
-export function extractVideoPrompt(content: string): string {
-  const body = withoutPromptHeading(content ?? '')
-  // Some video models return the finished prose even when asked for a JSON object.
-  const hasJson = /(?:^|[\n：:])\s*(?:\{|\[\s*[{\]"]|```(?:json)?(?:\s|$))/i.test(body)
-  if (!hasJson) return body
-  try {
-    const { prompt } = parseModelJsonObject(body)
-    return typeof prompt === 'string' ? withoutPromptHeading(prompt) : ''
-  } catch {
-    return ''
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isBlockedAutoVideoVar(name: string): boolean {
+  return VIDEO_PARAM_AUTO_VAR_DENYLIST.has(name.trim().toLowerCase())
+}
+
+function normalizeVideoDefaults(raw: unknown): Record<string, string> {
+  if (!isRecord(raw)) return {}
+  return Object.entries(raw).reduce<Record<string, string>>((acc, [key, value]) => {
+    const name = key.trim()
+    if (!isValidVariableName(name) || isBlockedAutoVideoVar(name)) return acc
+    if (typeof value !== 'string') return acc
+    const trimmed = value.trim()
+    if (trimmed) acc[name] = trimmed
+    return acc
+  }, {})
+}
+
+function normalizeVideoPlaceholders(content: string, knownNames: Set<string>): string {
+  let normalized = content.replace(
+    /(?<!\{)\{([a-zA-Z0-9_\-\u4e00-\u9fa5]+)\}(?!\})/g,
+    (match, rawName: string) => {
+      const name = rawName.trim()
+      return knownNames.has(name) ? `{{${name}}}` : match
+    },
+  )
+  if (knownNames.size === 0) return normalized
+  normalized = normalized.replace(
+    /\u300c([a-zA-Z0-9_\-\u4e00-\u9fa5]+)\u300d/g,
+    (match, rawName: string) => (knownNames.has(rawName.trim()) ? `{{${rawName.trim()}}}` : match),
+  )
+  normalized = normalized.replace(
+    /\u300e([a-zA-Z0-9_\-\u4e00-\u9fa5]+)\u300f/g,
+    (match, rawName: string) => (knownNames.has(rawName.trim()) ? `{{${rawName.trim()}}}` : match),
+  )
+  return normalized
+}
+
+function scanPromptVariables(content: string): string[] {
+  const found: string[] = []
+  VARIABLE_VALIDATION.VARIABLE_SCAN_PATTERN.lastIndex = 0
+  for (const match of content.matchAll(VARIABLE_VALIDATION.VARIABLE_SCAN_PATTERN)) {
+    const name = match[1]?.trim() || ''
+    if (!name || !isValidVariableName(name) || found.includes(name)) continue
+    found.push(name)
   }
+  return found
+}
+
+function constrainVideoVariables(
+  prompt: string,
+  defaults: Record<string, string>,
+  maxVariables: number,
+): { prompt: string; variableDefaults: Record<string, string> } {
+  const scanned = scanPromptVariables(prompt)
+  const kept: string[] = []
+  for (const name of scanned) {
+    if (isBlockedAutoVideoVar(name)) continue
+    if (kept.length >= maxVariables) continue
+    kept.push(name)
+  }
+  const keptSet = new Set(kept)
+  VARIABLE_VALIDATION.VARIABLE_SCAN_PATTERN.lastIndex = 0
+  const constrainedPrompt = prompt.replace(
+    VARIABLE_VALIDATION.VARIABLE_SCAN_PATTERN,
+    (match, rawName: string) => {
+      const name = rawName.trim()
+      if (!isValidVariableName(name)) return match
+      if (keptSet.has(name)) return `{{${name}}}`
+      return defaults[name] ?? match
+    },
+  )
+  const filteredDefaults: Record<string, string> = {}
+  for (const name of scanPromptVariables(constrainedPrompt)) {
+    if (!isBlockedAutoVideoVar(name) && keptSet.has(name) && defaults[name]) {
+      filteredDefaults[name] = defaults[name]
+    }
+  }
+  return { prompt: constrainedPrompt, variableDefaults: filteredDefaults }
+}
+
+export function buildVideoReferencePromptContext(options: {
+  mode: VideoReferenceApplicationMode
+  originalPrompt?: string
+  extractVariables?: boolean
+}): Record<string, string> {
+  const extract = options.extractVariables !== false
+  const originalPrompt = (options.originalPrompt ?? '').trim()
+  return {
+    ...(options.mode === 'migrate' ? { originalPrompt } : {}),
+    ...(extract ? { extractVariables: 'true' } : {}),
+  }
+}
+
+export function extractVideoPromptPreview(
+  content: string,
+  options?: { maxVariables?: number; extractVariables?: boolean },
+): VideoReferencePromptPreview {
+  const rawText = String(content ?? '').trim()
+  const body = withoutPromptHeading(rawText)
+  // Some video models return the finished prose even when asked for a JSON object.
+  const hasJson = /(?:^|[\n\uff1a:])\s*(?:\{|\[\s*[{\]"]|```(?:json)?(?:\s|$))/i.test(body)
+  if (!hasJson) {
+    return { prompt: body, variableDefaults: {}, rawText }
+  }
+  try {
+    const parsed = parseModelJsonObject(body)
+    const rawPrompt = typeof parsed.prompt === 'string' ? withoutPromptHeading(parsed.prompt) : ''
+    if (!rawPrompt) {
+      return { prompt: '', variableDefaults: {}, rawText }
+    }
+    const maxVariables = options?.extractVariables === false
+      ? 0
+      : Math.max(0, options?.maxVariables ?? MAX_VIDEO_RECIPE_VARIABLES)
+    const rawDefaults = normalizeVideoDefaults(
+      isRecord(parsed.defaults)
+        ? parsed.defaults
+        : isRecord(parsed.variableDefaults)
+          ? parsed.variableDefaults
+          : {},
+    )
+    const normalizedPrompt = normalizeVideoPlaceholders(rawPrompt, new Set(Object.keys(rawDefaults)))
+    if (maxVariables === 0) {
+      const flattened = constrainVideoVariables(normalizedPrompt, rawDefaults, 0)
+      return { prompt: flattened.prompt, variableDefaults: {}, rawText }
+    }
+    const constrained = constrainVideoVariables(normalizedPrompt, rawDefaults, maxVariables)
+    return {
+      prompt: constrained.prompt,
+      variableDefaults: constrained.variableDefaults,
+      rawText,
+    }
+  } catch {
+    return { prompt: '', variableDefaults: {}, rawText }
+  }
+}
+
+export function extractVideoPrompt(content: string): string {
+  return extractVideoPromptPreview(content).prompt
 }
 
 function withoutPromptHeading(content: string): string {

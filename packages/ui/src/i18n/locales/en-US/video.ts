@@ -43,7 +43,15 @@ export default {
       "webcodecsUnavailable": "This browser does not support local video decoding (WebCodecs). Use a modern browser or switch to Native video mode.",
       "changed": "The brief changed while the model was working. Copy the result below or apply it to the current brief.",
       "apply": "Use as creative brief",
-      "applied": "Added the prompt to the creative brief."
+      "applied": "Added the prompt to the creative brief.",
+      "appliedWithVars": "Applied recipe to the brief with {count} variable default(s).",
+      "subjectBriefLabel": "Swap subject / blend your idea (optional)",
+      "subjectBriefPlaceholder": "Leave empty to replicate the reference video as-is; enter a new subject or product to blend into its camera motion and lighting",
+      "useCurrentBrief": "Use current brief",
+      "extractVariables": "Extract 1–3 replaceable variables",
+      "recipeReady": "Reusable video recipe ready (tweak prompt and defaults before applying)",
+      "extractedVarsTitle": "Extracted variables & defaults",
+      "defaultValuePlaceholder": "Enter default value"
     },
     "title": "Video",
     "promptLabel": "Video brief",

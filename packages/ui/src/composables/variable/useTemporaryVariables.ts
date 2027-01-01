@@ -17,6 +17,7 @@ import { useProMultiMessageSession } from '../../stores/session/useProMultiMessa
 import { useImageText2ImageSession } from '../../stores/session/useImageText2ImageSession'
 import { useImageImage2ImageSession } from '../../stores/session/useImageImage2ImageSession'
 import { useImageMultiImageSession } from '../../stores/session/useImageMultiImageSession'
+import { useVideoCreateSession } from '../../stores/session/useVideoCreateSession'
 
 /**
  * 临时变量管理器接口
@@ -94,12 +95,14 @@ export function useTemporaryVariables(): TemporaryVariablesManager {
   const imageText2ImageSession = useImageText2ImageSession()
   const imageImage2ImageSession = useImageImage2ImageSession()
   const imageMultiImageSession = useImageMultiImageSession()
+  const videoCreateSession = useVideoCreateSession()
 
   const { temporaryVariables: proVariableTempVars } = storeToRefs(proVariableSession)
   const { temporaryVariables: proMultiTempVars } = storeToRefs(proMultiSession)
   const { temporaryVariables: imageText2ImageTempVars } = storeToRefs(imageText2ImageSession)
   const { temporaryVariables: imageImage2ImageTempVars } = storeToRefs(imageImage2ImageSession)
   const { temporaryVariables: imageMultiImageTempVars } = storeToRefs(imageMultiImageSession)
+  const { temporaryVariables: videoCreateTempVars } = storeToRefs(videoCreateSession)
 
   const activeSubModeKey = computed(() => sessionManager.getActiveSubModeKey())
 
@@ -115,6 +118,8 @@ export function useTemporaryVariables(): TemporaryVariablesManager {
         return imageImage2ImageTempVars
       case 'image-multiimage':
         return imageMultiImageTempVars
+      case 'video-create':
+        return videoCreateTempVars
       default:
         return null
     }
@@ -145,6 +150,9 @@ export function useTemporaryVariables(): TemporaryVariablesManager {
       case 'image-multiimage':
         imageMultiImageSession.setTemporaryVariable(name, value)
         return
+      case 'video-create':
+        videoCreateSession.setTemporaryVariable(name, value)
+        return
       default:
         globalStore.setVariable(name, value)
     }
@@ -162,6 +170,8 @@ export function useTemporaryVariables(): TemporaryVariablesManager {
         return imageImage2ImageSession.getTemporaryVariable(name)
       case 'image-multiimage':
         return imageMultiImageSession.getTemporaryVariable(name)
+      case 'video-create':
+        return videoCreateSession.getTemporaryVariable(name)
       default:
         return globalStore.getVariable(name)
     }
@@ -184,6 +194,9 @@ export function useTemporaryVariables(): TemporaryVariablesManager {
       case 'image-multiimage':
         imageMultiImageSession.deleteTemporaryVariable(name)
         return
+      case 'video-create':
+        videoCreateSession.deleteTemporaryVariable(name)
+        return
       default:
         globalStore.deleteVariable(name)
     }
@@ -205,6 +218,9 @@ export function useTemporaryVariables(): TemporaryVariablesManager {
         return
       case 'image-multiimage':
         imageMultiImageSession.clearTemporaryVariables()
+        return
+      case 'video-create':
+        videoCreateSession.clearTemporaryVariables()
         return
       default:
         globalStore.clearAll()

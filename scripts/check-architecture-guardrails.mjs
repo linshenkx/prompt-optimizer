@@ -48,7 +48,6 @@ export const LEGACY_LINE_BUDGETS = Object.freeze({
   'packages/ui/src/components/variable/VariableManagerModal.vue': 1150,
   'packages/ui/src/components/PromptPanel.vue': 1140,
   'packages/ui/src/components/FavoriteDetailPanel.vue': 1110,
-  'packages/ui/src/components/video-mode/VideoReverseAction.vue': 1080,
   'packages/ui/src/composables/system/useUpdater.ts': 1080,
   'packages/core/src/services/llm/adapters/gemini-adapter.ts': 1030,
   'packages/ui/src/components/TextModelEditModal.vue': 1020,

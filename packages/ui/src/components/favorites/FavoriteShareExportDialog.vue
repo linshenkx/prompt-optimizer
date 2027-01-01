@@ -37,6 +37,18 @@
                 {{ t('favorites.share.sections.versions') }}
               </NCheckbox>
             </div>
+            <div v-if="recipeSummary && recipeSummary.isRecipe" class="favorite-share-export-dialog__recipe-meta" data-testid="favorite-share-recipe-summary">
+              <NTag size="small" round :bordered="false" type="primary">{{ t('favorites.share.document.recipeBadge') }}</NTag>
+              <NTag v-if="recipeSummary.variables.length > 0" size="small" round :bordered="false">
+                {{ t('favorites.manager.card.variableCount', { count: recipeSummary.variables.length }) }}
+              </NTag>
+              <NTag v-if="recipeSummary.exampleCount > 0" size="small" round :bordered="false">
+                {{ t('favorites.manager.card.exampleCount', { count: recipeSummary.exampleCount }) }}
+              </NTag>
+              <NTag v-for="spec in recipeSummary.modelSpecs" :key="spec" size="small" round :bordered="false">
+                {{ spec }}
+              </NTag>
+            </div>
           </NSpace>
         </NCard>
 
@@ -161,6 +173,7 @@ import {
   type FavoriteShareLabels,
   type FavoriteShareSections,
 } from '../../utils/favorite-share-export'
+import { extractVisualRecipeSummary } from '../../utils/visual-recipe-card'
 
 const props = withDefaults(defineProps<{
   show: boolean
@@ -205,6 +218,7 @@ const previewLoading = ref(false)
 const previewError = ref('')
 const exportingFormat = ref<'html' | 'png' | null>(null)
 const exporting = computed(() => exportingFormat.value !== null)
+const recipeSummary = computed(() => (props.favorite ? extractVisualRecipeSummary(props.favorite) : null))
 let previewTimer: ReturnType<typeof setTimeout> | null = null
 let previewBuildId = 0
 
@@ -310,6 +324,12 @@ const buildFavoriteShareLabels = (): Partial<FavoriteShareLabels> => ({
   parameterSummary: (count) => t('favorites.share.document.parameterSummary', { count }),
   outputImageSummary: (count) => t('favorites.share.document.outputImageSummary', { count }),
   inputImageSummary: (count) => t('favorites.share.document.inputImageSummary', { count }),
+  recipeBadge: t('favorites.share.document.recipeBadge'),
+  referenceInputLabel: t('favorites.share.document.referenceInputLabel'),
+  outputPreviewLabel: t('favorites.share.document.outputPreviewLabel'),
+  videoCoverLabel: t('favorites.share.document.videoCoverLabel'),
+  modelSpecTitle: t('favorites.share.document.modelSpecTitle'),
+  requiredLabel: t('favorites.share.document.requiredLabel'),
 })
 
 const buildShareOptions = () => ({
@@ -482,6 +502,12 @@ const handleExport = async (format: 'html' | 'png') => {
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-md);
   background: var(--ui-surface-subtle);
+}
+
+.favorite-share-export-dialog__recipe-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .favorite-share-export-dialog__preview-stage {

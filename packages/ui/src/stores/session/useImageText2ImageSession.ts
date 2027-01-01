@@ -12,6 +12,7 @@ import { ref } from 'vue'
 import { getPiniaServices } from '../../plugins/pinia'
 import { isValidVariableName, sanitizeVariableRecord } from '../../types/variable'
 import { coerceTestPanelVersionValue } from '../../utils/testPanelVersion'
+import { normalizeTestVariantWithOverrides, sanitizeVariableOverrides } from '../../composables/workspaces/useColumnVariableOverrides'
 import {
   normalizeImageSourceToPayload,
   normalizeGeneratedImagePayload,
@@ -65,6 +66,8 @@ export interface TestVariantConfig {
   version: TestPanelVersionValue
   /** 图像模型配置 key（configId） */
   modelKey: string
+  /** Optional per-column variable overrides (omitted when empty for legacy compatibility). */
+  variableOverrides?: Record<string, string>
 }
 
 export type TestVariantResults = Record<TestVariantId, ImageResult | null>
@@ -267,8 +270,8 @@ export const useImageText2ImageSession = defineStore('imageText2ImageSession', (
     const idx = testVariants.value.findIndex(v => v.id === id)
     if (idx < 0) return
     const prev = testVariants.value[idx]
-    const next: TestVariantConfig = { ...prev, ...patch, id }
-    if (prev.version === next.version && prev.modelKey === next.modelKey) return
+    const { next, changed } = normalizeTestVariantWithOverrides(prev, patch)
+    if (!changed) return
     const nextList = testVariants.value.slice()
     nextList[idx] = next
     testVariants.value = nextList
@@ -404,6 +407,7 @@ export const useImageText2ImageSession = defineStore('imageText2ImageSession', (
     chainId.value = defaultState.chainId
     versionId.value = defaultState.versionId
     temporaryVariables.value = defaultState.temporaryVariables
+    testVariants.value = testVariants.value.map(({ variableOverrides: _ignored, ...variant }) => variant)
     originalImageResult.value = defaultState.originalImageResult
     optimizedImageResult.value = defaultState.optimizedImageResult
     testVariantResults.value = defaultState.testVariantResults
@@ -669,7 +673,8 @@ export const useImageText2ImageSession = defineStore('imageText2ImageSession', (
             if (id !== 'a' && id !== 'b' && id !== 'c' && id !== 'd') continue
             const modelKey = typeof obj['modelKey'] === 'string' ? (obj['modelKey'] as string) : ''
             const version = normalizeVersion(obj['version'])
-            byId.set(id, { id, modelKey, version })
+            const variableOverrides = sanitizeVariableOverrides(obj['variableOverrides'])
+            byId.set(id, { id, modelKey, version, ...(variableOverrides ? { variableOverrides } : {}) })
           }
 
           testVariants.value = defaultState.testVariants.map((v) => byId.get(v.id) ?? v)

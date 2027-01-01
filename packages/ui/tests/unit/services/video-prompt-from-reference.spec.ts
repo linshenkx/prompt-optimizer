@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildSampledFramesPrompt,
+  buildVideoReferencePromptContext,
   computeSampleTimestamps,
   estimateSampleFrameCount,
   extractVideoPrompt,
+  extractVideoPromptPreview,
   fetchReferenceVideoFile,
   MAX_REMOTE_VIDEO_BYTES,
   MAX_SAMPLE_FRAMES,
@@ -73,6 +75,56 @@ describe('video-prompt-from-reference helpers', () => {
     expect(extractVideoPrompt('Video prompt:\nA cyclist rides through rain.')).toBe(
       'A cyclist rides through rain.',
     )
+  })
+
+  it('extracts up to 3 recipe variables, filters video params, and normalizes single braces', () => {
+    const preview = extractVideoPromptPreview(JSON.stringify({
+      prompt: 'Slow orbit around {product} in 「scene」 with {{lighting}} and {{extra}} at {{duration}}s.',
+      defaults: {
+        product: 'glass perfume bottle',
+        scene: 'marble studio',
+        lighting: 'soft golden rim light',
+        extra: 'subtle mist',
+        duration: '5',
+        orphan: 'never used',
+      },
+    }))
+    expect(preview.variableDefaults).toEqual({
+      product: 'glass perfume bottle',
+      scene: 'marble studio',
+      lighting: 'soft golden rim light',
+    })
+    expect(preview.prompt).toContain('{{product}}')
+    expect(preview.prompt).toContain('{{scene}}')
+    expect(preview.prompt).toContain('{{lighting}}')
+    expect(preview.prompt).toContain('subtle mist')
+    expect(preview.prompt).not.toContain('{{extra}}')
+    expect(preview.variableDefaults.duration).toBeUndefined()
+    expect(preview.variableDefaults.orphan).toBeUndefined()
+
+    const flattened = extractVideoPromptPreview(
+      JSON.stringify({
+        prompt: 'Orbit around {{product}} on {{scene}}.',
+        defaults: { product: 'watch', scene: 'dark slate' },
+      }),
+      { extractVariables: false },
+    )
+    expect(flattened.variableDefaults).toEqual({})
+    expect(flattened.prompt).toBe('Orbit around watch on dark slate.')
+
+    expect(buildVideoReferencePromptContext({ mode: 'replicate', extractVariables: true })).toEqual({
+      extractVariables: 'true',
+    })
+    expect(
+      buildVideoReferencePromptContext({
+        mode: 'migrate',
+        originalPrompt: 'frosted bottle',
+        extractVariables: true,
+      }),
+    ).toEqual({
+      originalPrompt: 'frosted bottle',
+      extractVariables: 'true',
+    })
   })
 })
 

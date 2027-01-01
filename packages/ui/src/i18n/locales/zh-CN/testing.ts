@@ -41,6 +41,18 @@ const messages = {
       "evaluationLabel": "测试图片"
     },
     "model": "测试模型",
+    "columnOverrides": {
+      "action": "单列覆写",
+      "actionAria": "覆写 {column} 列变量",
+      "badgeAria": "{column} 列已覆写 {count} 个变量",
+      "title": "{column} 列变量覆写",
+      "hint": "仅对当前列生效，留空则自动继承上方共享变量。",
+      "reset": "恢复共享",
+      "inherited": "继承",
+      "overridden": "已覆写",
+      "inheritPlaceholder": "继承：{value}",
+      "emptyPlaceholder": "输入本列专用值"
+    },
     "startTest": "测试",
     "startCompare": "测试",
     "testing": "测试中...",

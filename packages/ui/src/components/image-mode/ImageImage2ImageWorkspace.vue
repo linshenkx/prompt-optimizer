@@ -358,6 +358,7 @@
                                                 @config="() => appOpenModelManager && appOpenModelManager('image')"
                                                 style="min-width: 0; width: 100%;"
                                             />
+                                            <ColumnVariableOverrideControl :column-label="getVariantLabel(id)" :variable-names="colOverrides.getVariableNames(id)" :shared-variables="mergedGenerationVariables" :overrides="colOverrides.getOverrides(id)" :disabled="variantRunning[id]" :test-id="`image-i2i-col-var-${id}`" @update="(n, v) => colOverrides.setOverride(id, n, v)" @reset="colOverrides.resetOverrides(id)" />
                                         </div>
 
 
@@ -400,6 +401,7 @@
                                         @config="() => appOpenModelManager && appOpenModelManager('image')"
                                         style="min-width: 0; width: 100%;"
                                       />
+                                      <ColumnVariableOverrideControl :column-label="getVariantLabel(id)" :variable-names="colOverrides.getVariableNames(id)" :shared-variables="mergedGenerationVariables" :overrides="colOverrides.getOverrides(id)" :disabled="variantRunning[id]" :test-id="`image-i2i-col-var-${id}`" @update="(n, v) => colOverrides.setOverride(id, n, v)" @reset="colOverrides.resetOverrides(id)" />
                                     </template>
                                   </TestVariantConfig>
                                 </div>
@@ -597,6 +599,8 @@ import WorkspaceSplitShell from '../common/WorkspaceSplitShell.vue'
 import CollapsibleSourceCard from '../common/CollapsibleSourceCard.vue'
 import { useImageWorkspaceHistory } from '../../composables/workspaces/useImageWorkspaceHistory'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
+import { createColumnOverrideBindings } from '../../composables/workspaces/useColumnVariableOverrides'
+import ColumnVariableOverrideControl from '../variable/ColumnVariableOverrideControl.vue'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 
 import { onMounted, onUnmounted, inject, ref, reactive, computed, watch, nextTick, toRef, type Ref } from 'vue'
@@ -1246,6 +1250,12 @@ const {
     open: openPromptPreview,
 } = useLocalPromptPreviewPanel(previewVariables, previewContextMode)
 
+const colOverrides = createColumnOverrideBindings<TestVariantId>({
+    getVariants: () => session.testVariants,
+    setOverrides: (id, variableOverrides) => session.updateTestVariant(id, { variableOverrides }),
+    getSharedVariables: () => mergedGenerationVariables.value,
+    getPromptText: (id) => resolvePromptForSelection(variantVersionModels[id].value).text || '',
+})
 const handleOpenPromptPreview = () => {
     openPromptPreview(optimizedPrompt.value || '', { renderPhase: 'test' })
 }
@@ -1283,7 +1293,7 @@ const getVariantFingerprint = (id: TestVariantId) => {
     const promptHash = hashString((resolved.text || '').trim())
     const imgSig = getInputImageSignature()
     const varsForFingerprint = {
-        ...mergedGenerationVariables.value,
+        ...colOverrides.getEffectiveVariables(id),
         ...buildRuntimePredefinedVariables(resolved),
     }
     const varsHash = hashVariables(varsForFingerprint)
@@ -1306,7 +1316,7 @@ const getVariantRequest = (id: TestVariantId): Image2ImageRequest | null => {
     }
 
     const varsForRequest = {
-        ...mergedGenerationVariables.value,
+        ...colOverrides.getEffectiveVariables(id),
         ...buildRuntimePredefinedVariables(resolved),
     }
 
@@ -1447,7 +1457,7 @@ const runVariant = async (
     const runFingerprint = getVariantFingerprint(id)
     const runVersion = variantVersionModels[id].value
     const resolvedPromptText = resolvePromptForSelection(runVersion).text
-    const usedParameters = pickUsedVariables([resolvedPromptText], mergedGenerationVariables.value)
+    const usedParameters = pickUsedVariables([resolvedPromptText], colOverrides.getEffectiveVariables(id))
     const runInputImageId = session.inputImageId?.trim() || undefined
 
     variantRunning[id] = true

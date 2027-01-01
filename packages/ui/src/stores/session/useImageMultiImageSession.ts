@@ -3,6 +3,7 @@ import { readSessionSnapshot, createSessionSnapshotWriter, runSessionWrite, type
 import { ref } from 'vue'
 import { getPiniaServices } from '../../plugins/pinia'
 import { isValidVariableName, sanitizeVariableRecord } from '../../types/variable'
+import { normalizeTestVariantWithOverrides, sanitizeVariableOverrides } from '../../composables/workspaces/useColumnVariableOverrides'
 import {
   isImageRef,
   createImageRef,
@@ -44,6 +45,7 @@ export interface TestVariantConfig {
   id: TestVariantId
   version: TestPanelVersionValue
   modelKey: string
+  variableOverrides?: Record<string, string>
 }
 
 export interface MultiImageSessionInputItem extends ImageInputRef {
@@ -156,6 +158,7 @@ const parseTestVariants = (value: unknown): TestVariantConfig[] => {
     if (!rawItem || typeof rawItem !== 'object') continue
     const item = rawItem as Record<string, unknown>
     if (!isVariantId(item.id)) continue
+    const variableOverrides = sanitizeVariableOverrides(item.variableOverrides)
     byId.set(item.id, {
       id: item.id,
       version:
@@ -165,6 +168,7 @@ const parseTestVariants = (value: unknown): TestVariantConfig[] => {
           ? (item.version as TestPanelVersionValue)
           : byId.get(item.id)?.version ?? 'workspace',
       modelKey: typeof item.modelKey === 'string' ? item.modelKey : byId.get(item.id)?.modelKey ?? '',
+      ...(variableOverrides ? { variableOverrides } : {}),
     })
   }
 
@@ -460,8 +464,10 @@ export const useImageMultiImageSession = defineStore('imageMultiImageSession', (
   const updateTestVariant = (id: TestVariantId, patch: Partial<Omit<TestVariantConfig, 'id'>>) => {
     const index = testVariants.value.findIndex((item) => item.id === id)
     if (index < 0) return
+    const { next: updated, changed } = normalizeTestVariantWithOverrides(testVariants.value[index], patch)
+    if (!changed) return
     const next = testVariants.value.slice()
-    next[index] = { ...next[index], ...patch, id }
+    next[index] = updated
     testVariants.value = next
     touch()
   }
@@ -553,6 +559,7 @@ export const useImageMultiImageSession = defineStore('imageMultiImageSession', (
     chainId.value = defaults.chainId
     versionId.value = defaults.versionId
     temporaryVariables.value = defaults.temporaryVariables
+    testVariants.value = testVariants.value.map(({ variableOverrides: _ignored, ...variant }) => variant)
     inputImages.value = defaults.inputImages
     originalImageResult.value = defaults.originalImageResult
     optimizedImageResult.value = defaults.optimizedImageResult

@@ -41,6 +41,18 @@ const messages = {
       "evaluationLabel": "測試圖片"
     },
     "model": "測試模型",
+    "columnOverrides": {
+      "action": "單欄覆寫",
+      "actionAria": "覆寫 {column} 欄變數",
+      "badgeAria": "{column} 欄已覆寫 {count} 個變數",
+      "title": "{column} 欄變數覆寫",
+      "hint": "僅對目前欄生效，留空則自動繼承上方共用變數。",
+      "reset": "恢復共用",
+      "inherited": "繼承",
+      "overridden": "已覆寫",
+      "inheritPlaceholder": "繼承：{value}",
+      "emptyPlaceholder": "輸入本欄專用值"
+    },
     "startTest": "測試",
     "startCompare": "測試",
     "testing": "測試中...",

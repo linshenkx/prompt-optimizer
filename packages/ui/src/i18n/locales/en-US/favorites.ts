@@ -380,7 +380,13 @@ const messages = {
         "versionTitleCurrent": "v{version} · {current}",
         "parameterSummary": "{count} parameter(s)",
         "outputImageSummary": "{count} output image(s)",
-        "inputImageSummary": "{count} input image(s)"
+        "inputImageSummary": "{count} input image(s)",
+        "recipeBadge": "Visual Recipe",
+        "referenceInputLabel": "Reference Input",
+        "outputPreviewLabel": "Output Preview",
+        "videoCoverLabel": "Video Cover",
+        "modelSpecTitle": "Model & Specs",
+        "requiredLabel": "Required"
       }
     },
     "dialog": {
