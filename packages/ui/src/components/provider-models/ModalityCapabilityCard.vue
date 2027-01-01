@@ -1,170 +1,94 @@
 <template>
-  <NCard size="small" class="modality-card" :data-testid="`modality-card-${modality}`">
-    <template #header>
-      <div class="modality-header">
-        <div class="modality-header-left">
-          <component :is="modalityIcon" :size="16" />
-          <span class="modality-title">{{ modalityTitle }}</span>
-          <NTag v-if="capability && enabledModelCount > 0" size="tiny" round :bordered="false">
-            {{ enabledModelCount }}
-          </NTag>
-        </div>
-        <div class="modality-header-right">
-          <NButton
-            v-if="capability && !(modality === 'video' && isExtension)"
-            size="tiny"
-            secondary
-            :loading="probing"
-            :data-testid="`test-modality-${modality}`"
-            @click="emit('probe', modality)"
-          >
-            {{ t('modelManager.providerModels.testModality') }}
-          </NButton>
-          <NSwitch
-            v-if="!(modality === 'video' && isExtension)"
-            size="small"
-            :value="Boolean(capability?.enabled)"
-            :data-testid="`toggle-modality-${modality}`"
-            @update:value="handleToggleModality"
-          />
-        </div>
+  <section class="modality-section" :data-testid="`modality-card-${modality}`">
+    <div class="modality-bar">
+      <div class="modality-bar-left">
+        <component :is="modalityIcon" :size="15" class="modality-bar-icon" />
+        <span class="modality-bar-title">{{ modalityTitle }}</span>
+        <span v-if="capability" class="modality-count-pill">
+          {{ enabledModelCount }}/{{ capability.models.length }}
+        </span>
+        <NTag
+          v-if="modality === 'video' && capability && !(modality === 'video' && isExtension)"
+          size="tiny"
+          :type="videoKeySource === 'none' ? 'warning' : 'default'"
+          :bordered="false"
+        >
+          {{ t(`video.keySource.${videoKeySource}`) }}
+        </NTag>
       </div>
-    </template>
 
-    <NAlert v-if="modality === 'video' && isExtension" type="info" :show-icon="true" size="small">
+      <div class="modality-bar-right">
+        <NButton
+          v-if="capability && !isSubscription && connection.authKind !== 'browser-builtin' && !(modality === 'video' && isExtension)"
+          size="tiny"
+          :secondary="showOverride || hasActiveOverride"
+          :quaternary="!showOverride && !hasActiveOverride"
+          :data-testid="`toggle-override-${modality}`"
+          @click="showOverride = !showOverride"
+        >
+          <template #icon><Settings2 :size="12" /></template>
+          {{ t('modelManager.providerModels.overrideAction') }}
+          <span v-if="hasActiveOverride" class="override-active-dot" aria-hidden="true" />
+        </NButton>
+
+        <NButton
+          v-if="capability && canFetchDynamic"
+          size="tiny"
+          quaternary
+          :loading="fetching"
+          :data-testid="`fetch-models-${modality}`"
+          @click="emit('fetchModels', modality)"
+        >
+          <template #icon><RefreshCw :size="12" /></template>
+          {{ t('modelManager.providerModels.fetchModels') }}
+        </NButton>
+
+        <NSwitch
+          v-if="!(modality === 'video' && isExtension)"
+          size="small"
+          :value="Boolean(capability?.enabled)"
+          :data-testid="`toggle-modality-${modality}`"
+          @update:value="(val) => emit('toggle', modality, val)"
+        />
+      </div>
+    </div>
+
+    <NAlert v-if="modality === 'video' && isExtension" type="info" :show-icon="true" class="modality-alert">
       {{ t('modelManager.providerModels.extensionVideoReadonly') }}
     </NAlert>
 
-    <div v-else-if="capability" class="modality-body">
-      <div v-if="effectiveEndpoint.baseURL" class="effective-endpoint-line">
-        {{ t('modelManager.providerModels.effectiveEndpoint', { url: effectiveEndpoint.baseURL }) }}
+    <div v-else-if="capability" class="modality-content">
+      <div v-if="effectiveEndpoint.baseURL" class="endpoint-readout">
+        <span class="endpoint-readout-label">{{ t('modelManager.providerModels.effectiveEndpointShort') }}</span>
+        <code class="endpoint-readout-url">{{ effectiveEndpoint.baseURL }}</code>
       </div>
 
       <NAlert
-        v-if="probeResult"
-        :type="probeResult.ok ? 'success' : 'error'"
-        size="small"
-        closable
+        v-if="localApiKeyRequired && modality === 'text'"
+        type="warning"
+        :show-icon="true"
+        class="modality-alert"
       >
-        <template v-if="probeResult.ok">
-          {{ t('modelManager.providerModels.probeSuccess', { ms: probeResult.latencyMs }) }}
-        </template>
-        <template v-else>
-          {{ t('modelManager.providerModels.probeFailed', { error: probeResult.error || probeResult.errorCode || 'Unknown error' }) }}
-        </template>
+        {{ localApiKeyNotice }}
       </NAlert>
 
-      <div class="modality-models-section">
-        <div class="modality-models-header">
-          <span class="modality-sub-label">{{ t('modelManager.providerModels.modelsHeading') }}</span>
-          <NButton
-            v-if="canFetchDynamic"
-            size="tiny"
-            quaternary
-            :loading="fetching"
-            @click="emit('fetchModels', modality)"
-          >
-            <template #icon><RefreshCw :size="12" /></template>
-            {{ t('modelManager.providerModels.fetchModels') }}
-          </NButton>
-        </div>
-
-        <div v-if="capability.models.length > 0" class="model-entry-list">
-          <div
-            v-for="(entry, idx) in capability.models"
-            :key="entry.legacyConfigId"
-            class="model-entry-row"
-          >
-            <div class="model-entry-main">
-              <div class="model-entry-top">
-                <NSwitch
-                  size="small"
-                  :value="entry.enabled"
-                  @update:value="(val) => updateEntry(idx, { enabled: val })"
-                />
-                <span class="model-entry-id">{{ entry.modelId }}</span>
-                <NTag
-                  v-if="capability.defaultModelId === entry.modelId"
-                  size="tiny"
-                  type="primary"
-                  :bordered="false"
-                >
-                  {{ t('modelManager.providerModels.defaultTag') }}
-                </NTag>
-              </div>
-              <div v-if="modality === 'video'" class="model-entry-video-extra">
-                <NInput
-                  size="tiny"
-                  :value="entry.customModel || ''"
-                  :placeholder="t('modelManager.providerModels.customWireModelPlaceholder')"
-                  @update:value="(val) => updateEntry(idx, { customModel: val.trim() || undefined })"
-                />
-              </div>
-            </div>
-            <div class="model-entry-actions">
-              <NButton
-                v-if="capability.defaultModelId !== entry.modelId"
-                size="tiny"
-                quaternary
-                @click="setDefaultModel(entry.modelId)"
-              >
-                {{ t('modelManager.providerModels.setDefault') }}
-              </NButton>
-              <NButton
-                size="tiny"
-                quaternary
-                :loading="probing"
-                @click="emit('probe', modality, entry.modelId)"
-              >
-                {{ t('modelManager.providerModels.testModality') }}
-              </NButton>
-              <NButton
-                v-if="!isSubscription"
-                size="tiny"
-                quaternary
-                type="error"
-                @click="removeEntry(idx)"
-              >
-                <template #icon><Trash2 :size="12" /></template>
-              </NButton>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="!isSubscription" class="add-model-row">
-          <NSelect
-            v-if="combinedModelOptions.length > 0"
-            v-model:value="newModelInput"
-            size="small"
-            filterable
-            tag
-            clearable
-            :options="combinedModelOptions"
-            :placeholder="t('modelManager.providerModels.addModelPlaceholder')"
-          />
-          <NInput
-            v-else
-            v-model:value="newModelInput"
-            size="small"
-            :placeholder="t('modelManager.providerModels.addModelPlaceholder')"
-            @keyup.enter="handleAddModel"
-          />
-          <NButton size="small" secondary type="primary" :disabled="!newModelInput?.trim()" @click="handleAddModel">
-            <template #icon><Plus :size="14" /></template>
-            {{ t('modelManager.providerModels.addModelButton') }}
-          </NButton>
-        </div>
-      </div>
-
-      <NCollapse v-if="!isSubscription && connection.authKind !== 'browser-builtin'" class="override-collapse">
-        <NCollapseItem :title="t('modelManager.providerModels.modalityOverride')" name="override">
-          <div class="override-fields">
+      <div
+        v-if="(showOverride || hasActiveOverride) && !isSubscription && connection.authKind !== 'browser-builtin'"
+        class="override-panel"
+        :data-testid="`override-panel-${modality}`"
+      >
+        <div class="override-panel-grid">
+          <div class="override-field">
+            <label class="override-field-label">{{ t('modelManager.providerModels.overrideBaseUrlLabel') }}</label>
             <NInput
               size="small"
               :value="capability.override?.baseURL || ''"
               :placeholder="t('modelManager.providerModels.overrideBaseUrlPlaceholder')"
               @update:value="(val) => updateOverride('baseURL', val)"
             />
+          </div>
+          <div class="override-field">
+            <label class="override-field-label">{{ t('modelManager.providerModels.overrideApiKeyLabel') }}</label>
             <NInput
               size="small"
               type="password"
@@ -173,8 +97,10 @@
               :placeholder="t('modelManager.providerModels.overrideApiKeyPlaceholder')"
               @update:value="(val) => updateOverride('apiKey', val)"
             />
+          </div>
+          <div v-if="modality === 'text' && spec.supportsRequestStyle" class="override-field">
+            <label class="override-field-label">{{ t('modelManager.providerModels.requestStyleLabel') }}</label>
             <NSelect
-              v-if="modality === 'text' && spec.supportsRequestStyle"
               size="small"
               clearable
               :value="capability.override?.requestStyle || capability.meta?.requestStyle || null"
@@ -183,27 +109,95 @@
               @update:value="(val) => updateOverride('requestStyle', val || undefined)"
             />
           </div>
-        </NCollapseItem>
-      </NCollapse>
+        </div>
+      </div>
+
+      <div v-if="capability.models.length > 0" class="model-table">
+        <ModalityModelRow
+          v-for="(entry, idx) in capability.models"
+          :key="entry.legacyConfigId"
+          :modality="modality"
+          :adapter-id="capability.adapterId"
+          :entry="entry"
+          :is-default="capability.defaultModelId === entry.modelId"
+          :is-subscription="isSubscription"
+          :probing="Boolean(modelProbing[`${modality}:${entry.legacyConfigId}`])"
+          :probe-disabled="probeDisabled"
+          :probe-result="modelProbeResults[`${modality}:${entry.legacyConfigId}`]"
+          :capability-badges="getCapabilityBadges(modality, capability.adapterId, entry)"
+          :parameter-definitions="getParameterDefinitions(modality, capability.adapterId, entry)"
+          @update="(patch) => updateEntry(idx, patch)"
+          @set-default="setDefaultModel(entry.modelId)"
+          @remove="removeEntry(idx)"
+          @probe="emit('probeModel', modality, entry)"
+        />
+      </div>
+      <div v-else class="model-table-empty">
+        {{ t('modelManager.providerModels.noModelsInModality') }}
+      </div>
+
+      <div v-if="!isSubscription" class="add-model-bar">
+        <NSelect
+          v-if="combinedModelOptions.length > 0"
+          v-model:value="newModelInput"
+          size="small"
+          filterable
+          tag
+          clearable
+          class="add-model-input"
+          :options="combinedModelOptions"
+          :placeholder="t('modelManager.providerModels.addModelPlaceholder')"
+        />
+        <NInput
+          v-else
+          v-model:value="newModelInput"
+          size="small"
+          class="add-model-input"
+          :placeholder="t('modelManager.providerModels.addModelPlaceholder')"
+          @keyup.enter="handleAddModel"
+        />
+        <NButton
+          size="small"
+          secondary
+          :disabled="!newModelInput?.trim()"
+          :data-testid="`add-model-btn-${modality}`"
+          @click="handleAddModel"
+        >
+          <template #icon><Plus :size="14" /></template>
+          {{ t('modelManager.providerModels.addModelButton') }}
+        </NButton>
+      </div>
     </div>
-  </NCard>
+
+    <div v-else class="modality-disabled-state">
+      <span>{{ t('modelManager.providerModels.modalityNotEnabled') }}</span>
+      <NButton size="tiny" secondary @click="emit('toggle', modality, true)">
+        {{ t('modelManager.providerModels.enableModalityAction') }}
+      </NButton>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Film, Image as ImageIcon, MessageSquare, Plus, RefreshCw, Trash2 } from '@lucide/vue'
-import { NAlert, NButton, NCard, NCollapse, NCollapseItem, NInput, NSelect, NSwitch, NTag, type SelectOption } from 'naive-ui'
+import { Film, Image as ImageIcon, MessageSquare, Plus, RefreshCw, Settings2 } from '@lucide/vue'
+import { NAlert, NButton, NInput, NSelect, NSwitch, NTag, type SelectOption } from 'naive-ui'
 import {
+  VIDEO_PROVIDERS,
+  getEnvVar,
   getProviderFamilySpec,
+  isOfficialVideoBaseURL,
   resolveEffectiveEndpoint,
   type EnabledModelEntry,
+  type ImageParameterDefinition,
   type ModalityCapability,
-  type ModalityProbeStatus,
   type ModelModality,
+  type ParameterDefinition,
   type ProviderConnection,
   type RequestStyle,
 } from '@prompt-optimizer/core'
+import ModalityModelRow, { type ModelCapabilityBadge, type ModelRowProbeResult } from './ModalityModelRow.vue'
 import type { ModelOptionItem } from './useProviderConnectionManager'
 
 const props = defineProps<{
@@ -213,8 +207,20 @@ const props = defineProps<{
   staticOptions: ModelOptionItem[]
   dynamicOptions: ModelOptionItem[]
   fetching: boolean
-  probing: boolean
-  probeResult?: ModalityProbeStatus
+  localApiKeyRequired: boolean
+  modelProbing: Record<string, boolean>
+  modelProbeResults: Record<string, ModelRowProbeResult>
+  probeDisabled?: boolean
+  getParameterDefinitions: (
+    modality: ModelModality,
+    adapterId: string,
+    entry: EnabledModelEntry,
+  ) => readonly (ParameterDefinition | ImageParameterDefinition)[]
+  getCapabilityBadges: (
+    modality: ModelModality,
+    adapterId: string,
+    entry: EnabledModelEntry,
+  ) => ModelCapabilityBadge[]
   isExtension: boolean
 }>()
 
@@ -223,11 +229,20 @@ const emit = defineEmits<{
   (e: 'updateCapability', modality: ModelModality, next: ModalityCapability): void
   (e: 'addModel', modality: ModelModality, modelId: string): void
   (e: 'fetchModels', modality: ModelModality): void
-  (e: 'probe', modality: ModelModality, modelId?: string): void
+  (e: 'probeModel', modality: ModelModality, entry: EnabledModelEntry): void
 }>()
 
 const { t } = useI18n()
 const newModelInput = ref<string | null>(null)
+const showOverride = ref(false)
+
+watch(
+  () => `${props.connection.id}:${props.modality}`,
+  () => {
+    showOverride.value = false
+    newModelInput.value = null
+  },
+)
 
 const spec = computed(() => getProviderFamilySpec(props.connection.familyId))
 const isSubscription = computed(() => props.connection.authKind === 'oauth-subscription')
@@ -250,6 +265,34 @@ const enabledModelCount = computed(() =>
 
 const effectiveEndpoint = computed(() => resolveEffectiveEndpoint(props.connection, props.modality))
 
+const hasActiveOverride = computed(() => {
+  const ov = props.capability?.override
+  return Boolean(ov && (ov.baseURL || ov.apiKey || ov.requestStyle))
+})
+
+const videoKeySource = computed<'saved' | 'environment' | 'none'>(() => {
+  if (props.modality !== 'video' || !props.capability) return 'none'
+  if (effectiveEndpoint.value.apiKey?.trim()) return 'saved'
+  const adapterId = props.capability.adapterId as keyof typeof VIDEO_PROVIDERS
+  const provider = VIDEO_PROVIDERS[adapterId]
+  if (provider && isOfficialVideoBaseURL(adapterId, effectiveEndpoint.value.baseURL)) {
+    const hasEnv = provider.envKeys.some((key) => Boolean(getEnvVar(key)))
+    if (hasEnv) return 'environment'
+  }
+  return 'none'
+})
+
+const localApiKeyNotice = computed(() => {
+  const kind = props.capability?.meta?.localServiceKind
+  if (props.connection.familyId === 'magpie' || kind === 'magpie') {
+    return t('localDiscovery.magpieApiKeyHint')
+  }
+  if (kind === 'cliproxyapi') {
+    return t('localDiscovery.cliproxyapiApiKeyHint')
+  }
+  return t('localDiscovery.apiKeyHint', { name: props.connection.name || spec.value.name })
+})
+
 const canFetchDynamic = computed(() =>
   !isSubscription.value && Boolean(spec.value.supportsDynamicModels?.[props.modality]),
 )
@@ -266,14 +309,10 @@ const combinedModelOptions = computed<SelectOption[]>(() => {
   return merged
 })
 
-const requestStyleOptions = [
-  { label: 'Chat Completions (/chat/completions)', value: 'chat_completions' },
-  { label: 'Responses API (/responses)', value: 'responses' },
-]
-
-function handleToggleModality(enabled: boolean) {
-  emit('toggle', props.modality, enabled)
-}
+const requestStyleOptions = computed(() => [
+  { label: t('modelManager.connection.requestStyleOptions.chatCompletions'), value: 'chat_completions' },
+  { label: t('modelManager.connection.requestStyleOptions.responses'), value: 'responses' },
+])
 
 function updateEntry(index: number, patch: Partial<EnabledModelEntry>) {
   if (!props.capability) return
@@ -325,102 +364,132 @@ function updateOverride(field: 'baseURL' | 'apiKey' | 'requestStyle', value: str
 </script>
 
 <style scoped>
-.modality-card {
-  border-radius: var(--ui-radius-md);
-}
-.modality-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.modality-header-left,
-.modality-header-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.modality-title {
-  font-size: 13px;
-  font-weight: 600;
-}
-.modality-body {
+.modality-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.effective-endpoint-line {
+.modality-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.modality-bar-left,
+.modality-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modality-bar-icon {
+  color: var(--ui-text-2);
+}
+.modality-bar-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text-1);
+}
+.modality-count-pill {
   font-size: 11px;
-  color: var(--ui-text-muted);
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface-well);
+  color: var(--ui-text-2);
+}
+.override-active-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+  margin-left: 4px;
+}
+.modality-alert {
+  border-radius: var(--ui-radius-sm);
+}
+.modality-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.endpoint-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ui-text-3);
+  line-height: 1.4;
+}
+.endpoint-readout-label {
+  flex-shrink: 0;
+}
+.endpoint-readout-url {
+  font-family: var(--ui-font-mono);
+  color: var(--ui-text-2);
   word-break: break-all;
 }
-.modality-models-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.modality-models-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.modality-sub-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ui-text-secondary, var(--ui-text));
-}
-.model-entry-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.model-entry-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: var(--ui-radius-sm);
+.override-panel {
+  padding: 12px;
+  border-radius: var(--ui-radius-md);
   border: 1px solid var(--ui-border);
   background: var(--ui-surface-subtle);
 }
-.model-entry-main {
+.override-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.override-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.override-field-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-text-2);
+}
+.model-table {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  overflow: hidden;
+}
+.model-table-empty {
+  padding: 16px 12px;
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  font-size: 12px;
+  color: var(--ui-text-3);
+  text-align: center;
+}
+.add-model-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.add-model-input {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
-.model-entry-top {
+.modality-disabled-state {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.model-entry-id {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--ui-radius-md);
+  border: 1px dashed var(--ui-border);
+  background: var(--ui-surface-subtle);
   font-size: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--ui-text-2);
 }
-.model-entry-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-.add-model-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.override-collapse {
-  margin-top: 2px;
-}
-.override-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+@media (max-width: 640px) {
+  .override-panel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

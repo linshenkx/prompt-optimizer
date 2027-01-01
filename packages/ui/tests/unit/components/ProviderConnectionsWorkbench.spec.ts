@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { defineComponent, h, ref } from 'vue'
+import { NDialogProvider, NMessageProvider } from 'naive-ui'
 import ProviderConnectionsWorkbench from '../../../src/components/provider-models/ProviderConnectionsWorkbench.vue'
 import type { ProviderConnection } from '@prompt-optimizer/core'
 
@@ -77,7 +78,7 @@ function makeArkConnection(): ProviderConnection {
 }
 
 describe('ProviderConnectionsWorkbench', () => {
-  it('renders unified multi-modal connection editor and triggers pure-memory draft probes', async () => {
+  it('renders unified multi-modal connection editor, supports inline params & image test preview, and triggers draft probes', async () => {
     const conn = makeArkConnection()
     const saveConnection = vi.fn(async (c: ProviderConnection) => c)
     const testConnectionDraft = vi.fn(async () => ({
@@ -85,10 +86,18 @@ describe('ProviderConnectionsWorkbench', () => {
       probeMode: 'modality-fallback' as const,
       latencyMs: 42,
     }))
-    const testModalityDraft = vi.fn(async (_draft: ProviderConnection, modality: 'text' | 'image' | 'video') => ({
+    const testModalityDraft = vi.fn(async (_draft: ProviderConnection, modality: 'text' | 'image' | 'video', modelId?: string) => ({
       modality,
       ok: true,
       latencyMs: 31,
+      ...(modality === 'image'
+        ? {
+            imagePreview: {
+              images: [{ b64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', mimeType: 'image/png' }],
+              metadata: { providerId: 'seedream', modelId: modelId || 'doubao-seedream-5-5-261028', configId: 'image-seedream' },
+            },
+          }
+        : {}),
     }))
 
     const services = ref({
@@ -104,14 +113,42 @@ describe('ProviderConnectionsWorkbench', () => {
         testConnectionDraft,
         testModalityDraft,
       },
-      textAdapterRegistry: { getStaticModels: () => [] },
-      imageAdapterRegistry: { getStaticModels: () => [] },
+      textAdapterRegistry: {
+        getStaticModels: () => [],
+        getAdapter: () => ({ getModels: () => [], buildDefaultModel: (id: string) => ({ id, name: id, parameterDefinitions: [] }) }),
+      },
+      imageAdapterRegistry: {
+        getStaticModels: () => [{
+          id: 'doubao-seedream-5-5-261028',
+          name: 'Seedream 5.5',
+          capabilities: { text2image: true, image2image: true },
+          parameterDefinitions: [{ name: 'size', labelKey: 'params.size.label', type: 'string', allowedValues: ['1024x1024'] }],
+        }],
+        getAdapter: () => ({
+          getModels: () => [{
+            id: 'doubao-seedream-5-5-261028',
+            name: 'Seedream 5.5',
+            capabilities: { text2image: true, image2image: true },
+            parameterDefinitions: [{ name: 'size', labelKey: 'params.size.label', type: 'string', allowedValues: ['1024x1024'] }],
+          }],
+          buildDefaultModel: (id: string) => ({ id, name: id, parameterDefinitions: [] }),
+        }),
+      },
       llmService: { fetchModelList: vi.fn().mockResolvedValue([]) },
       imageService: { getDynamicModels: vi.fn().mockResolvedValue([]) },
     })
 
-    const wrapper = mount(ProviderConnectionsWorkbench, {
-      props: { active: true },
+    const Host = defineComponent({
+      render: () =>
+        h(NMessageProvider, null, {
+          default: () =>
+            h(NDialogProvider, null, {
+              default: () => h(ProviderConnectionsWorkbench, { active: true }),
+            }),
+        }),
+    })
+
+    const wrapper = mount(Host, {
       global: {
         provide: { services },
       },
@@ -121,16 +158,42 @@ describe('ProviderConnectionsWorkbench', () => {
 
     expect(wrapper.find('[data-testid="provider-connection-list"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="provider-connection-editor"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="modality-tab-image"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="modality-tab-video"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="modality-card-image"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="modality-card-video"]').exists()).toBe(true)
 
+    // Connection-level probe
     await wrapper.find('[data-testid="provider-test-connection"]').trigger('click')
     await flushPromises()
     expect(testConnectionDraft).toHaveBeenCalledTimes(1)
 
-    await wrapper.find('[data-testid="test-modality-video"]').trigger('click')
+    // Per-model image probe renders image test preview thumbnail
+    await wrapper.find('[data-testid="probe-model-image-doubao-seedream-5-5-261028"]').trigger('click')
     await flushPromises()
-    expect(testModalityDraft).toHaveBeenCalledWith(expect.objectContaining({ id: conn.id }), 'video', undefined)
+    expect(testModalityDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ id: conn.id }),
+      'image',
+      'doubao-seedream-5-5-261028',
+    )
+    expect(wrapper.find('.model-test-thumb').exists()).toBe(true)
+
+    // Inline advanced parameters expansion
+    await wrapper.find('[data-testid="params-model-image-doubao-seedream-5-5-261028"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="advanced-panel-image-doubao-seedream-5-5-261028"]').exists()).toBe(true)
+
+    // Switch to Video modality segment and probe video model
+    await wrapper.find('[data-testid="modality-tab-video"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="modality-card-video"]').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="probe-model-video-doubao-seedance-2-0-fast-260128"]').trigger('click')
+    await flushPromises()
+    expect(testModalityDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ id: conn.id }),
+      'video',
+      'doubao-seedance-2-0-fast-260128',
+    )
 
     // Edit connection name and save
     const nameInput = wrapper.find('[data-testid="provider-connection-name"] input')

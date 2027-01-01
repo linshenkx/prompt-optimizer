@@ -5,20 +5,25 @@ import {
   fetchLocalServiceModels,
   getAdapterIdForFamily,
   getProviderFamilySpec,
+  getVideoModelSpec,
   listVideoModelPresets,
   resolveEffectiveEndpoint,
+  resolveTextModelParameterDefinitions,
   type ConnectionProbeResult,
   type EnabledModelEntry,
+  type ImageParameterDefinition,
   type LocalServiceResult,
   type ModalityCapability,
   type ModalityProbeStatus,
   type ModelModality,
+  type ParameterDefinition,
   type ProviderConnection,
   type ProviderFamilyId,
 } from '@prompt-optimizer/core'
 import type { AppServices } from '../../types/services'
 import { isVideoExtension } from '../../stores/session/useVideoCreateSession'
 import { discoverChromeBuiltIn, normalizeLocalServiceAddress } from '../../utils/local-model-discovery'
+import type { ModelCapabilityBadge, ModelRowProbeResult } from './ModalityModelRow.vue'
 
 export interface ModelOptionItem {
   value: string
@@ -42,7 +47,7 @@ export function notifyAllModelWorkspacesUpdated() {
   }
 }
 
-function generateLegacyId(modality: ModelModality, adapterId: string): string {
+export function generateLegacyId(modality: ModelModality, adapterId: string): string {
   const clean = adapterId.replace(/[^a-z0-9]/gi, '_')
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
   if (modality === 'text') return `text_${clean}_${suffix}`
@@ -59,10 +64,11 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
   const saving = ref(false)
   const probingConnection = ref(false)
   const connectionProbeResult = ref<ConnectionProbeResult | null>(null)
-  const modalityProbing = ref<Record<ModelModality, boolean>>({ text: false, image: false, video: false })
-  const modalityProbeResults = ref<Partial<Record<ModelModality, ModalityProbeStatus>>>({})
+  const modelProbing = ref<Record<string, boolean>>({})
+  const modelProbeResults = ref<Record<string, ModelRowProbeResult>>({})
   const fetchedModels = ref<Partial<Record<ModelModality, ModelOptionItem[]>>>({})
   const fetchingModality = ref<Record<ModelModality, boolean>>({ text: false, image: false, video: false })
+  const localApiKeyRequired = ref(false)
   const discoveredServices = ref<LocalServiceResult[]>([])
   const isDiscovering = ref(false)
   const isExtension = isVideoExtension()
@@ -76,10 +82,12 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     connections.value.find((c) => c.id === selectedId.value) ?? null,
   )
 
-  function clearProbeState() {
+  function clearTransientState() {
     connectionProbeResult.value = null
-    modalityProbeResults.value = {}
+    modelProbeResults.value = {}
+    modelProbing.value = {}
     fetchedModels.value = {}
+    localApiKeyRequired.value = false
   }
 
   async function loadConnections() {
@@ -95,20 +103,29 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
           draft.value = clonePlain(refreshed)
           originalSnapshot.value = JSON.stringify(refreshed)
         } else if (!refreshed && !isDirty.value) {
-          selectedId.value = connections.value[0]?.id ?? null
-          selectConnection(selectedId.value)
+          const next = connections.value.find((c) => !isUntouchedChromePlaceholder(c)) ?? connections.value[0]
+          selectConnection(next?.id ?? null)
         }
       } else if (connections.value.length > 0 && !draft.value) {
-        selectConnection(connections.value[0].id)
+        const firstVisible = connections.value.find((c) => !isUntouchedChromePlaceholder(c)) ?? connections.value[0]
+        if (firstVisible) selectConnection(firstVisible.id)
       }
     } finally {
       loading.value = false
     }
   }
 
+  function isUntouchedChromePlaceholder(conn: ProviderConnection): boolean {
+    return (
+      conn.familyId === 'chrome-built-in' &&
+      !conn.enabled &&
+      !conn.activationState?.userConfigured
+    )
+  }
+
   function selectConnection(id: string | null) {
     selectedId.value = id
-    clearProbeState()
+    clearTransientState()
     if (!id) {
       draft.value = null
       originalSnapshot.value = ''
@@ -159,7 +176,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
           })
         }
       } catch {
-        // Dynamic-only provider (e.g. ollama / magpie)
+        // Dynamic-only provider
       }
     } else if (modality === 'image' && services?.imageAdapterRegistry) {
       try {
@@ -205,6 +222,17 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
       preferredModality?: ModelModality
     },
   ) {
+    if (familyId === 'chrome-built-in') {
+      const existing = connections.value.find((c) => c.familyId === 'chrome-built-in')
+      if (existing) {
+        selectConnection(existing.id)
+        if (draft.value) {
+          draft.value.activationState = { ...draft.value.activationState, userConfigured: true }
+        }
+        return
+      }
+    }
+
     const spec = getProviderFamilySpec(familyId)
     const now = Date.now()
     const suffix = `${now}_${Math.random().toString(36).slice(2, 6)}`
@@ -215,7 +243,6 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     const capabilities: ProviderConnection['capabilities'] = {}
     for (const modality of spec.supportedModalities) {
       if (modality === 'video' && isExtension) continue
-      // For generic openai-compatible / local-gateway, default to text only unless image requested
       if (
         (familyId === 'openai-compatible' || familyId === 'local-gateway') &&
         modality === 'image' &&
@@ -254,10 +281,14 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     selectedId.value = id
     draft.value = nextDraft
     originalSnapshot.value = ''
-    clearProbeState()
+    clearTransientState()
   }
 
   function startFromLocalService(service: LocalServiceResult) {
+    if (service.baseURL === 'chrome-built-in://local') {
+      startNewConnection('chrome-built-in')
+      return
+    }
     if (service.kind === 'ollama') {
       startNewConnection('ollama', { name: service.name || 'Ollama', baseURL: service.baseURL, localServiceKind: 'ollama' })
       return
@@ -284,10 +315,10 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
       draft.value = clonePlain(existing)
       originalSnapshot.value = JSON.stringify(existing)
     } else {
-      selectedId.value = connections.value[0]?.id ?? null
-      selectConnection(selectedId.value)
+      const first = connections.value.find((c) => !isUntouchedChromePlaceholder(c)) ?? connections.value[0]
+      selectConnection(first?.id ?? null)
     }
-    clearProbeState()
+    clearTransientState()
   }
 
   async function saveDraft(): Promise<ProviderConnection | null> {
@@ -295,7 +326,12 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     if (!mgr || !draft.value) return null
     saving.value = true
     try {
-      const saved = await mgr.saveConnection(clonePlain(draft.value))
+      const payload = clonePlain(draft.value)
+      payload.activationState = {
+        ...payload.activationState,
+        userConfigured: true,
+      }
+      const saved = await mgr.saveConnection(payload)
       await loadConnections()
       selectConnection(saved.id)
       notifyAllModelWorkspacesUpdated()
@@ -303,14 +339,6 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     } finally {
       saving.value = false
     }
-  }
-
-  async function toggleConnectionEnabled(id: string, enabled: boolean) {
-    const mgr = servicesRef.value?.providerConnectionManager
-    if (!mgr) return
-    await mgr.setConnectionEnabled(id, enabled)
-    await loadConnections()
-    notifyAllModelWorkspacesUpdated()
   }
 
   async function cloneSelected(): Promise<ProviderConnection | null> {
@@ -336,6 +364,14 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     return true
   }
 
+  async function toggleConnectionEnabled(id: string, enabled: boolean): Promise<void> {
+    const mgr = servicesRef.value?.providerConnectionManager
+    if (!mgr) return
+    await mgr.setConnectionEnabled(id, enabled)
+    await loadConnections()
+    notifyAllModelWorkspacesUpdated()
+  }
+
   async function probeDraftConnection(): Promise<ConnectionProbeResult | null> {
     const probe = servicesRef.value?.connectionProbeService
     if (!probe || !draft.value) return null
@@ -349,17 +385,117 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     }
   }
 
-  async function probeDraftModality(modality: ModelModality, modelId?: string): Promise<ModalityProbeStatus | null> {
+  function resolveImageTestType(adapterId: string, modelId: string, entry?: EnabledModelEntry): 'text2image' | 'image2image' {
+    const snapshotCaps = (entry?.modelMetaSnapshot as { capabilities?: { text2image?: boolean; image2image?: boolean } } | undefined)?.capabilities
+    let caps = snapshotCaps
+    if (!caps && servicesRef.value?.imageAdapterRegistry) {
+      try {
+        caps = servicesRef.value.imageAdapterRegistry.getStaticModels(adapterId).find((m) => m.id === modelId)?.capabilities
+      } catch {
+        // ignore
+      }
+    }
+    if (caps && !caps.text2image && caps.image2image) return 'image2image'
+    return 'text2image'
+  }
+
+  async function probeDraftModel(modality: ModelModality, entry: EnabledModelEntry): Promise<ModelRowProbeResult | null> {
     const probe = servicesRef.value?.connectionProbeService
     if (!probe || !draft.value) return null
-    modalityProbing.value[modality] = true
+    const probeKey = `${modality}:${entry.legacyConfigId}`
+    modelProbing.value = { ...modelProbing.value, [probeKey]: true }
     try {
-      const result = await probe.testModalityDraft(clonePlain(draft.value), modality, modelId)
-      modalityProbeResults.value = { ...modalityProbeResults.value, [modality]: result }
-      return result
+      const result: ModalityProbeStatus = await probe.testModalityDraft(clonePlain(draft.value), modality, entry.modelId)
+      const cap = draft.value.capabilities[modality]
+      const enriched: ModelRowProbeResult = {
+        ...result,
+        ...(modality === 'image' && cap ? { testType: resolveImageTestType(cap.adapterId, entry.modelId, entry) } : {}),
+      }
+      modelProbeResults.value = { ...modelProbeResults.value, [probeKey]: enriched }
+      return enriched
     } finally {
-      modalityProbing.value[modality] = false
+      modelProbing.value = { ...modelProbing.value, [probeKey]: false }
     }
+  }
+
+  function resolveModelParameterDefinitions(
+    modality: ModelModality,
+    adapterId: string,
+    entry: EnabledModelEntry,
+  ): readonly (ParameterDefinition | ImageParameterDefinition)[] {
+    const services = servicesRef.value
+    if (modality === 'text' && services?.textAdapterRegistry && draft.value) {
+      try {
+        const endpoint = resolveEffectiveEndpoint(draft.value, 'text')
+        const adapter = services.textAdapterRegistry.getAdapter(adapterId)
+        const staticModel = adapter.getModels().find((m) => m.id === entry.modelId)
+        const modelMeta = staticModel ?? adapter.buildDefaultModel(entry.modelId)
+        return resolveTextModelParameterDefinitions({
+          providerId: adapterId,
+          modelId: entry.modelId,
+          connectionConfig: {
+            apiKey: endpoint.apiKey,
+            baseURL: endpoint.baseURL,
+          },
+          savedDefinitions: modelMeta.parameterDefinitions ?? [],
+          registry: services.textAdapterRegistry,
+        })
+      } catch {
+        return []
+      }
+    }
+    if (modality === 'image' && services?.imageAdapterRegistry) {
+      try {
+        const adapter = services.imageAdapterRegistry.getAdapter(adapterId)
+        const staticModel = adapter.getModels().find((m) => m.id === entry.modelId)
+        return (staticModel ?? adapter.buildDefaultModel(entry.modelId)).parameterDefinitions ?? []
+      } catch {
+        return []
+      }
+    }
+    return []
+  }
+
+  function resolveModelCapabilityBadges(
+    modality: ModelModality,
+    adapterId: string,
+    entry: EnabledModelEntry,
+    t: (key: string, params?: Record<string, unknown>) => string,
+  ): ModelCapabilityBadge[] {
+    const badges: ModelCapabilityBadge[] = []
+    const services = servicesRef.value
+
+    if (modality === 'text' && services?.textAdapterRegistry) {
+      try {
+        const model = services.textAdapterRegistry.getStaticModels(adapterId).find((m) => m.id === entry.modelId)
+        const caps = model?.capabilities ?? (entry.modelMetaSnapshot as { capabilities?: { supportsTools?: boolean; supportsReasoning?: boolean } } | undefined)?.capabilities
+        if (caps?.supportsTools) badges.push({ label: t('modelManager.capabilities.tools'), type: 'success' })
+        if (caps?.supportsReasoning) badges.push({ label: t('modelManager.capabilities.reasoning'), type: 'warning' })
+      } catch {
+        // ignore
+      }
+    } else if (modality === 'image' && services?.imageAdapterRegistry) {
+      try {
+        const model = services.imageAdapterRegistry.getStaticModels(adapterId).find((m) => m.id === entry.modelId)
+        const caps = (model?.capabilities ?? (entry.modelMetaSnapshot as { capabilities?: Record<string, boolean> } | undefined)?.capabilities) as Record<string, boolean> | undefined
+        if (caps?.text2image) badges.push({ label: t('image.capability.text2image'), type: 'success' })
+        if (caps?.image2image) badges.push({ label: t('image.capability.image2image'), type: 'info' })
+        if (caps?.highResolution) badges.push({ label: t('image.capability.highResolution'), type: 'primary' })
+      } catch {
+        // ignore
+      }
+    } else if (modality === 'video') {
+      const spec = getVideoModelSpec(entry.modelId, adapterId as keyof typeof VIDEO_PROVIDERS)
+      if (spec) {
+        const caps = spec.capabilities
+        if (caps.text2video) badges.push({ label: t('video.textMode'), type: 'default' })
+        if (caps.firstFrame) badges.push({ label: t(caps.firstLastFrame ? 'video.frameMode' : 'video.roles.first_frame'), type: 'default' })
+        if (caps.maxReferenceImages > 0) badges.push({ label: t('video.referenceBadge', { n: caps.maxReferenceImages }), type: 'info' })
+        if (caps.supportsCancel) badges.push({ label: t('video.cancel'), type: 'default' })
+      }
+    }
+
+    return badges
   }
 
   function getStaticModelOptions(modality: ModelModality): ModelOptionItem[] {
@@ -383,8 +519,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
       }
     }
     if (modality === 'video') {
-      const presets = listVideoModelPresets(adapterId as keyof typeof VIDEO_PROVIDERS)
-      return presets.map((p) => ({ value: p.id, label: p.name }))
+      return listVideoModelPresets(adapterId as keyof typeof VIDEO_PROVIDERS).map((p) => ({ value: p.id, label: p.name }))
     }
     return []
   }
@@ -396,6 +531,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     if (!cap || !services) return []
 
     fetchingModality.value[modality] = true
+    localApiKeyRequired.value = false
     try {
       const endpoint = resolveEffectiveEndpoint(draft.value, modality)
       let options: ModelOptionItem[] = []
@@ -408,10 +544,17 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
         ) {
           const kind = cap.meta?.localServiceKind ?? (draft.value.familyId === 'ollama' ? 'ollama' : draft.value.familyId === 'magpie' ? 'magpie' : 'litellm')
           const localApi = (window as any)?.electronAPI?.localServices
-          const list = localApi?.fetchModels
-            ? await localApi.fetchModels({ kind, baseURL: endpoint.baseURL, apiKey: endpoint.apiKey || undefined })
-            : await fetchLocalServiceModels({ kind, baseURL: endpoint.baseURL, apiKey: endpoint.apiKey || undefined })
-          options = list.map((m: { id: string; name?: string }) => ({ value: m.id, label: m.name || m.id }))
+          try {
+            const list = localApi?.fetchModels
+              ? await localApi.fetchModels({ kind, baseURL: endpoint.baseURL, apiKey: endpoint.apiKey || undefined })
+              : await fetchLocalServiceModels({ kind, baseURL: endpoint.baseURL, apiKey: endpoint.apiKey || undefined })
+            options = list.map((m: { id: string; name?: string }) => ({ value: m.id, label: m.name || m.id }))
+          } catch (err) {
+            if (String((err as Error)?.message || err).includes('401')) {
+              localApiKeyRequired.value = true
+            }
+            throw err
+          }
         } else {
           const list = await services.llmService.fetchModelList(cap.adapterId, {
             providerId: cap.adapterId,
@@ -459,9 +602,10 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
         }
       }
       if (chromeRes.status === 'fulfilled' && chromeRes.value) {
-        // Keep Chrome Built-in discoverable when not already configured
-        const hasChrome = connections.value.some((c) => c.familyId === 'chrome-built-in')
-        if (!hasChrome) {
+        const hasConfiguredChrome = connections.value.some(
+          (c) => c.familyId === 'chrome-built-in' && !isUntouchedChromePlaceholder(c),
+        )
+        if (!hasConfiguredChrome) {
           found.push({
             kind: 'ollama',
             name: 'Chrome Built-in AI',
@@ -472,7 +616,6 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
         }
       }
 
-      // Deduplicate against already-configured local connections
       const configuredAddresses = new Set<string>()
       for (const conn of connections.value) {
         if (conn.familyId === 'ollama' || conn.familyId === 'magpie' || conn.familyId === 'local-gateway') {
@@ -500,13 +643,15 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     saving,
     probingConnection,
     connectionProbeResult,
-    modalityProbing,
-    modalityProbeResults,
+    modelProbing,
+    modelProbeResults,
     fetchedModels,
     fetchingModality,
+    localApiKeyRequired,
     discoveredServices,
     isDiscovering,
     isExtension,
+    isUntouchedChromePlaceholder,
     loadConnections,
     selectConnection,
     selectByLegacyId,
@@ -515,11 +660,13 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     startFromLocalService,
     discardDraft,
     saveDraft,
-    toggleConnectionEnabled,
     cloneSelected,
     deleteSelected,
+    toggleConnectionEnabled,
     probeDraftConnection,
-    probeDraftModality,
+    probeDraftModel,
+    resolveModelParameterDefinitions,
+    resolveModelCapabilityBadges,
     getStaticModelOptions,
     fetchDynamicModels,
     scanLocalServices,

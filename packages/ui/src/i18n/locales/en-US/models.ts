@@ -387,7 +387,25 @@ const messages = {
       "saveSuccess": "Provider connection saved",
       "deleteSuccess": "Provider connection deleted",
       "cloneSuccess": "Provider connection duplicated",
-      "savedLegacyHint": "Legacy ID: {id}"
+      "savedLegacyHint": "Legacy ID: {id}",
+      "testModelAction": "Test",
+      "paramsAction": "Params",
+      "overrideAction": "Override",
+      "effectiveEndpointShort": "Endpoint:",
+      "overrideBaseUrlLabel": "Modality Base URL",
+      "overrideApiKeyLabel": "Modality API Key",
+      "noModelsInModality": "No models added for this modality yet.",
+      "modalityNotEnabled": "This modality is currently disabled for this provider.",
+      "enableModalityAction": "Enable Modality",
+      "probeModelsShort": "{count} models · {ms}ms",
+      "probeOkShort": "OK · {ms}ms",
+      "invalidHeadersHint": "Fix invalid custom headers before saving",
+      "savedStateHint": "All changes saved",
+      "pickerSearchPlaceholder": "Search provider name...",
+      "pickerFilterLocal": "Local & Custom",
+      "unsavedChangesTitle": "Unsaved changes",
+      "unsavedChangesConfirm": "You have unsaved changes on this provider connection. Discard them and continue?",
+      "keepEditing": "Keep Editing"
     }
   },
   "functionModel": {

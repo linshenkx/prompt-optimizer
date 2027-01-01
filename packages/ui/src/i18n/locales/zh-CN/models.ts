@@ -388,7 +388,25 @@ const messages = {
       "saveSuccess": "服务商连接已保存",
       "deleteSuccess": "服务商连接已删除",
       "cloneSuccess": "服务商连接已复制",
-      "savedLegacyHint": "兼容 ID：{id}"
+      "savedLegacyHint": "兼容 ID：{id}",
+      "testModelAction": "实测",
+      "paramsAction": "参数",
+      "overrideAction": "端点覆写",
+      "effectiveEndpointShort": "实际端点：",
+      "overrideBaseUrlLabel": "单模态接口地址",
+      "overrideApiKeyLabel": "单模态 API Key",
+      "noModelsInModality": "当前模态下尚未添加模型。",
+      "modalityNotEnabled": "当前服务商尚未开启此模态能力。",
+      "enableModalityAction": "启用此模态",
+      "probeModelsShort": "{count} 个模型 · {ms}ms",
+      "probeOkShort": "连通 · {ms}ms",
+      "invalidHeadersHint": "请先修正无效的自定义请求头后再保存",
+      "savedStateHint": "已保存",
+      "pickerSearchPlaceholder": "搜索服务商名称...",
+      "pickerFilterLocal": "本机与自定义",
+      "unsavedChangesTitle": "有未保存的更改",
+      "unsavedChangesConfirm": "当前服务商连接有未保存的更改，是否放弃并继续？",
+      "keepEditing": "继续编辑"
     }
   },
   "functionModel": {

@@ -4,11 +4,11 @@
       :show="show"
       :title="t('modelManager.title')"
       compact-class="model-manager--compact"
-      :compact-style="{ width: '90vw', maxWidth: '1200px', maxHeight: '90vh' }"
-      compact-content-style="padding: 0; display: flex; flex-direction: column; height: min(75vh, 800px); overflow: hidden;"
+      :compact-style="{ width: '92vw', maxWidth: '1200px', maxHeight: '90vh' }"
+      compact-content-style="padding: 0; display: flex; flex-direction: column; height: min(78vh, 820px); overflow: hidden;"
       body-padding="none"
       auto-focus
-      @update:show="(value) => !value && close()"
+      @update:show="(value) => !value && requestClose()"
     >
       <template #header-extra>
         <DocHelpButton
@@ -18,9 +18,18 @@
           style="margin-right: 8px"
         />
         <NButton
+          v-if="hasDesktopSubscription && !subscriptionConnected && activeTab === 'providers'"
+          :size="isCompact ? 'medium' : 'small'"
+          style="margin-right: 8px"
+          data-testid="chatgpt-subscription-connect"
+          @click="workbenchRef?.openSubscription()"
+        >
+          {{ t('chatgptSubscription.connect') }}
+        </NButton>
+        <NButton
           v-if="hasDesktopNetwork"
           :size="isCompact ? 'medium' : 'small'"
-          style="margin-right: 12px"
+          style="margin-right: 10px"
           data-testid="network-settings-open"
           @click="showNetworkSettings = true"
         >
@@ -42,37 +51,32 @@
       </template>
 
       <div class="model-manager-content" data-testid="model-manager-dialog">
-        <NTabs
-          v-model:value="activeTab"
-          data-testid="model-manager-tabs"
-          type="segment"
-          size="small"
-          animated
-          class="model-manager-tabs"
-          :class="{ 'model-manager-tabs--desktop': !isCompact }"
-        >
-          <NTabPane
-            v-for="tab in modelTabs"
-            :key="tab.name"
-            :name="tab.name"
-            :tab="t(isCompact && tab.compactLabel ? tab.compactLabel : tab.label)"
-            :tab-props="{ 'aria-label': t(tab.label) }"
-          />
-        </NTabs>
+        <div class="model-manager-tabbar" :class="{ 'model-manager-tabbar--desktop': !isCompact }">
+          <NTabs
+            v-model:value="activeTab"
+            data-testid="model-manager-tabs"
+            type="segment"
+            size="small"
+            animated
+            class="model-manager-tabs"
+            :class="{ 'model-manager-tabs--desktop': !isCompact }"
+          >
+            <NTabPane
+              v-for="tab in modelTabs"
+              :key="tab.name"
+              :name="tab.name"
+              :tab="t(isCompact && tab.compactLabel ? tab.compactLabel : tab.label)"
+              :tab-props="{ 'aria-label': t(tab.label) }"
+            />
+          </NTabs>
+        </div>
 
         <div class="model-manager-panel">
-          <NCard
-            embedded
-            size="small"
-            :bordered="false"
+          <div
             class="model-manager-shell"
-            :class="{ 'model-manager-shell--desktop': !isCompact }"
-            :content-style="{
-              padding: activeTab === 'providers' ? '0' : (isCompact ? '0' : 'var(--ui-space-4)'),
-              display: 'flex',
-              flexDirection: 'column',
-              flex: '1 1 auto',
-              minHeight: '0',
+            :class="{
+              'model-manager-shell--desktop': !isCompact,
+              'model-manager-shell--function': activeTab === 'function',
             }"
           >
             <ProviderConnectionsWorkbench
@@ -80,11 +84,12 @@
               ref="workbenchRef"
               :active="show && activeTab === 'providers'"
               @models-updated="handleModelsUpdated"
+              @subscription-availability="(val) => { subscriptionConnected = val }"
             />
             <div v-show="activeTab === 'function'" class="model-manager-scroll-area">
               <FunctionModelManager ref="functionManagerRef" />
             </div>
-          </NCard>
+          </div>
         </div>
       </div>
       <ModelNetworkStatus />
@@ -98,7 +103,7 @@
 import { FilePlus2 as UiFilePlus2 } from '@lucide/vue'
 import { inject, nextTick, onMounted, onUnmounted, provide, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NTabs, NTabPane } from 'naive-ui'
+import { NButton, NTabs, NTabPane } from 'naive-ui'
 import ManagementModalShell from './common/ManagementModalShell.vue'
 import DocHelpButton from './common/DocHelpButton.vue'
 import ProviderConnectionsWorkbench from './provider-models/ProviderConnectionsWorkbench.vue'
@@ -132,6 +137,8 @@ const modelTabs: ReadonlyArray<{
 
 const activeTab = ref<'providers' | 'function'>('providers')
 const hasDesktopNetwork = typeof window !== 'undefined' && !!window.electronAPI?.network
+const hasDesktopSubscription = typeof window !== 'undefined' && !!window.electronAPI?.chatgptSubscription
+const subscriptionConnected = ref(false)
 const showNetworkSettings = ref(false)
 const workbenchRef = ref<InstanceType<typeof ProviderConnectionsWorkbench> | null>(null)
 const functionManagerRef = ref<InstanceType<typeof FunctionModelManager> | null>(null)
@@ -177,6 +184,14 @@ const close = () => {
   emit('close')
 }
 
+const requestClose = async () => {
+  if (workbenchRef.value?.confirmDiscardIfDirty) {
+    const ok = await workbenchRef.value.confirmDiscardIfDirty()
+    if (!ok) return
+  }
+  close()
+}
+
 const handleModelsUpdated = async (id?: string) => {
   emit('modelsUpdated', id)
   await functionManagerRef.value?.refresh?.()
@@ -208,9 +223,18 @@ if (typeof window !== 'undefined') {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
   min-height: 0;
   overflow: hidden;
+}
+
+.model-manager-tabbar {
+  flex: 0 0 auto;
+}
+
+.model-manager-tabbar--desktop {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--ui-divider);
+  background: var(--ui-surface);
 }
 
 .model-manager-tabs {
@@ -218,10 +242,8 @@ if (typeof window !== 'undefined') {
 }
 
 .model-manager-content :deep(.model-manager-tabs--desktop) {
-  align-self: flex-start;
   width: max-content;
   max-width: 100%;
-  margin: var(--ui-space-2) 0 0 var(--ui-space-4);
 }
 
 .model-manager-content :deep(.model-manager-tabs--desktop .n-tabs-tab) {
@@ -250,20 +272,15 @@ if (typeof window !== 'undefined') {
 
 .model-manager-shell {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
 }
 
-.model-manager-shell.model-manager-shell--desktop {
-  background: var(--ui-surface-subtle);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-lg);
-  box-shadow: none;
-}
-
-.model-manager-shell :deep(.n-card__content) {
-  min-height: 0;
+.model-manager-shell--function.model-manager-shell--desktop {
+  padding: var(--ui-space-4);
 }
 
 .model-manager-scroll-area {
@@ -293,7 +310,15 @@ if (typeof window !== 'undefined') {
   overflow: hidden;
 }
 
-.model-manager--compact .model-manager-content { gap: 8px; }
-.model-manager--compact .model-manager-shell { border-radius: 0; background: transparent; }
-.model-manager--compact .model-manager-scroll-area { padding: 0; overscroll-behavior: contain; }
+.model-manager--compact .model-manager-content {
+  gap: 8px;
+}
+.model-manager--compact .model-manager-shell {
+  border-radius: 0;
+  background: transparent;
+}
+.model-manager--compact .model-manager-scroll-area {
+  padding: 0;
+  overscroll-behavior: contain;
+}
 </style>

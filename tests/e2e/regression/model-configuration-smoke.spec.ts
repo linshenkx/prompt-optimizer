@@ -22,9 +22,10 @@ test.describe('Model configuration smoke', () => {
     await expect(picker).toBeVisible()
     await page.getByTestId('pick-family-openai').click()
 
-    // Editor opens with shared credentials + multi-modal capability cards (text + image)
+    // Editor opens with shared credentials + multi-modal capability segments (text + image)
     await expect(page.getByTestId('provider-connection-editor')).toBeVisible()
     await expect(page.getByTestId('modality-card-text')).toBeVisible()
+    await page.getByTestId('modality-tab-image').click()
     await expect(page.getByTestId('modality-card-image')).toBeVisible()
 
     const tabs = page.getByTestId('model-manager-tabs')

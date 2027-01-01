@@ -11,8 +11,8 @@
         :discovered-services="mgr.discoveredServices.value"
         :is-compact="isCompact"
         :is-extension="mgr.isExtension"
+        :is-untouched-chrome-placeholder="mgr.isUntouchedChromePlaceholder"
         @select="handleSelectConnection"
-        @toggle="handleToggleConnection"
         @connect-local="handleConnectLocal"
       />
     </div>
@@ -26,25 +26,37 @@
         :saving="mgr.saving.value"
         :probing-connection="mgr.probingConnection.value"
         :connection-probe-result="mgr.connectionProbeResult.value"
-        :modality-probing="mgr.modalityProbing.value"
-        :modality-probe-results="mgr.modalityProbeResults.value"
+        :model-probing="mgr.modelProbing.value"
+        :model-probe-results="mgr.modelProbeResults.value"
         :fetched-models="mgr.fetchedModels.value"
         :fetching-modality="mgr.fetchingModality.value"
+        :local-api-key-required="mgr.localApiKeyRequired.value"
+        :preferred-modality="preferredEditorModality"
         :get-static-options="mgr.getStaticModelOptions"
+        :get-parameter-definitions="mgr.resolveModelParameterDefinitions"
+        :get-capability-badges="(m, a, e) => mgr.resolveModelCapabilityBadges(m, a, e, t)"
         :is-compact="isCompact"
         :is-extension="mgr.isExtension"
-        @back="mobileView = 'list'"
+        @back="handleMobileBack"
         @save="handleSave"
         @discard="mgr.discardDraft()"
         @clone="handleClone"
-        @delete="handleDelete"
-        @probe-connection="mgr.probeDraftConnection()"
-        @probe-modality="(m, id) => mgr.probeDraftModality(m, id)"
+        @delete="confirmDelete"
+        @probe-connection="handleProbeConnection"
+        @probe-model="handleProbeModel"
         @toggle-modality="handleToggleModality"
         @update-capability="handleUpdateCapability"
         @add-model="handleAddModel"
         @fetch-models="handleFetchModels"
-      />
+      >
+        <template #subscription-account>
+          <ChatGPTSubscriptionAccount
+            v-if="subscriptionRef?.account"
+            v-bind="subscriptionRef.account"
+            @action="subscriptionRef.onAccountAction($event)"
+          />
+        </template>
+      </ProviderConnectionEditor>
       <div v-else class="workbench-empty">
         <p>{{ t('modelManager.providerModels.selectPrompt') }}</p>
         <NButton type="primary" size="small" @click="showPicker = true">
@@ -53,30 +65,47 @@
       </div>
     </div>
 
+    <ChatGPTSubscriptionConnection
+      v-if="hasDesktopSubscription"
+      ref="subscriptionRef"
+      :active="active"
+      :has-connection="hasSubscriptionConnection"
+      @updated="handleSubscriptionUpdated"
+      @availability="(val) => emit('subscriptionAvailability', val)"
+    />
+
     <AddProviderConnectionPicker
       v-model:show="showPicker"
       :is-extension="mgr.isExtension"
+      :has-desktop-subscription="hasDesktopSubscription"
       @pick="handlePickFamily"
+      @pick-subscription="openSubscription()"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, watch, type Ref } from 'vue'
+import { computed, h, inject, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton } from 'naive-ui'
-import type {
-  LocalServiceResult,
-  ModalityCapability,
-  ModelModality,
-  ProviderFamilyId,
+import { NButton, useDialog } from 'naive-ui'
+import {
+  getProviderFamilySpec,
+  isRunningInElectron,
+  type EnabledModelEntry,
+  type LocalServiceResult,
+  type ModalityCapability,
+  type ModelModality,
+  type ProviderFamilyId,
 } from '@prompt-optimizer/core'
 import type { AppServices } from '../../types/services'
 import { useWorkspaceLayout } from '../../composables/ui/useWorkspaceLayout'
 import { useToast } from '../../composables/ui/useToast'
+import { getI18nErrorMessage } from '../../utils/error'
 import ProviderConnectionList from './ProviderConnectionList.vue'
 import ProviderConnectionEditor from './ProviderConnectionEditor.vue'
 import AddProviderConnectionPicker from './AddProviderConnectionPicker.vue'
+import ChatGPTSubscriptionConnection from '../ChatGPTSubscriptionConnection.vue'
+import ChatGPTSubscriptionAccount from '../ChatGPTSubscriptionAccount.vue'
 import { useProviderConnectionManager } from './useProviderConnectionManager'
 
 const props = defineProps<{
@@ -85,10 +114,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'modelsUpdated', id?: string): void
+  (e: 'subscriptionAvailability', hasAccount: boolean): void
 }>()
 
 const { t } = useI18n()
 const toast = useToast()
+let dialog: ReturnType<typeof useDialog> | null = null
+try {
+  dialog = useDialog()
+} catch {
+  dialog = null
+}
 const { isCompact } = useWorkspaceLayout()
 const services = inject<Ref<AppServices | null>>('services')!
 const mgr = useProviderConnectionManager(services)
@@ -96,9 +132,17 @@ const mgr = useProviderConnectionManager(services)
 const showPicker = ref(false)
 const mobileView = ref<'list' | 'detail'>('list')
 const preferredNewModality = ref<ModelModality | undefined>(undefined)
+const preferredEditorModality = ref<ModelModality | undefined>(undefined)
+const subscriptionRef = ref<InstanceType<typeof ChatGPTSubscriptionConnection> | null>(null)
+const hasDesktopSubscription = typeof window !== 'undefined' && Boolean(window.electronAPI?.chatgptSubscription)
+const isElectron = isRunningInElectron()
 
 const isCurrentSaved = computed(() =>
   Boolean(mgr.selectedId.value && mgr.connections.value.some((c) => c.id === mgr.selectedId.value)),
+)
+
+const hasSubscriptionConnection = computed(() =>
+  mgr.connections.value.some((c) => c.familyId === 'chatgpt-subscription'),
 )
 
 watch(
@@ -112,32 +156,86 @@ watch(
   { immediate: true },
 )
 
-function handleSelectConnection(id: string) {
+function confirmDiscardIfDirty(): Promise<boolean> {
+  if (!mgr.isDirty.value) return Promise.resolve(true)
+  if (!dialog) {
+    mgr.discardDraft()
+    return Promise.resolve(true)
+  }
+  return new Promise((resolve) => {
+    dialog!.warning({
+      title: t('modelManager.providerModels.unsavedChangesTitle'),
+      content: t('modelManager.providerModels.unsavedChangesConfirm'),
+      positiveText: t('modelManager.providerModels.discardChanges'),
+      negativeText: t('modelManager.providerModels.keepEditing'),
+      onPositiveClick: () => {
+        mgr.discardDraft()
+        resolve(true)
+      },
+      onNegativeClick: () => resolve(false),
+      onClose: () => resolve(false),
+    })
+  })
+}
+
+function confirmCorsIfNeeded(modality?: ModelModality): Promise<boolean> {
+  if (isElectron || !mgr.draft.value) return Promise.resolve(true)
+  const spec = getProviderFamilySpec(mgr.draft.value.familyId)
+  if (!spec.corsRestricted) return Promise.resolve(true)
+
+  const restricted = modality
+    ? Boolean(spec.corsRestricted[modality])
+    : (['text', 'image', 'video'] as const).some(
+      (m) => Boolean(spec.corsRestricted?.[m] && mgr.draft.value?.capabilities[m]?.enabled),
+    )
+  if (!restricted || !dialog) return Promise.resolve(true)
+
+  return new Promise((resolve) => {
+    dialog!.warning({
+      title: t('modelManager.corsRestrictedTag'),
+      content: () =>
+        h(
+          'div',
+          { style: 'white-space: pre-line;' },
+          t('modelManager.corsRestrictedConfirm', { provider: mgr.draft.value?.name || spec.name }),
+        ),
+      positiveText: t('common.confirm'),
+      negativeText: t('common.cancel'),
+      onPositiveClick: () => resolve(true),
+      onNegativeClick: () => resolve(false),
+      onClose: () => resolve(false),
+    })
+  })
+}
+
+async function handleSelectConnection(id: string) {
+  if (id === mgr.selectedId.value) {
+    if (isCompact.value) mobileView.value = 'detail'
+    return
+  }
+  if (!(await confirmDiscardIfDirty())) return
+  preferredEditorModality.value = undefined
   mgr.selectConnection(id)
   if (isCompact.value) {
     mobileView.value = 'detail'
   }
 }
 
-async function handleToggleConnection(id: string, enabled: boolean) {
-  try {
-    await mgr.toggleConnectionEnabled(id, enabled)
-    emit('modelsUpdated', id)
-  } catch (error) {
-    toast.error(String((error as Error)?.message || error))
-  }
+async function handleMobileBack() {
+  if (!(await confirmDiscardIfDirty())) return
+  mobileView.value = 'list'
 }
 
-function handleConnectLocal(service: LocalServiceResult) {
-  if (service.baseURL === 'chrome-built-in://local') {
-    mgr.startNewConnection('chrome-built-in')
-  } else {
-    mgr.startFromLocalService(service)
-  }
+async function handleConnectLocal(service: LocalServiceResult) {
+  if (!(await confirmDiscardIfDirty())) return
+  preferredEditorModality.value = 'text'
+  mgr.startFromLocalService(service)
   if (isCompact.value) mobileView.value = 'detail'
 }
 
-function handlePickFamily(familyId: ProviderFamilyId) {
+async function handlePickFamily(familyId: ProviderFamilyId) {
+  if (!(await confirmDiscardIfDirty())) return
+  preferredEditorModality.value = preferredNewModality.value
   mgr.startNewConnection(familyId, { preferredModality: preferredNewModality.value })
   preferredNewModality.value = undefined
   if (isCompact.value) mobileView.value = 'detail'
@@ -186,12 +284,30 @@ function handleAddModel(modality: ModelModality, modelId: string) {
   }
 }
 
+async function handleProbeConnection() {
+  if (!(await confirmCorsIfNeeded())) return
+  try {
+    await mgr.probeDraftConnection()
+  } catch (error) {
+    toast.error(getI18nErrorMessage(error, t('common.error')))
+  }
+}
+
+async function handleProbeModel(modality: ModelModality, entry: EnabledModelEntry) {
+  if (!(await confirmCorsIfNeeded(modality))) return
+  try {
+    await mgr.probeDraftModel(modality, entry)
+  } catch (error) {
+    toast.error(getI18nErrorMessage(error, t('common.error')))
+  }
+}
+
 async function handleFetchModels(modality: ModelModality) {
   try {
     const list = await mgr.fetchDynamicModels(modality)
     toast.success(t('modelManager.fetchModelsSuccess', { count: list.length }))
   } catch (error) {
-    toast.error(t('modelManager.fetchModelsFailed', { error: String((error as Error)?.message || error) }))
+    toast.error(t('modelManager.fetchModelsFailed', { error: getI18nErrorMessage(error, t('common.error')) }))
   }
 }
 
@@ -203,7 +319,7 @@ async function handleSave() {
       emit('modelsUpdated', saved.id)
     }
   } catch (error) {
-    toast.error(String((error as Error)?.message || error))
+    toast.error(getI18nErrorMessage(error, t('common.error')))
   }
 }
 
@@ -215,8 +331,24 @@ async function handleClone() {
       emit('modelsUpdated', cloned.id)
     }
   } catch (error) {
-    toast.error(String((error as Error)?.message || error))
+    toast.error(getI18nErrorMessage(error, t('modelManager.cloneFailed')))
   }
+}
+
+function confirmDelete() {
+  if (!dialog) {
+    void handleDelete()
+    return
+  }
+  dialog.warning({
+    title: t('modelManager.deleteModel'),
+    content: t('modelManager.deleteConfirm'),
+    positiveText: t('common.delete'),
+    negativeText: t('common.cancel'),
+    onPositiveClick: () => {
+      void handleDelete()
+    },
+  })
 }
 
 async function handleDelete() {
@@ -228,11 +360,17 @@ async function handleDelete() {
       emit('modelsUpdated')
     }
   } catch (error) {
-    toast.error(String((error as Error)?.message || error))
+    toast.error(getI18nErrorMessage(error, t('common.error')))
   }
 }
 
+async function handleSubscriptionUpdated() {
+  await mgr.loadConnections()
+  emit('modelsUpdated')
+}
+
 async function openByLegacyId(modality: ModelModality, legacyConfigId: string) {
+  preferredEditorModality.value = modality
   const found = await mgr.selectByLegacyId(modality, legacyConfigId)
   if (found && isCompact.value) {
     mobileView.value = 'detail'
@@ -244,9 +382,15 @@ function openAdd(modality?: ModelModality) {
   showPicker.value = true
 }
 
+function openSubscription() {
+  subscriptionRef.value?.open()
+}
+
 defineExpose({
   openByLegacyId,
   openAdd,
+  openSubscription,
+  confirmDiscardIfDirty,
   refresh: () => mgr.loadConnections(),
 })
 </script>
@@ -254,10 +398,11 @@ defineExpose({
 <style scoped>
 .provider-workbench {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: 268px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  background: var(--ui-surface);
 }
 .provider-workbench--compact {
   grid-template-columns: minmax(0, 1fr);
@@ -276,7 +421,7 @@ defineExpose({
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: var(--ui-text-muted);
+  color: var(--ui-text-3);
   font-size: 13px;
   padding: 24px;
   text-align: center;

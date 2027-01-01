@@ -387,7 +387,25 @@ const messages = {
       "saveSuccess": "服務商連線已儲存",
       "deleteSuccess": "服務商連線已刪除",
       "cloneSuccess": "服務商連線已複製",
-      "savedLegacyHint": "相容 ID：{id}"
+      "savedLegacyHint": "相容 ID：{id}",
+      "testModelAction": "實測",
+      "paramsAction": "參數",
+      "overrideAction": "端點覆寫",
+      "effectiveEndpointShort": "實際端點：",
+      "overrideBaseUrlLabel": "單模態介面位址",
+      "overrideApiKeyLabel": "單模態 API Key",
+      "noModelsInModality": "目前模態下尚未新增模型。",
+      "modalityNotEnabled": "目前服務商尚未開啟此模態能力。",
+      "enableModalityAction": "啟用此模態",
+      "probeModelsShort": "{count} 個模型 · {ms}ms",
+      "probeOkShort": "連通 · {ms}ms",
+      "invalidHeadersHint": "請先修正無效的自訂請求標頭後再儲存",
+      "savedStateHint": "已儲存",
+      "pickerSearchPlaceholder": "搜尋服務商名稱...",
+      "pickerFilterLocal": "本機與自訂",
+      "unsavedChangesTitle": "有未儲存的變更",
+      "unsavedChangesConfirm": "目前服務商連線有未儲存的變更，是否放棄並繼續？",
+      "keepEditing": "繼續編輯"
     }
   },
   "functionModel": {
