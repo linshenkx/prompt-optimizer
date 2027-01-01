@@ -3,22 +3,35 @@
     :show="show"
     :title="t('modelManager.providerModels.pickerTitle')"
     presentation="dialog"
-    :style="{ width: '700px', maxWidth: '94vw' }"
+    :style="{ width: '740px', maxWidth: '94vw', backgroundColor: 'var(--ui-surface)' }"
     @update:show="(val) => emit('update:show', val)"
   >
     <div class="picker-shell" data-testid="add-provider-picker">
       <div class="picker-toolbar">
-        <NInput
-          v-model:value="query"
-          size="small"
-          clearable
-          :placeholder="t('modelManager.providerModels.pickerSearchPlaceholder')"
-          data-testid="picker-search-input"
-        >
-          <template #prefix>
-            <Search :size="14" />
-          </template>
-        </NInput>
+        <div class="picker-search-row">
+          <NInput
+            v-model:value="query"
+            size="small"
+            clearable
+            class="picker-search-input"
+            :placeholder="t('modelManager.providerModels.pickerSearchPlaceholder')"
+            data-testid="picker-search-input"
+          >
+            <template #prefix>
+              <Search :size="14" />
+            </template>
+          </NInput>
+          <NButton
+            size="small"
+            secondary
+            type="primary"
+            data-testid="pick-custom-shortcut"
+            @click="selectFamily('openai-compatible')"
+          >
+            <template #icon><Plus :size="14" /></template>
+            {{ t('modelManager.providerModels.pickerCustomShortcut') }}
+          </NButton>
+        </div>
 
         <div class="picker-filters" role="tablist">
           <button
@@ -36,37 +49,47 @@
         </div>
       </div>
 
-      <button
-        v-if="hasDesktopSubscription && !query.trim() && (activeFilter === 'all' || activeFilter === 'text')"
-        type="button"
-        class="picker-oauth-card"
-        data-testid="pick-chatgpt-subscription"
-        @click="selectChatGPTSubscription"
-      >
-        <ProviderBrandIcon family-id="chatgpt-subscription" size="md" />
-        <div class="picker-oauth-text">
-          <span class="picker-oauth-title">{{ t('chatgptSubscription.connect') }}</span>
-          <span class="picker-oauth-desc">{{ t('chatgptSubscription.description') }}</span>
-        </div>
-        <span class="picker-oauth-tag">OAuth</span>
-      </button>
-
       <div class="picker-groups">
+        <div
+          v-if="hasDesktopSubscription && !query.trim() && (activeFilter === 'all' || activeFilter === 'text')"
+          class="picker-group"
+        >
+          <div class="picker-group-head">
+            <span class="picker-group-title">{{ t('modelManager.providerModels.pickerSubscriptionGroup') }}</span>
+          </div>
+          <button
+            type="button"
+            class="picker-oauth-card"
+            data-testid="pick-chatgpt-subscription"
+            @click="selectChatGPTSubscription"
+          >
+            <ProviderBrandIcon family-id="chatgpt-subscription" size="md" />
+            <div class="picker-oauth-text">
+              <span class="picker-oauth-title">{{ t('chatgptSubscription.connect') }}</span>
+              <span class="picker-oauth-desc">{{ t('chatgptSubscription.description') }}</span>
+            </div>
+            <span class="picker-oauth-tag">OAuth</span>
+          </button>
+        </div>
+
         <div v-for="group in filteredGroups" :key="group.titleKey" class="picker-group">
-          <div class="picker-group-title">{{ t(group.titleKey) }}</div>
+          <div class="picker-group-head">
+            <span class="picker-group-title">{{ t(group.titleKey) }}</span>
+            <span v-if="group.subtitleKey" class="picker-group-sub">{{ t(group.subtitleKey) }}</span>
+          </div>
           <div class="picker-grid">
             <button
               v-for="familyId in group.families"
               :key="familyId"
               type="button"
-              class="picker-card"
+              class="picker-item"
               :data-testid="`pick-family-${familyId}`"
               @click="selectFamily(familyId)"
             >
               <ProviderBrandIcon :family-id="familyId" size="md" />
-              <div class="picker-card-body">
-                <span class="picker-card-name">{{ getSpec(familyId).name }}</span>
-                <span class="picker-card-badges">
+              <div class="picker-item-body">
+                <span class="picker-item-name">{{ getSpec(familyId).name }}</span>
+                <span class="picker-item-badges">
                   <span v-if="hasModality(familyId, 'text')" class="picker-badge">
                     {{ t('modelManager.providerModels.modalityBadgeText') }}
                   </span>
@@ -93,8 +116,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Search } from '@lucide/vue'
-import { NInput } from 'naive-ui'
+import { Plus, Search } from '@lucide/vue'
+import { NButton, NInput } from 'naive-ui'
 import { getProviderFamilySpec, type ModelModality, type ProviderFamilyId } from '@prompt-optimizer/core'
 import AdaptiveModal from '../common/AdaptiveModal.vue'
 import ProviderBrandIcon from './ProviderBrandIcon.vue'
@@ -148,25 +171,25 @@ const LOCAL_FAMILIES = new Set<ProviderFamilyId>([
   'chrome-built-in',
 ])
 
-const baseGroups = computed<Array<{ titleKey: string; families: ProviderFamilyId[] }>>(() => {
-  const multiModal: ProviderFamilyId[] = [
+const baseGroups = computed<Array<{ titleKey: string; subtitleKey?: string; families: ProviderFamilyId[] }>>(() => {
+  const officialProviders: ProviderFamilyId[] = [
     'openai',
+    'anthropic',
     'gemini',
+    'deepseek',
     'grok',
     'dashscope',
     'volcengine-ark',
     ...(props.isExtension ? [] : ['byteplus' as ProviderFamilyId]),
     'minimax',
-    'openrouter',
-    'siliconflow',
-    'cloudflare',
-    'modelscope',
-  ]
-  const textCloud: ProviderFamilyId[] = [
-    'deepseek',
-    'anthropic',
     'zhipu',
     'xiaomi-mimo-token-plan',
+    'cloudflare',
+  ]
+  const aggregators: ProviderFamilyId[] = [
+    'openrouter',
+    'siliconflow',
+    'modelscope',
   ]
   const localCustom: ProviderFamilyId[] = [
     'ollama',
@@ -176,8 +199,12 @@ const baseGroups = computed<Array<{ titleKey: string; families: ProviderFamilyId
     'chrome-built-in',
   ]
   return [
-    { titleKey: 'modelManager.providerModels.pickerMultiModal', families: multiModal },
-    { titleKey: 'modelManager.providerModels.pickerTextCloud', families: textCloud },
+    { titleKey: 'modelManager.providerModels.pickerOfficialGroup', families: officialProviders },
+    {
+      titleKey: 'modelManager.providerModels.pickerAggregatorGroup',
+      subtitleKey: 'modelManager.providerModels.pickerAggregatorSubtitle',
+      families: aggregators,
+    },
     { titleKey: 'modelManager.providerModels.pickerLocalCustom', families: localCustom },
   ]
 })
@@ -219,151 +246,30 @@ function selectChatGPTSubscription() {
 </script>
 
 <style scoped>
-.picker-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.picker-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.picker-filters {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.picker-filter-pill {
-  border: 1px solid var(--ui-border);
-  background: var(--ui-surface);
-  color: var(--ui-text-2);
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: var(--ui-radius-pill);
-  cursor: pointer;
-  transition: background-color 140ms var(--ui-ease), color 140ms var(--ui-ease), border-color 140ms var(--ui-ease);
-}
-.picker-filter-pill:hover {
-  color: var(--ui-text-1);
-  border-color: var(--ui-border-strong);
-}
-.picker-filter-pill--active {
-  background: var(--ui-primary);
-  color: var(--ui-primary-fg);
-  border-color: var(--ui-primary);
-}
-.picker-oauth-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: var(--ui-radius-md);
-  border: 1px solid var(--ui-border);
-  background: var(--ui-surface-subtle);
-  color: var(--ui-text-1);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms var(--ui-ease), background-color 140ms var(--ui-ease);
-}
-.picker-oauth-card:hover {
-  border-color: var(--ui-primary-border);
-  background: var(--ui-surface-hover);
-}
-.picker-oauth-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.picker-oauth-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ui-text-1);
-}
-.picker-oauth-desc {
-  font-size: 11px;
-  color: var(--ui-text-2);
-}
-.picker-oauth-tag {
-  font-size: 11px;
-  font-weight: 500;
-  padding: 2px 7px;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-surface-well);
-  color: var(--ui-text-2);
-}
-.picker-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-height: min(56vh, 460px);
-  overflow-y: auto;
-  padding-right: 2px;
-}
-.picker-group-title {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ui-text-3);
-  margin-bottom: 8px;
-  letter-spacing: 0.03em;
-}
-.picker-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 8px;
-}
-.picker-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 11px;
-  border-radius: var(--ui-radius-md);
-  border: 1px solid var(--ui-border);
-  background: var(--ui-surface);
-  color: var(--ui-text-1);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 140ms var(--ui-ease), background-color 140ms var(--ui-ease);
-}
-.picker-card:hover {
-  border-color: var(--ui-primary-border);
-  background: var(--ui-surface-hover);
-}
-.picker-card-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.picker-card-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ui-text-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.picker-card-badges {
-  display: flex;
-  gap: 4px;
-}
-.picker-badge {
-  font-size: 10px;
-  line-height: 15px;
-  padding: 0 5px;
-  border-radius: var(--ui-radius-xs);
-  background: var(--ui-surface-well);
-  color: var(--ui-text-2);
-  font-weight: 500;
-}
-.picker-empty {
-  padding: 28px 12px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--ui-text-3);
-}
+.picker-shell { display: flex; flex-direction: column; gap: 14px; }
+.picker-toolbar { display: flex; flex-direction: column; gap: 8px; }
+.picker-search-row { display: flex; align-items: center; gap: 8px; }
+.picker-search-input { flex: 1; min-width: 0; }
+.picker-filters { display: flex; gap: 4px; flex-wrap: wrap; }
+.picker-filter-pill { border: 1px solid var(--ui-border); background: transparent; color: var(--ui-text-2); font-size: 12px; padding: 3px 10px; border-radius: var(--ui-radius-pill); cursor: pointer; transition: background-color 140ms var(--ui-ease), color 140ms var(--ui-ease), border-color 140ms var(--ui-ease); }
+.picker-filter-pill:hover { color: var(--ui-text-1); border-color: var(--ui-border-strong); }
+.picker-filter-pill--active { background: var(--ui-primary); color: var(--ui-primary-fg); border-color: var(--ui-primary); }
+.picker-groups { display: flex; flex-direction: column; gap: 18px; max-height: min(58vh, 480px); overflow-y: auto; padding-right: 4px; }
+.picker-group-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; padding-inline: 4px; }
+.picker-group-title { font-size: 12px; font-weight: 600; color: var(--ui-text-2); }
+.picker-group-sub { font-size: 11px; color: var(--ui-text-3); }
+.picker-oauth-card { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: var(--ui-radius-md); border: 1px solid transparent; background: var(--ui-surface-subtle); color: var(--ui-text-1); text-align: left; cursor: pointer; transition: background-color 140ms var(--ui-ease), border-color 140ms var(--ui-ease); }
+.picker-oauth-card:hover { border-color: var(--ui-border); background: var(--ui-surface-hover); }
+.picker-oauth-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.picker-oauth-title { font-size: 13px; font-weight: 600; color: var(--ui-text-1); }
+.picker-oauth-desc { font-size: 11px; color: var(--ui-text-2); }
+.picker-oauth-tag { font-size: 11px; font-weight: 500; padding: 2px 7px; border-radius: var(--ui-radius-pill); background: var(--ui-surface-well); color: var(--ui-text-2); }
+.picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 4px 8px; }
+.picker-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--ui-radius-md); border: 1px solid transparent; background: transparent; color: var(--ui-text-1); cursor: pointer; text-align: left; transition: background-color 140ms var(--ui-ease), border-color 140ms var(--ui-ease); }
+.picker-item:hover { background: var(--ui-surface-hover); border-color: var(--ui-divider); }
+.picker-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.picker-item-name { font-size: 13px; font-weight: 500; color: var(--ui-text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-item-badges { display: flex; gap: 4px; }
+.picker-badge { font-size: 10px; line-height: 15px; padding: 0 5px; border-radius: var(--ui-radius-xs); background: var(--ui-surface-well); color: var(--ui-text-2); font-weight: 500; }
+.picker-empty { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--ui-text-3); }
 </style>

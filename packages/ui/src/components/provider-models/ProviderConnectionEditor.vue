@@ -118,8 +118,38 @@
         </template>
 
         <template v-else>
-          <div class="credentials-grid">
-            <div class="field-group">
+          <div class="credentials-grid" :class="{ 'credentials-grid--custom': isCustomProvider }">
+            <div v-if="isCustomProvider" class="field-group field-group--full">
+              <div class="field-label-row">
+                <label class="field-label">{{ t('modelManager.providerModels.baseUrlLabel') }}</label>
+                <ThemedTooltip :label="t('modelManager.apiUrlHint')" placement="top">
+                  <button
+                    type="button"
+                    class="help-icon-btn"
+                    :aria-label="t('modelManager.apiUrlHintAriaLabel')"
+                  >
+                    <CircleHelp :size="13" />
+                  </button>
+                </ThemedTooltip>
+              </div>
+              <NInput
+                :value="draft.baseURL || ''"
+                size="small"
+                :placeholder="defaultBaseUrlPlaceholder"
+                data-testid="provider-base-url"
+                @update:value="(val) => { draft.baseURL = val.trim() || undefined }"
+              />
+              <CustomProtocolBar
+                :current-protocol="currentCustomProtocol"
+                :base-url="draft.baseURL"
+                :detecting="detectingProtocol"
+                :detect-result="protocolDetectResult"
+                @select-protocol="(p) => emit('selectProtocol', p)"
+                @detect="(m) => emit('detectProtocol', m)"
+              />
+            </div>
+
+            <div class="field-group" :class="{ 'field-group--full': isCustomProvider }">
               <div class="field-label-row">
                 <label class="field-label">
                   {{ spec.requiresApiKey ? t('modelManager.providerModels.apiKeyLabel') : t('modelManager.providerModels.apiKeyOptional') }}
@@ -146,7 +176,7 @@
               />
             </div>
 
-            <div class="field-group">
+            <div v-if="!isCustomProvider" class="field-group">
               <div class="field-label-row">
                 <label class="field-label">{{ t('modelManager.providerModels.baseUrlLabel') }}</label>
                 <ThemedTooltip :label="t('modelManager.apiUrlHint')" placement="top">
@@ -179,7 +209,7 @@
             </div>
           </div>
 
-          <div v-if="providerHintText" class="provider-hint-strip">
+          <div v-if="providerHintText && !isCustomProvider" class="provider-hint-strip">
             {{ providerHintText }}
           </div>
 
@@ -221,6 +251,7 @@
           :static-options="getStaticOptions(activeModality)"
           :dynamic-options="fetchedModels[activeModality] || []"
           :fetching="fetchingModality[activeModality]"
+          :batch-probing="batchProbingModality[activeModality]"
           :local-api-key-required="localApiKeyRequired"
           :model-probing="modelProbing"
           :model-probe-results="modelProbeResults"
@@ -231,8 +262,10 @@
           @toggle="(m, en) => emit('toggleModality', m, en)"
           @update-capability="(m, cap) => emit('updateCapability', m, cap)"
           @add-model="(m, id) => emit('addModel', m, id)"
+          @add-models="(m, ids) => emit('addModels', m, ids)"
           @fetch-models="(m) => emit('fetchModels', m)"
           @probe-model="(m, entry) => emit('probeModel', m, entry)"
+          @probe-all-models="(m) => emit('probeAllModels', m)"
         >
           <template v-if="visibleModalities.length > 1" #tabs>
             <div class="modality-segment-bar" role="tablist">
@@ -315,18 +348,22 @@ import { NButton, NDropdown, NInput, NRadioButton, NRadioGroup, NSwitch, NTag, t
 import {
   getAdapterIdForFamily,
   getProviderFamilySpec,
+  resolveCustomProtocolKind,
   type ChromeBuiltInAvailability,
   type ConnectionProbeResult,
   type ConnectionRegion,
+  type CustomProtocolKind,
   type EnabledModelEntry,
   type ImageParameterDefinition,
   type ModalityCapability,
   type ModelModality,
   type ParameterDefinition,
+  type ProtocolDetectionResult,
   type ProviderConnection,
 } from '@prompt-optimizer/core'
 import ProviderBrandIcon from './ProviderBrandIcon.vue'
 import CustomHeadersEditor from './CustomHeadersEditor.vue'
+import CustomProtocolBar from './CustomProtocolBar.vue'
 import ChromeBuiltInPanel from './ChromeBuiltInPanel.vue'
 import ModalityCapabilityCard from './ModalityCapabilityCard.vue'
 import type { ModelCapabilityBadge, ModelRowProbeResult } from './ModalityModelRow.vue'
@@ -342,8 +379,11 @@ const props = defineProps<{
   saving: boolean
   probingConnection: boolean
   connectionProbeResult: ConnectionProbeResult | null
+  detectingProtocol: boolean
+  protocolDetectResult: ProtocolDetectionResult | null
   modelProbing: Record<string, boolean>
   modelProbeResults: Record<string, ModelRowProbeResult>
+  batchProbingModality: Record<ModelModality, boolean>
   fetchedModels: Partial<Record<ModelModality, ModelOptionItem[]>>
   fetchingModality: Record<ModelModality, boolean>
   localApiKeyRequired: boolean
@@ -371,9 +411,13 @@ const emit = defineEmits<{
   (e: 'delete'): void
   (e: 'probeConnection'): void
   (e: 'probeModel', modality: ModelModality, entry: EnabledModelEntry): void
+  (e: 'probeAllModels', modality: ModelModality): void
+  (e: 'selectProtocol', protocol: CustomProtocolKind): void
+  (e: 'detectProtocol', probeModelId?: string): void
   (e: 'toggleModality', modality: ModelModality, enabled: boolean): void
   (e: 'updateCapability', modality: ModelModality, next: ModalityCapability): void
   (e: 'addModel', modality: ModelModality, modelId: string): void
+  (e: 'addModels', modality: ModelModality, modelIds: string[]): void
   (e: 'fetchModels', modality: ModelModality): void
 }>()
 
@@ -385,6 +429,8 @@ const showFamilySubtitle = computed(
 )
 const isOauth = computed(() => props.draft.authKind === 'oauth-subscription')
 const isChromeBuiltIn = computed(() => props.draft.authKind === 'browser-builtin')
+const isCustomProvider = computed(() => props.draft.familyId === 'openai-compatible')
+const currentCustomProtocol = computed(() => resolveCustomProtocolKind(props.draft))
 const isSpecialReadonly = computed(() => isOauth.value || isChromeBuiltIn.value)
 const localServiceKind = computed(() => props.draft.capabilities.text?.meta?.localServiceKind)
 

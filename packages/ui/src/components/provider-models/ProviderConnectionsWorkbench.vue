@@ -26,8 +26,11 @@
         :saving="mgr.saving.value"
         :probing-connection="mgr.probingConnection.value"
         :connection-probe-result="mgr.connectionProbeResult.value"
+        :detecting-protocol="mgr.detectingProtocol.value"
+        :protocol-detect-result="mgr.protocolDetectResult.value"
         :model-probing="mgr.modelProbing.value"
         :model-probe-results="mgr.modelProbeResults.value"
+        :batch-probing-modality="mgr.batchProbingModality.value"
         :fetched-models="mgr.fetchedModels.value"
         :fetching-modality="mgr.fetchingModality.value"
         :local-api-key-required="mgr.localApiKeyRequired.value"
@@ -44,9 +47,13 @@
         @delete="confirmDelete"
         @probe-connection="handleProbeConnection"
         @probe-model="handleProbeModel"
+        @probe-all-models="handleProbeAllModels"
+        @select-protocol="(p) => mgr.applyCustomProtocol(p)"
+        @detect-protocol="handleDetectProtocol"
         @toggle-modality="handleToggleModality"
         @update-capability="handleUpdateCapability"
         @add-model="handleAddModel"
+        @add-models="handleAddModels"
         @fetch-models="handleFetchModels"
       >
         <template #subscription-account>
@@ -284,6 +291,19 @@ function handleAddModel(modality: ModelModality, modelId: string) {
   }
 }
 
+function handleAddModels(modality: ModelModality, modelIds: string[]) {
+  let added = 0
+  for (const id of modelIds) {
+    const capBefore = mgr.draft.value?.capabilities[modality]?.models.length ?? 0
+    handleAddModel(modality, id)
+    const capAfter = mgr.draft.value?.capabilities[modality]?.models.length ?? 0
+    if (capAfter > capBefore) added += 1
+  }
+  if (added > 1) {
+    toast.success(t('modelManager.providerModels.batchModelsAdded', { count: added }))
+  }
+}
+
 async function handleProbeConnection() {
   if (!(await confirmCorsIfNeeded())) return
   try {
@@ -293,10 +313,38 @@ async function handleProbeConnection() {
   }
 }
 
+async function handleDetectProtocol(probeModelId?: string) {
+  try {
+    const res = await mgr.detectDraftProtocol(probeModelId)
+    if (res?.ok && res.urlChanged) {
+      toast.success(t('modelManager.providerModels.detectToastFixedUrl'))
+    }
+  } catch (error) {
+    toast.error(getI18nErrorMessage(error, t('common.error')))
+  }
+}
+
 async function handleProbeModel(modality: ModelModality, entry: EnabledModelEntry) {
   if (!(await confirmCorsIfNeeded(modality))) return
   try {
     await mgr.probeDraftModel(modality, entry)
+  } catch (error) {
+    toast.error(getI18nErrorMessage(error, t('common.error')))
+  }
+}
+
+async function handleProbeAllModels(modality: ModelModality) {
+  if (!(await confirmCorsIfNeeded(modality))) return
+  try {
+    const summary = await mgr.probeAllDraftModels(modality)
+    if (summary.total > 0) {
+      toast.info(
+        t('modelManager.providerModels.batchTestSummary', {
+          passed: summary.passed,
+          total: summary.total,
+        }),
+      )
+    }
   } catch (error) {
     toast.error(getI18nErrorMessage(error, t('common.error')))
   }

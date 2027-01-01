@@ -46,6 +46,19 @@
           {{ t('modelManager.providerModels.fetchModels') }}
         </NButton>
 
+        <NButton
+          v-if="capability && enabledModelCount >= 2 && !(modality === 'video' && isExtension)"
+          size="tiny"
+          quaternary
+          :loading="batchProbing"
+          :disabled="probeDisabled"
+          :data-testid="`probe-all-${modality}`"
+          @click="emit('probeAllModels', modality)"
+        >
+          <template #icon><ListChecks :size="12" /></template>
+          {{ t('modelManager.providerModels.testAllModelsAction') }}
+        </NButton>
+
         <NSwitch
           v-if="!(modality === 'video' && isExtension)"
           size="small"
@@ -143,6 +156,7 @@
       <div v-if="!isSubscription" class="add-model-bar">
         <NSelect
           v-if="combinedModelOptions.length > 0"
+          ref="addModelSelectRef"
           v-model:value="newModelInput"
           size="small"
           filterable
@@ -188,7 +202,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Film, Image as ImageIcon, MessageSquare, Plus, RefreshCw, Settings2 } from '@lucide/vue'
+import { Film, Image as ImageIcon, ListChecks, MessageSquare, Plus, RefreshCw, Settings2 } from '@lucide/vue'
 import { NAlert, NButton, NInput, NSelect, NSwitch, NTag, type SelectOption } from 'naive-ui'
 import {
   VIDEO_PROVIDERS,
@@ -214,6 +228,7 @@ const props = defineProps<{
   staticOptions: ModelOptionItem[]
   dynamicOptions: ModelOptionItem[]
   fetching: boolean
+  batchProbing: boolean
   localApiKeyRequired: boolean
   modelProbing: Record<string, boolean>
   modelProbeResults: Record<string, ModelRowProbeResult>
@@ -235,13 +250,16 @@ const emit = defineEmits<{
   (e: 'toggle', modality: ModelModality, enabled: boolean): void
   (e: 'updateCapability', modality: ModelModality, next: ModalityCapability): void
   (e: 'addModel', modality: ModelModality, modelId: string): void
+  (e: 'addModels', modality: ModelModality, modelIds: string[]): void
   (e: 'fetchModels', modality: ModelModality): void
   (e: 'probeModel', modality: ModelModality, entry: EnabledModelEntry): void
+  (e: 'probeAllModels', modality: ModelModality): void
 }>()
 
 const { t } = useI18n()
 const newModelInput = ref<string | null>(null)
 const pendingModelSearch = ref('')
+const addModelSelectRef = ref<{ blur?: () => void } | null>(null)
 const showOverride = ref(false)
 
 watch(
@@ -375,11 +393,24 @@ function setDefaultModel(modelId: string) {
 }
 
 function handleAddModel() {
-  const val = (newModelInput.value ?? pendingModelSearch.value).trim()
-  if (!val) return
-  emit('addModel', props.modality, val)
+  const raw = (newModelInput.value ?? pendingModelSearch.value).trim()
+  if (!raw) return
+  const parsed = Array.from(
+    new Set(
+      raw
+        .split(/[,，\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  )
+  if (parsed.length === 1) {
+    emit('addModel', props.modality, parsed[0])
+  } else if (parsed.length > 1) {
+    emit('addModels', props.modality, parsed)
+  }
   newModelInput.value = null
   pendingModelSearch.value = ''
+  addModelSelectRef.value?.blur?.()
 }
 
 function updateOverride(field: 'baseURL' | 'apiKey' | 'requestStyle', value: string | undefined) {

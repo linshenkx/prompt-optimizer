@@ -1,6 +1,8 @@
 import { computed, ref, type Ref } from 'vue'
 import {
   VIDEO_PROVIDERS,
+  applyCustomProtocolToConnection,
+  detectCustomProtocolDraft,
   discoverLocalServices,
   fetchLocalServiceModels,
   getAdapterIdForFamily,
@@ -10,6 +12,7 @@ import {
   resolveEffectiveEndpoint,
   resolveTextModelParameterDefinitions,
   type ConnectionProbeResult,
+  type CustomProtocolKind,
   type EnabledModelEntry,
   type ImageParameterDefinition,
   type LocalServiceResult,
@@ -17,6 +20,7 @@ import {
   type ModalityProbeStatus,
   type ModelModality,
   type ParameterDefinition,
+  type ProtocolDetectionResult,
   type ProviderConnection,
   type ProviderFamilyId,
 } from '@prompt-optimizer/core'
@@ -64,8 +68,11 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
   const saving = ref(false)
   const probingConnection = ref(false)
   const connectionProbeResult = ref<ConnectionProbeResult | null>(null)
+  const detectingProtocol = ref(false)
+  const protocolDetectResult = ref<ProtocolDetectionResult | null>(null)
   const modelProbing = ref<Record<string, boolean>>({})
   const modelProbeResults = ref<Record<string, ModelRowProbeResult>>({})
+  const batchProbingModality = ref<Record<ModelModality, boolean>>({ text: false, image: false, video: false })
   const fetchedModels = ref<Partial<Record<ModelModality, ModelOptionItem[]>>>({})
   const fetchingModality = ref<Record<ModelModality, boolean>>({ text: false, image: false, video: false })
   const localApiKeyRequired = ref(false)
@@ -84,8 +91,10 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
 
   function clearTransientState() {
     connectionProbeResult.value = null
+    protocolDetectResult.value = null
     modelProbeResults.value = {}
     modelProbing.value = {}
+    batchProbingModality.value = { text: false, image: false, video: false }
     fetchedModels.value = {}
     localApiKeyRequired.value = false
   }
@@ -418,6 +427,47 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     }
   }
 
+  async function probeAllDraftModels(modality: ModelModality): Promise<{ passed: number; total: number }> {
+    if (!draft.value) return { passed: 0, total: 0 }
+    const cap = draft.value.capabilities[modality]
+    if (!cap) return { passed: 0, total: 0 }
+    const targets = cap.models.filter((m) => m.enabled)
+    if (targets.length === 0) return { passed: 0, total: 0 }
+    batchProbingModality.value = { ...batchProbingModality.value, [modality]: true }
+    let passed = 0
+    try {
+      for (const entry of targets) {
+        const res = await probeDraftModel(modality, entry)
+        if (res?.ok) passed += 1
+      }
+      return { passed, total: targets.length }
+    } finally {
+      batchProbingModality.value = { ...batchProbingModality.value, [modality]: false }
+    }
+  }
+
+  function applyCustomProtocol(protocol: CustomProtocolKind, normalizedBaseURL?: string) {
+    if (!draft.value) return
+    draft.value = applyCustomProtocolToConnection(clonePlain(draft.value), protocol, normalizedBaseURL)
+  }
+
+  async function detectDraftProtocol(probeModelId?: string): Promise<ProtocolDetectionResult | null> {
+    const probe = servicesRef.value?.connectionProbeService
+    if (!probe || !draft.value) return null
+    detectingProtocol.value = true
+    protocolDetectResult.value = null
+    try {
+      const result = await detectCustomProtocolDraft(clonePlain(draft.value), probe, { probeModelId })
+      protocolDetectResult.value = result
+      if (result.protocol && (result.ok || result.authRejected)) {
+        applyCustomProtocol(result.protocol, result.normalizedBaseURL)
+      }
+      return result
+    } finally {
+      detectingProtocol.value = false
+    }
+  }
+
   function resolveModelParameterDefinitions(
     modality: ModelModality,
     adapterId: string,
@@ -643,8 +693,11 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     saving,
     probingConnection,
     connectionProbeResult,
+    detectingProtocol,
+    protocolDetectResult,
     modelProbing,
     modelProbeResults,
+    batchProbingModality,
     fetchedModels,
     fetchingModality,
     localApiKeyRequired,
@@ -665,6 +718,9 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     toggleConnectionEnabled,
     probeDraftConnection,
     probeDraftModel,
+    probeAllDraftModels,
+    applyCustomProtocol,
+    detectDraftProtocol,
     resolveModelParameterDefinitions,
     resolveModelCapabilityBadges,
     getStaticModelOptions,
