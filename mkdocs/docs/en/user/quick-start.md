@@ -13,15 +13,15 @@ This guide starts with model setup and ends with an improved prompt you can copy
 ## 1. Connect a text model
 
 1. Open the [online optimizer](https://prompt.always200.com/#/basic/user) or the desktop app.
-2. Click **Model Connections** at the top. Stay on **Text** and click **Add Connection**.
-3. Enter a display name, choose a provider for which you have an API key, enter the key, and select a model your account can use. For a built-in official provider, keep the automatically filled API URL at first.
-4. Click **Test Connection**. When it succeeds, click **Create** and make sure the model is enabled.
+2. Click **Model Connections** at the top. On the **Providers** tab, click **Add Provider** (running local services such as Magpie or Ollama are highlighted as **Detected** for one-click prefill).
+3. Choose a provider for which you have an API key, paste the **API Key**, and enable the text model(s) you want to use. For official providers, leave the **Base URL** on its default.
+4. Click **Test Connection** (or **Test** on a model row). Once it succeeds, click **Save Connection** and make sure the provider and model toggles are enabled.
 
 If you do not have an API key yet, read [Model Connections: Before you start](../basic/models.md#before-you-start). For connection errors, see [Connection Issues](../help/connection-issues.md).
 
-![Text model list in Model Connections](../assets/images/product/2026-11/model-manager.jpg)
+![Provider-centric Model Connections workbench](../assets/images/product/2026-11/model-manager.jpg)
 
-*Captured in an isolated demo environment on the November 2026 development build. Configure your own working connection; a preset name does not grant API access.*
+*Captured in an isolated demo environment. Configure your own working connection; a preset provider name does not grant API access.*
 
 ## 2. Enter a task prompt {#enter-prompt}
 

@@ -84,7 +84,7 @@ The web app stores models, favorites, and history in your browser profile's Inde
     | --- | --- |
     | `po_catalog` | Lists all supported product domains, operations, argument positions, and async run contracts |
     | `po_sources_list` / `po_sources_open` / `po_sources_close` / `po_sources_authorize` | Discover, open, close, and authorize desktop or browser data sources |
-    | `po_query` / `po_mutate` | Read and write product domains (`favorites`, `assets`, `templates`, `models`, `imageModels`, `videoModels`, `providers`, `contexts`, `history`, `variables`, `workspaces`, `settings`, `data`) with `expectedRevision` and `requestKey` |
+    | `po_query` / `po_mutate` | Read and write product domains (`favorites`, `assets`, `templates`, `providerConnections`, `models`, `imageModels`, `videoModels`, `providers`, `contexts`, `history`, `variables`, `workspaces`, `settings`, `data`) with `expectedRevision` and `requestKey` |
     | `po_runs_start` / `po_runs_get` / `po_runs_list` / `po_runs_cancel` | Start and poll async runs (`optimize`, `iterate`, `optimize-message`, `test`, `test-conversation`, `test-batch`, `evaluate`, `extract-variables`, `generate-variable-values`, `model-list`, `model-test`, `image`, `image-understand`, `video`, `video-understand`, etc.) |
     | `po_runs_save` / `po_runs_delete` | Archive run results to the active profile or save optimization/iteration runs directly to product History (`target: "history"`) |
     | `po_resources` / `po_data_export_file` | Manage stored images, full ZIP resource packages, and full JSON exports |

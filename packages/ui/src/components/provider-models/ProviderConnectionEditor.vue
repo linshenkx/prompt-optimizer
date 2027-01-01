@@ -510,7 +510,9 @@ const apiKeyUrl = computed(() => {
 const apiKeyPlaceholder = computed(() => {
   if (props.draft.familyId === 'magpie') return t('modelManager.localProviderHelp.magpieKeyPlaceholder')
   if (props.draft.familyId === 'ollama') return t('modelManager.localProviderHelp.ollamaKeyPlaceholder')
-  return t('modelManager.apiKeyPlaceholder')
+  return spec.value.requiresApiKey
+    ? t('modelManager.providerModels.apiKeyRequiredPlaceholder')
+    : t('modelManager.apiKeyPlaceholder')
 })
 
 const defaultBaseUrlPlaceholder = computed(() => {

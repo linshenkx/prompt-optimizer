@@ -337,6 +337,7 @@ const messages = {
       "regionCn": "中国大陆",
       "regionIntl": "国际 / Global",
       "apiKeyLabel": "API Key",
+      "apiKeyRequiredPlaceholder": "粘贴你的 API Key",
       "apiKeyOptional": "API Key（可选）",
       "getApiKey": "获取 Key",
       "accountIdLabel": "Account ID",

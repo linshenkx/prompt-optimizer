@@ -54,7 +54,7 @@ After generation, a preview dialog appears showing:
 
 ## Prerequisites
 
-- Configure a function default model under **Model Connections → Function Defaults**
+- Configure a default model under **Model Connections → Default Models**
 - Prompt cannot be empty
 
 ## Use Cases

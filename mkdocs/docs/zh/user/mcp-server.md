@@ -84,7 +84,7 @@ npx -y @prompt-optimizer/mcp-server
     | --- | --- |
     | `po_catalog` | 返回所有可用业务域、操作参数位置以及异步运行契约 |
     | `po_sources_list` / `po_sources_open` / `po_sources_close` / `po_sources_authorize` | 列出、打开、关闭桌面或网页来源，以及生成网页授权/重连链接 |
-    | `po_query` / `po_mutate` | 查询与写入产品业务域（`favorites`、`assets`、`templates`、`models`、`imageModels`、`videoModels`、`providers`、`contexts`、`history`、`variables`、`workspaces`、`settings`、`data`），写操作需携带 `expectedRevision` 与 `requestKey` |
+    | `po_query` / `po_mutate` | 查询与写入产品业务域（`favorites`、`assets`、`templates`、`providerConnections`、`models`、`imageModels`、`videoModels`、`providers`、`contexts`、`history`、`variables`、`workspaces`、`settings`、`data`），写操作需携带 `expectedRevision` 与 `requestKey` |
     | `po_runs_start` / `po_runs_get` / `po_runs_list` / `po_runs_cancel` | 启动并轮询异步运行（`optimize`、`iterate`、`optimize-message`、`test`、`test-conversation`、`test-batch`、`evaluate`、`extract-variables`、`generate-variable-values`、`model-list`、`model-test`、`image`、`image-understand`、`video`、`video-understand` 等） |
     | `po_runs_save` / `po_runs_delete` | 将运行结果显式归档到当前资料，或以 `target: "history"` 存入产品历史记录 |
     | `po_resources` / `po_data_export_file` | 读写图片库、导入导出完整资源 ZIP 包或导出应用 JSON |

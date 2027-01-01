@@ -20,7 +20,7 @@ Optimize and compare **text-only image generation prompts**. If you already have
 
 ## Reference Image Helpers: Replicate & Style Learn
 
-Both actions appear on the left prompt header and require a vision-capable model under **Model Connections → Function Defaults**:
+Both actions appear on the left prompt header and require a vision-capable model under **Model Connections → Default Models**:
 
 - **Replicate**: Reverse-engineers a reusable prompt and variables from a reference image. See [Text-to-Image Replicate](../auxiliary/replicate.md).
 - **Style Learn**: Keeps your current subject while borrowing lighting, palette, and composition style from a reference image. See [Style Learning](../auxiliary/style-learn.md).

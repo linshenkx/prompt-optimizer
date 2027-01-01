@@ -17,7 +17,7 @@ Click **Export Backup** to create a `.po-backup.zip` archive containing model co
 
 When importing:
 
-- Both `.po-backup.zip` archives and legacy `.json` backups are supported.
+- Both `.po-backup.zip` archives and legacy `.json` backups are supported; historical modality-split backups automatically migrate losslessly into unified provider connections on import.
 - You can pick which parts to restore (app data, favorites, or image assets) before overwriting local state.
 - Backups may contain saved API keys. **Never share a full backup publicly**, and inspect files from others before importing.
 
