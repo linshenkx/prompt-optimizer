@@ -31,7 +31,6 @@ describe('image text2image evaluation closure guard', () => {
     expect(source).toContain('v-for="button in referenceActionButtons"')
     expect(source).toContain('@click="triggerReferenceAction(button.kind)"')
     expect(source).toContain("kind: 'replicate' as ReferenceActionKind")
-    expect(source).toContain("kind: 'style-learn' as ReferenceActionKind")
     expect(source).toContain('referenceAction.requestAction(actionKind)')
     expect(source).toContain('showReferenceDialog.value = true')
     expect(source).toContain('data-testid="image-text2image-analyze-button"')

@@ -412,4 +412,55 @@ describe('ImageStyleExtractor reference migration pipeline', () => {
       背景元素: '城市夜景',
     })
   })
+
+  it('关闭 extractVariables 时要求不提变量并将返回占位平铺为具体值', async () => {
+    const templateManager = {
+      getTemplate: vi.fn().mockResolvedValue({
+        id: 'image-prompt-from-reference-image',
+        name: 'Replicate Image From Reference Image',
+        content: 'unused',
+        metadata: {
+          version: '1.0.1',
+          lastModified: Date.now(),
+          templateType: 'image-prompt-composition',
+          language: 'zh',
+        },
+      }),
+    }
+
+    mockProcessTemplate.mockReturnValue([
+      { role: 'system', content: 'replicate reference image' },
+      { role: 'user', content: 'no variables please' },
+    ])
+
+    mockUnderstand.mockResolvedValue({
+      content: JSON.stringify({
+        prompt: {
+          主体: '一只戴墨镜的 {{主体角色}}',
+          色调: '{{主色}} 胶片感',
+        },
+        defaults: {
+          主体角色: '白色柴犬',
+        },
+      }),
+    })
+
+    const preview = await resolveReferencePromptPreview({
+      mode: 'replicate',
+      originalPrompt: '',
+      extractVariables: false,
+      imageB64: 'ZmFrZS1pbWFnZQ==',
+      mimeType: 'image/png',
+      modelConfig,
+      templateManager: templateManager as any,
+      referenceMode: 'text2image',
+    })
+
+    const contextArg = mockProcessTemplate.mock.calls.at(-1)?.[1] as Record<string, string>
+    expect(contextArg.promptRequirement).toContain('不要提取任何 {{变量}} 占位符')
+    expect(preview.prompt).toContain('白色柴犬')
+    expect(preview.prompt).not.toContain('{{主体角色}}')
+    expect(preview.prompt).not.toContain('{{主色}}')
+    expect(preview.variableDefaults).toEqual({})
+  })
 })

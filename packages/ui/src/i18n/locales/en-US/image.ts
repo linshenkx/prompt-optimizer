@@ -60,10 +60,16 @@ const messages = {
       "analyzing": "Analyzing the reference image…",
       "generate": "Generate prompt",
       "replicateAction": "Replicate",
-      "replicateActionDescription": "Generate a reusable prompt from the reference image and replace the current prompt",
+      "replicateActionDescription": "Upload a reference image to replicate it directly, or optionally enter a new subject to keep its style and composition",
       "styleLearnAction": "Style Learn",
       "styleLearnActionDescription": "Keep the current subject, blend in the reference image's style, composition, and color, and update the current prompt",
       "styleLearnDisabledHint": "Enter what you want to generate first",
+      "subjectBriefLabel": "Replace subject / blend your idea (optional)",
+      "subjectBriefPlaceholder": "Leave blank to replicate the reference image; enter a new subject or scene to blend naturally into its style and layout",
+      "useCurrentBrief": "Use current prompt",
+      "extractVariables": "Auto-extract replaceable variables (for multi-column reuse)",
+      "recipeReady": "Reusable reference recipe ready (review and tweak before applying)",
+      "defaultValuePlaceholder": "Enter variable default value",
       "processingStatus": "Processing",
       "readyStatus": "Ready",
       "errorStatus": "Failed",
@@ -73,7 +79,8 @@ const messages = {
       "variablePreview": "Extracted Variables",
       "noVariables": "No variables have been extracted yet",
       "applyToPrompt": "Apply To Current Prompt",
-      "applySuccess": "Updated the current prompt"
+      "applySuccess": "Updated the current prompt",
+      "applySuccessWithVars": "Updated the current prompt and filled {count} variable defaults"
     },
     "generation": {
       "imageModel": "Image Model",

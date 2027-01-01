@@ -712,7 +712,7 @@
         <ImageReferenceDialog
             v-if="showReferenceDialog"
             :kind="referenceAction.actionKind"
-            :original-prompt="referenceAction.currentPromptSnapshot"
+            :original-prompt="originalPrompt"
             @busy="isExtractingFromImage = $event"
             @configure="openFunctionModelManager"
             @close="closeReferenceDialog"
@@ -1950,17 +1950,8 @@ const referenceActionButtons = computed(() => ([
         kind: 'replicate' as ReferenceActionKind,
         labelKey: 'imageWorkspace.referenceImage.replicateAction',
         tooltipKey: 'imageWorkspace.referenceImage.replicateActionDescription',
-        loading: isExtractingFromImage.value && referenceAction.actionKind === 'replicate',
+        loading: isExtractingFromImage.value,
         disabled: isExtractingFromImage.value || isOptimizing.value,
-    },
-    {
-        kind: 'style-learn' as ReferenceActionKind,
-        labelKey: 'imageWorkspace.referenceImage.styleLearnAction',
-        tooltipKey: referenceAction.canTriggerStyleLearning
-            ? 'imageWorkspace.referenceImage.styleLearnActionDescription'
-            : 'imageWorkspace.referenceImage.styleLearnDisabledHint',
-        loading: isExtractingFromImage.value && referenceAction.actionKind === 'style-learn',
-        disabled: isExtractingFromImage.value || isOptimizing.value || !referenceAction.canTriggerStyleLearning,
     },
 ]))
 
@@ -1998,7 +1989,12 @@ const applyReferenceResult = (preview: ReferencePromptPreview, imageSrc: string)
     referenceAction.setResultPreview(preview)
     if (referenceAction.applyToCurrentPrompt()) {
         queueSessionSave()
-        toast.success(t('imageWorkspace.referenceImage.applySuccess'))
+        const varCount = Object.keys(preview.variableDefaults).length
+        toast.success(
+            varCount > 0
+                ? t('imageWorkspace.referenceImage.applySuccessWithVars', { count: varCount })
+                : t('imageWorkspace.referenceImage.applySuccess'),
+        )
     }
     closeReferenceDialog()
 }
