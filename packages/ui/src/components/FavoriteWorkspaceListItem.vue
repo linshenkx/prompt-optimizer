@@ -80,6 +80,21 @@
             </NButton>
           </NSpace>
 
+          <NButton
+            v-if="!showQuickActions && showCompactCopy"
+            data-testid="favorite-workspace-item-copy"
+            quaternary
+            circle
+            size="small"
+            :title="t('favorites.manager.card.copyContent')"
+            :aria-label="t('favorites.manager.card.copyContent')"
+            @click.stop="$emit('copy', favorite)"
+          >
+            <template #icon>
+              <NIcon :size="16"><Copy /></NIcon>
+            </template>
+          </NButton>
+
           <NDropdown trigger="click" :options="menuOptions" @select="handleMenuSelect">
             <NButton data-testid="favorite-workspace-item-menu" quaternary circle size="small" @click.stop>
               <template #icon>
@@ -168,6 +183,7 @@ interface Props {
   category?: FavoriteCategory
   isSelected?: boolean
   showQuickActions?: boolean
+  showCompactCopy?: boolean
   variant?: 'list' | 'card'
 }
 

@@ -2,24 +2,16 @@
     <!--
         Extension App 入口组件
 
-        职责:
-        - 作为 Chrome 扩展应用的入口点
-        - 渲染 PromptOptimizerApp 主组件
-
-        说明:
-        - 所有核心逻辑已迁移至 @prompt-optimizer/ui 的 PromptOptimizerApp
-        - 此文件仅作为应用壳，减少代码重复
+        - 侧边栏形态（?surface=sidepanel）：渲染轻量桌面 SidePanelApp 助手壳（快捷优化 + 提示词库）
+        - 完整标签页形态：渲染完整 PromptOptimizerApp 工作台
     -->
-    <PromptOptimizerApp />
+    <SidePanelApp v-if="isSidePanel" />
+    <PromptOptimizerApp v-else />
 </template>
 
 <script setup lang="ts">
-/**
- * Extension App 入口组件
- *
- * @description
- * 轻量级入口组件，渲染 PromptOptimizerApp 主应用。
- * 所有业务逻辑、状态管理和事件处理均在 PromptOptimizerApp 中实现。
- */
-import { PromptOptimizerApp } from "@prompt-optimizer/ui";
+import { isExtensionSidePanelSurface, PromptOptimizerApp } from "@prompt-optimizer/ui";
+import SidePanelApp from "./sidepanel/SidePanelApp.vue";
+
+const isSidePanel = isExtensionSidePanelSurface();
 </script>

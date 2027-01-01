@@ -169,6 +169,7 @@
               :category="getCategoryById(favorite.category)"
               :is-selected="selectedFavorite?.id === favorite.id && workspaceMode === 'detail'"
               :show-quick-actions="!isMobile"
+              :show-compact-copy="isMobile"
               @select="handleSelectFavorite"
               @edit="handleEditFavorite"
               @delete="handleDeleteFavorite"
@@ -272,6 +273,7 @@ import { useToast } from '../composables/ui/useToast'
 import type { AppServices } from '../types/services'
 import { getI18nErrorMessage } from '../utils/error'
 import {
+  dispatchFavoriteUpdatedEvent,
   FAVORITE_UPDATED_EVENT,
   getFavoriteUpdatedEventDetail,
 } from '../utils/favorite-events'
@@ -758,6 +760,7 @@ const openImportPanel = () => {
 
 const handleEditorSaved = async (favoriteId: string) => {
   await Promise.all([loadFavorites(), loadCategories()])
+  dispatchFavoriteUpdatedEvent(favoriteId)
   const updatedFavorite = favorites.value.find((favorite) => favorite.id === favoriteId) || null
   selectedFavorite.value = updatedFavorite
   workspaceMode.value = 'detail'
@@ -767,6 +770,7 @@ const handleEditorSaved = async (favoriteId: string) => {
 
 const handleImportCompleted = async () => {
   await Promise.all([loadFavorites(), loadCategories()])
+  dispatchFavoriteUpdatedEvent('import')
 
   if (!selectedFavorite.value && filteredFavorites.value.length > 0) {
     selectedFavorite.value = filteredFavorites.value[0]
@@ -920,6 +924,7 @@ const handleDeleteFavorite = async (favorite: FavoritePrompt) => {
     const servicesValue = services?.value
     if (servicesValue?.favoriteManager) {
       await servicesValue.favoriteManager.deleteFavorite(favorite.id)
+      dispatchFavoriteUpdatedEvent(favorite.id)
       message.success(t('favorites.manager.actions.deleteSuccess'))
       await loadFavorites()
     } else {
@@ -1002,6 +1007,7 @@ const handleActionMenuSelect = async (key: string) => {
         if (servicesValue?.favoriteManager) {
           const allIds = favorites.value.map((favorite) => favorite.id)
           await servicesValue.favoriteManager.deleteFavorites(allIds)
+          dispatchFavoriteUpdatedEvent('clear')
           message.success(t('favorites.manager.actions.clearSuccess'))
           await loadFavorites()
         } else {

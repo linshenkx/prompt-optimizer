@@ -136,6 +136,15 @@ const messages = {
         "contentTitle": "Content",
         "extraTitle": "Extra details",
         "useCountInline": "{count} uses",
+        "variableFill": {
+          "title": "Fill variables & copy",
+          "copyFilled": "Copy filled prompt",
+          "reset": "Reset",
+          "placeholder": "Enter {name}...",
+          "remainingCount": "{count} unfilled",
+          "allFilled": "All filled",
+          "copiedSuccess": "Filled prompt copied"
+        },
         "garden": {
           "snapshotTitle": "Prompt Garden Snapshot",
           "snapshotHint": "Imported visual assets and variable settings from Prompt Garden",

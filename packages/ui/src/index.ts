@@ -115,6 +115,8 @@ export { default as AppPreviewImageGroup } from "./components/media/AppPreviewIm
 
 // App 布局组件
 export { AppHeaderActions, AppCoreNav, PromptOptimizerApp } from "./components/app-layout";
+export { default as WorkspaceStatusBanners } from "./components/app-layout/WorkspaceStatusBanners.vue";
+export { default as FavoriteVariableQuickCopy } from "./components/favorites/FavoriteVariableQuickCopy.vue";
 
 // Router（由 UI 包提供，应用层应安装此 router 以避免多实例/注入不一致）
 export { router } from "./router";
@@ -124,6 +126,11 @@ export { EvaluationPanel, EvaluateButton, EvaluationScoreBadge } from "./compone
 
 // 导出 Naive UI 组件 (解决组件解析问题)
 export {
+  NConfigProvider,
+  NGlobalStyle,
+  NAlert,
+  NPopover,
+  NSpin,
   NFlex,
   NButton,
   NCard,
@@ -250,6 +257,40 @@ export {
 
 // 导出数据转换工具和类型
 export { DataTransformer, OptionAccessors } from "./utils/data-transformer";
+export { getProviderDisplayName, getTextModelConfigDisplayName } from "./utils/provider-display";
+export { parseFavoriteReproducibility } from "./utils/favorite-reproducibility";
+export { dispatchFavoriteUpdatedEvent, FAVORITE_UPDATED_EVENT } from "./utils/favorite-events";
+export { broadcastCrossWindowSync, subscribeCrossWindowSync } from "./utils/cross-window-sync";
+export type { CrossWindowSyncMessage, CrossWindowSyncPayload } from "./utils/cross-window-sync";
+export {
+  buildExtensionFullTabUrl,
+  consumePendingExtensionAction,
+  deriveFavoriteTitleFromSelection,
+  EXTENSION_ACTION_TARGET_KEY,
+  EXTENSION_PENDING_ACTION_KEY,
+  EXTENSION_SIDEPANEL_ONBOARDING_DISMISSED_KEY,
+  isChromeExtensionRuntime,
+  isExtensionSidePanelSurface,
+  openExtensionFullTab,
+  readExtensionActionDefaultTarget,
+  readSidePanelOnboardingDismissed,
+  subscribeExtensionActionDefaultTarget,
+  subscribePendingExtensionActions,
+  writeExtensionActionDefaultTarget,
+  writeSidePanelOnboardingDismissed,
+} from "./utils/extension-surface";
+export type {
+  ExtensionActionDefaultTarget,
+  PendingExtensionAction,
+  PendingExtensionActionType,
+} from "./utils/extension-surface";
+export { useBasicSystemSession } from "./stores/session/useBasicSystemSession";
+export { useBasicUserSession } from "./stores/session/useBasicUserSession";
+export { useImageText2ImageSession } from "./stores/session/useImageText2ImageSession";
+export { useVideoCreateSession } from "./stores/session/useVideoCreateSession";
+export { useSessionManager } from "./stores/session/useSessionManager";
+export { useGlobalSettings } from "./stores/settings/useGlobalSettings";
+export { observeSessionSaves } from "./stores/session/sessionPersistence";
 export type {
   SelectOption,
   ModelSelectOption,

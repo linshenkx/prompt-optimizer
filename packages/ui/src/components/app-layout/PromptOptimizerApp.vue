@@ -63,19 +63,25 @@
                         :favorites-active="isFavoritesRoute"
                         :backup-reminder-due="dataBackupReminderDue"
                         :app-version="appVersion"
+                        :extension-action-target="extensionBridge.extensionActionTarget.value"
+                        @update-extension-action-target="extensionBridge.updateExtensionActionTarget"
                         @open-website="openOfficialWebsite"
                         @open-docs="openDocumentationSite"
                         @open-github="openGithubRepo"
                     />
                 </template>
                 <template #main>
-                    <NAlert v-if="saveFailure" class="workspace-save-warning" type="warning" data-testid="workspace-save-warning">
-                        {{ t(saveFailure[1] === 'conflict' ? 'workspace.sessionConflict' : 'workspace.sessionSaveFailed') }}
-                        <NButton v-if="saveFailure[1] === 'failed'" size="tiny" :loading="sessionManager.isSaving"
-                            @click="sessionManager.flushSubModeSession(saveFailure[0])">
-                            {{ t('common.retry') }}
-                        </NButton>
-                    </NAlert>
+                    <WorkspaceStatusBanners
+                        :save-failure="saveFailure"
+                        :is-saving="sessionManager.isSaving"
+                        :pending-selection="extensionBridge.pendingSelection.value"
+                        @retry-save="sessionManager.flushSubModeSession"
+                        @copy-conflict-draft="extensionBridge.copyConflictDraft"
+                        @reload-conflict-session="extensionBridge.reloadConflictSession"
+                        @replace-selection="extensionBridge.replaceWithPendingSelection"
+                        @append-selection="extensionBridge.appendPendingSelection"
+                        @dismiss-selection="extensionBridge.dismissPendingSelection"
+                    />
                     <!-- 🔧 路由架构：使用 RouterView 自动渲染对应的工作区容器 -->
                     <!-- - /basic/system → BasicSystemWorkspace -->
                     <!-- - /basic/user → BasicUserWorkspace -->
@@ -273,8 +279,6 @@ import { DOCS_BASE_URL } from '../../docs/site-docs'
 import { registerOptionalIntegrations } from '../../integrations/registerOptionalIntegrations';
 import { useI18n } from "vue-i18n";
 import {
-    NAlert,
-    NButton,
     NConfigProvider,
     NGlobalStyle,
     NResult,
@@ -288,6 +292,9 @@ hljs.registerLanguage("json", jsonLang);
 // 内部组件导入
 import MainLayoutUI from '../MainLayout.vue'
 import CompactNavigation from './CompactNavigation.vue'
+import WorkspaceStatusBanners from './WorkspaceStatusBanners.vue'
+import { useExtensionSidePanelBridge } from '../../composables/app/useExtensionSidePanelBridge'
+import { broadcastCrossWindowSync } from '../../utils/cross-window-sync'
 import { useWorkspaceViewState } from '../../composables/ui/useWorkspaceViewState'
 import { useWorkspaceLayout } from '../../composables/ui/useWorkspaceLayout'
 import { hasCompactModalLayers } from '../../composables/ui/useCompactModalBack'
@@ -1300,57 +1307,6 @@ watch(
     }
 );
 
-/*
-// 同步优化模型选择到 session store（已废弃：模型选择以 Session Store 为唯一真源）
-// 🔧 Codex 修复：Image 模式使用 updateTextModel，Basic 模式使用 updateOptimizeModel
-// 🔧 清理：Pro 模式的模型选择已由各 workspace/controller 直接管理，不在此处写入
-watch(
-    () => modelManager.selectedOptimizeModel,
-    (newModel) => {
-        // 🔧 Pro 模式的模型选择已由 workspace/controller 持久化到 session store
-        // 避免在此处写入导致双写或污染
-        if (routeFunctionMode.value === 'pro') return;
-
-        const session = getCurrentSession();
-        if (!session) return;
-
-        // Image 模式使用 updateTextModel
-        if (routeFunctionMode.value === 'image') {
-            // 避免模型选择初始化/短暂空值时覆盖 image session（导致下拉变成"未选择"）
-            if (!modelManager.isModelSelectionReady || !newModel) {
-                return;
-            }
-            if (typeof (session as { updateTextModel?: unknown }).updateTextModel === 'function') {
-                (session as { updateTextModel: (model: string) => void }).updateTextModel(newModel || '');
-            }
-        } else {
-            // Basic 模式使用 updateOptimizeModel
-            if (typeof (session as { updateOptimizeModel?: unknown }).updateOptimizeModel === 'function') {
-                (session as { updateOptimizeModel: (model: string) => void }).updateOptimizeModel(newModel || '');
-            }
-        }
-    }
-);
-
-// 同步测试模型选择到 session store
-// 🔧 Codex 修复：Image 模式没有对应的 testModel 字段，跳过同步
-// 🔧 清理：Pro 模式的测试模型选择已由各 workspace/controller 直接管理
-watch(
-    () => modelManager.selectedTestModel,
-    (newModel) => {
-        // 🔧 Pro 模式的测试模型选择已由 workspace/controller 持久化到 session store
-        // Image 模式不使用 testModel 字段
-        if (routeFunctionMode.value === 'image') return;
-        if (routeFunctionMode.value === 'pro') return;
-
-        const session = getCurrentSession();
-        if (session && typeof (session as { updateTestModel?: unknown }).updateTestModel === 'function') {
-            (session as { updateTestModel: (model: string) => void }).updateTestModel(newModel || '');
-        }
-    }
-);
-
-*/
 // 当前选中的模板（根据 system/user 模式映射到 optimizer 对应字段）
 // 注意：必须在任何 watch/计算属性引用之前声明，避免 TDZ。
 // （选择已下沉到各 workspace；此处不再维护 currentSelectedTemplate）
@@ -1975,6 +1931,7 @@ const handleTemplateLanguageChanged = (_newLanguage: string) => {
         window.dispatchEvent(new Event("image-workspace-refresh-templates"));
         window.dispatchEvent(new Event("video-workspace-refresh-templates"));
         window.dispatchEvent(new Event("image-workspace-refresh-iterate-select"));
+        broadcastCrossWindowSync({ type: "templates-updated" });
     }
 };
 
@@ -1993,6 +1950,7 @@ const handleTemplateManagerClosed = () => {
         window.dispatchEvent(new Event("pro-workspace-refresh-templates"));
         window.dispatchEvent(new Event("image-workspace-refresh-templates"));
         window.dispatchEvent(new Event("video-workspace-refresh-templates"));
+        broadcastCrossWindowSync({ type: "templates-updated" });
     }
 };
 
@@ -2080,6 +2038,7 @@ const dispatchTextModelRefreshEvents = () => {
 const handleTextModelsUpdated = async () => {
     await refreshTextModels();
     dispatchTextModelRefreshEvents();
+    broadcastCrossWindowSync({ type: "models-updated", kind: "text" });
 };
 provide("notifyTextModelsUpdated", handleTextModelsUpdated);
 
@@ -2094,6 +2053,7 @@ const handleModelManagerClosed = async () => {
     if (typeof window !== "undefined") {
         dispatchTextModelRefreshEvents();
         window.dispatchEvent(new Event("image-workspace-refresh-image-models"));
+        broadcastCrossWindowSync({ type: "models-updated", kind: "image" });
     }
 };
 
@@ -2188,6 +2148,22 @@ const videoSession = useVideoCreateSession();
 const isWorkspaceBusy = () => !isReady.value || arenaSession.running || videoSession.busy || videoSession.querying || (!isVideoExtension() && !!videoSession.activeRun) ||
   hasSessionConflicts(services.value?.preferenceService) ||
   !!activeWorkspaceRef.value?.isUpdateBusy?.();
+
+const extensionBridge = useExtensionSidePanelBridge({
+  isReady,
+  getPreferenceService: () => services.value?.preferenceService,
+  getCurrentRoutePath: () => routerInstance.currentRoute.value.path,
+  getCurrentRouteFullPath: () => routerInstance.currentRoute.value.fullPath,
+  navigateToSubModeKey,
+  sessionManager,
+  basicSystemSession,
+  basicUserSession,
+  proVariableSession,
+  handleSaveFavorite,
+  refreshTextModels,
+  isWorkspaceBusy,
+  t,
+});
 const prepareSessionRestore = async (): Promise<(() => void) | null> => {
   if (isWorkspaceBusy()) return null;
   const resume = await sessionManager.beginSessionRestore();

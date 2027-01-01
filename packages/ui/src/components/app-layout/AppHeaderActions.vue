@@ -110,6 +110,33 @@
                         data-testid="header-tools-data-dot"
                     />
                 </NButton>
+                <div
+                    v-if="extensionActionTarget"
+                    class="header-tools-extension-pref"
+                    data-testid="header-extension-default-open-preference"
+                >
+                    <span class="header-tools-extension-label">{{ $t('workspace.extensionDefaultOpen') }}</span>
+                    <div class="header-tools-extension-toggle" role="group" :aria-label="$t('workspace.extensionDefaultOpen')">
+                        <button
+                            type="button"
+                            class="header-tools-extension-option"
+                            :aria-pressed="extensionActionTarget === 'sidepanel'"
+                            data-testid="header-extension-default-open-sidepanel"
+                            @click="emit('update-extension-action-target', 'sidepanel')"
+                        >
+                            {{ $t('workspace.extensionSurfaceSidePanel') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="header-tools-extension-option"
+                            :aria-pressed="extensionActionTarget === 'tab'"
+                            data-testid="header-extension-default-open-tab"
+                            @click="emit('update-extension-action-target', 'tab')"
+                        >
+                            {{ $t('workspace.extensionSurfaceFullTab') }}
+                        </button>
+                    </div>
+                </div>
             </div>
         </NPopover>
     </div>
@@ -179,17 +206,20 @@ import ActionButtonUI from '../ActionButton.vue'
 import ThemeToggleUI from '../ThemeToggleUI.vue'
 import LanguageSwitchDropdown from '../LanguageSwitchDropdown.vue'
 import UpdaterIcon from '../UpdaterIcon.vue'
+import type { ExtensionActionDefaultTarget } from '../../utils/extension-surface'
 import { NBadge, NButton, NPopover, NTag } from 'naive-ui'
 
 interface Props {
     appVersion: string
     favoritesActive?: boolean
     backupReminderDue?: boolean
+    extensionActionTarget?: ExtensionActionDefaultTarget | null
 }
 
 withDefaults(defineProps<Props>(), {
     favoritesActive: false,
     backupReminderDue: false,
+    extensionActionTarget: null,
 })
 
 const emit = defineEmits<{
@@ -199,6 +229,7 @@ const emit = defineEmits<{
     'open-favorites': []
     'open-data-manager': []
     'open-variables': []
+    'update-extension-action-target': [target: ExtensionActionDefaultTarget]
     'open-website': []
     'open-docs': []
     'open-github': []
@@ -307,6 +338,49 @@ const handleOpenGithub = () => {
 .header-tools-item-dot {
     margin-left: auto;
     flex-shrink: 0;
+}
+
+.header-tools-extension-pref {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 8px 6px 2px;
+    border-top: 1px solid var(--ui-border);
+}
+
+.header-tools-extension-label {
+    font-size: var(--ui-text-xs);
+    color: var(--ui-text-2);
+}
+
+.header-tools-extension-toggle {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 2px;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-surface-subtle);
+    border: 1px solid var(--ui-border);
+}
+
+.header-tools-extension-option {
+    border: 0;
+    background: transparent;
+    color: var(--ui-text-2);
+    font: inherit;
+    font-size: var(--ui-text-xs);
+    padding: 4px 6px;
+    border-radius: var(--ui-radius-xs);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.header-tools-extension-option[aria-pressed="true"] {
+    background: var(--ui-surface);
+    color: var(--ui-text-1);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .about-panel {

@@ -136,6 +136,15 @@ const messages = {
         "contentTitle": "正文内容",
         "extraTitle": "扩展信息",
         "useCountInline": "已使用 {count} 次",
+        "variableFill": {
+          "title": "填入变量并复制",
+          "copyFilled": "复制填充结果",
+          "reset": "重置",
+          "placeholder": "输入 {name}...",
+          "remainingCount": "{count} 项未填",
+          "allFilled": "全部已填",
+          "copiedSuccess": "已复制填充后的提示词"
+        },
         "garden": {
           "snapshotTitle": "Prompt Garden 快照",
           "snapshotHint": "展示从 Prompt Garden 导入的可视化资源和变量配置",
