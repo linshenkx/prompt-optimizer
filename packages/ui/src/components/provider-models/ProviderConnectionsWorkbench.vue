@@ -106,7 +106,7 @@ import ProviderConnectionEditor from './ProviderConnectionEditor.vue'
 import AddProviderConnectionPicker from './AddProviderConnectionPicker.vue'
 import ChatGPTSubscriptionConnection from '../ChatGPTSubscriptionConnection.vue'
 import ChatGPTSubscriptionAccount from '../ChatGPTSubscriptionAccount.vue'
-import { useProviderConnectionManager } from './useProviderConnectionManager'
+import { notifyAllModelWorkspacesUpdated, useProviderConnectionManager } from './useProviderConnectionManager'
 
 const props = defineProps<{
   active: boolean
@@ -366,6 +366,7 @@ async function handleDelete() {
 
 async function handleSubscriptionUpdated() {
   await mgr.loadConnections()
+  notifyAllModelWorkspacesUpdated()
   emit('modelsUpdated')
 }
 

@@ -29,8 +29,8 @@
             :placeholder="t('modelManager.providerModels.connectionNamePlaceholder')"
             data-testid="provider-connection-name"
           />
-          <div class="editor-subline">
-            <span class="editor-family-label">{{ spec.name }}</span>
+          <div v-if="showFamilySubtitle || spec.regions.length > 1" class="editor-subline">
+            <span v-if="showFamilySubtitle" class="editor-family-label">{{ spec.name }}</span>
             <NRadioGroup
               v-if="spec.regions.length > 1"
               v-model:value="draft.region"
@@ -213,29 +213,6 @@
 
       <!-- Zone 3: Models & Capabilities Stage -->
       <section class="editor-zone editor-capabilities">
-        <div v-if="visibleModalities.length > 1" class="modality-segment-bar" role="tablist">
-          <button
-            v-for="mod in visibleModalities"
-            :key="mod"
-            type="button"
-            role="tab"
-            :aria-selected="activeModality === mod"
-            class="modality-segment-btn"
-            :class="{ 'modality-segment-btn--active': activeModality === mod }"
-            :data-testid="`modality-tab-${mod}`"
-            @click="activeModality = mod"
-          >
-            <component :is="modalityIcons[mod]" :size="14" />
-            <span>{{ modalityLabels[mod] }}</span>
-            <span
-              class="modality-segment-dot"
-              :class="{ 'modality-segment-dot--on': Boolean(draft.capabilities[mod]?.enabled && (draft.capabilities[mod]?.models.length ?? 0) > 0) }"
-              aria-hidden="true"
-            />
-            <span class="modality-segment-count">{{ draft.capabilities[mod]?.models.length ?? 0 }}</span>
-          </button>
-        </div>
-
         <ModalityCapabilityCard
           v-if="activeModality"
           :connection="draft"
@@ -256,7 +233,32 @@
           @add-model="(m, id) => emit('addModel', m, id)"
           @fetch-models="(m) => emit('fetchModels', m)"
           @probe-model="(m, entry) => emit('probeModel', m, entry)"
-        />
+        >
+          <template v-if="visibleModalities.length > 1" #tabs>
+            <div class="modality-segment-bar" role="tablist">
+              <button
+                v-for="mod in visibleModalities"
+                :key="mod"
+                type="button"
+                role="tab"
+                :aria-selected="activeModality === mod"
+                class="modality-segment-btn"
+                :class="{ 'modality-segment-btn--active': activeModality === mod }"
+                :data-testid="`modality-tab-${mod}`"
+                @click="activeModality = mod"
+              >
+                <component :is="modalityIcons[mod]" :size="14" />
+                <span>{{ modalityLabels[mod] }}</span>
+                <span
+                  class="modality-segment-dot"
+                  :class="{ 'modality-segment-dot--on': Boolean(draft.capabilities[mod]?.enabled && (draft.capabilities[mod]?.models.length ?? 0) > 0) }"
+                  aria-hidden="true"
+                />
+                <span class="modality-segment-count">{{ draft.capabilities[mod]?.models.length ?? 0 }}</span>
+              </button>
+            </div>
+          </template>
+        </ModalityCapabilityCard>
       </section>
     </div>
 
@@ -378,6 +380,9 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const spec = computed(() => getProviderFamilySpec(props.draft.familyId))
+const showFamilySubtitle = computed(
+  () => props.draft.name.trim().toLowerCase() !== spec.value.name.trim().toLowerCase(),
+)
 const isOauth = computed(() => props.draft.authKind === 'oauth-subscription')
 const isChromeBuiltIn = computed(() => props.draft.authKind === 'browser-builtin')
 const isSpecialReadonly = computed(() => isOauth.value || isChromeBuiltIn.value)

@@ -161,6 +161,10 @@ describe('ProviderConnectionsWorkbench', () => {
     expect(wrapper.find('[data-testid="modality-tab-image"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="modality-tab-video"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="modality-card-image"]').exists()).toBe(true)
+    // Duplicate family subtitle is hidden when connection name equals family name
+    expect(wrapper.find('.editor-family-label').exists()).toBe(false)
+    // Single model hides redundant Default tag
+    expect(wrapper.find('[data-testid="model-row-image-doubao-seedream-5-5-261028"]').text()).not.toContain('默认')
 
     // Connection-level probe
     await wrapper.find('[data-testid="provider-test-connection"]').trigger('click')

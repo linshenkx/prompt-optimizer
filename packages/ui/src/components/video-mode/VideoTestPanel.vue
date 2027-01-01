@@ -86,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, inject, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, h, inject, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useElementSize, useTimestamp } from '@vueuse/core'
 import { NAlert, NButton, NCard, NText } from 'naive-ui'
@@ -115,6 +115,8 @@ import VideoParamControl from './VideoParamControl.vue'
 import { useVideoSettings } from './useVideoSettings'
 import { useTemporaryVariables } from '../../composables/variable/useTemporaryVariables'
 import type { VariableManagerHooks } from '../../composables/prompt/useVariableManager'
+import { groupLegacyItemsByConnection, useConnectionGrouping } from '../../composables/model/useConnectionGrouping'
+import type { AppServices } from '../../types/services'
 
 const props = defineProps<{ compact: boolean; inputPending: boolean; editSource: (view: 'original' | 'workspace') => Promise<void> }>()
 const emit = defineEmits<{ scroll: [event: Event]; 'reference-limit': [count: number] }>()
@@ -152,6 +154,8 @@ const grid = computed(() => 'repeat(' + visibleIds.value.length + ', minmax(0, 1
 const setCount = (count: 2 | 3 | 4) => { state.value.columnCount = count; void persist() }
 const models = ref<VideoModelSummary[]>([])
 const modelsLoaded = ref(false)
+const services = inject<Ref<AppServices | null>>('services', ref(null))
+const { resolveMeta } = useConnectionGrouping(services, 'video', () => models.value.map(m => m.id).join(','))
 const inputCompatibility = (model?: VideoModelSummary) => {
   const spec = model && getVideoModelSpec(model.modelId, model.providerId)
   if (!spec) return
@@ -160,27 +164,47 @@ const inputCompatibility = (model?: VideoModelSummary) => {
   if (!result.compatible) return { reason: t(result.reasonKey, result.params ?? {}), unsupported: result.kind === 'unsupported' }
 }
 const compatibilityReason = (model?: VideoModelSummary) => inputCompatibility(model)?.reason
-const selections = computed(() => models.value.map(config => {
-  const providerLabel = t(VIDEO_PROVIDERS[config.providerId].labelKey)
-  const groupLabel = config.name === getVideoModelSpec(config.modelId, config.providerId)?.name
-    ? providerLabel : config.name
-  const choices = listVideoModelPresets(config.providerId, config.modelId).flatMap(spec => {
-    const model = resolveVideoConfigModel(config, spec.id)
-    if (!model) return []
-    const configModelId = spec.id === config.modelId ? undefined : config.modelId
-    const compatibility = inputCompatibility(model)
-    const unsupportedReason = compatibility?.unsupported ? compatibility.reason : ''
-    const modelLabel = videoModelLabel(model)
-    const wireModel = videoWireModel(model)
-    return [{ key: JSON.stringify([config.id, spec.id]), groupLabel, configModelId, model, modelLabel,
-      label: [modelLabel, unsupportedReason].filter(Boolean).join(' · '), disabled: !!unsupportedReason,
-      searchText: [wireModel, spec.name !== wireModel && spec.name].filter(Boolean).join(' ') }]
+const selections = computed(() => {
+  const buckets = groupLegacyItemsByConnection(
+    models.value,
+    (config) => config.id,
+    (config) => config.modelId,
+    resolveMeta,
+  )
+  return buckets.map(bucket => {
+    const primary = bucket.items[0]
+    const providerLabel = t(VIDEO_PROVIDERS[primary.providerId].labelKey)
+    const groupLabel = primary.name === getVideoModelSpec(primary.modelId, primary.providerId)?.name
+      ? providerLabel : primary.name
+    const mountedByModelId = new Map(bucket.items.map(cfg => [cfg.modelId, cfg]))
+    const presets = listVideoModelPresets(primary.providerId, primary.modelId)
+    const orderedPresets = bucket.defaultModelId
+      ? [
+        ...presets.filter(spec => spec.id === bucket.defaultModelId),
+        ...presets.filter(spec => spec.id !== bucket.defaultModelId),
+      ]
+      : presets
+    const choices = orderedPresets.flatMap(spec => {
+      const targetConfig = mountedByModelId.get(spec.id) ?? primary
+      const model = resolveVideoConfigModel(targetConfig, spec.id)
+      if (!model) return []
+      const configModelId = spec.id === targetConfig.modelId ? undefined : targetConfig.modelId
+      const compatibility = inputCompatibility(model)
+      const unsupportedReason = compatibility?.unsupported ? compatibility.reason : ''
+      const modelLabel = videoModelLabel(model)
+      const wireModel = videoWireModel(model)
+      return [{ key: JSON.stringify([targetConfig.id, spec.id]), groupLabel, configModelId, model, modelLabel,
+        label: [modelLabel, unsupportedReason].filter(Boolean).join(' · '), disabled: !!unsupportedReason,
+        searchText: [wireModel, spec.name !== wireModel && spec.name].filter(Boolean).join(' ') }]
+    })
+    return { config: primary, configIds: new Set(bucket.items.map(c => c.id)), groupLabel, searchText: [providerLabel, primary.name].join(' '), choices }
   })
-  return { config, groupLabel, searchText: [providerLabel, config.name].join(' '), choices }
-}))
+})
 const selectionFor = (id: VideoVariantId) => {
   const { configId, modelId } = state.value.columns[id]
-  const group = configId ? selections.value.find(item => item.config.id === configId) : selections.value[0]
+  const group = configId
+    ? selections.value.find(item => item.configIds.has(configId))
+    : selections.value[0]
   const selectedModel = modelId || group?.config.modelId
   return group?.choices.find(choice => choice.model.modelId === selectedModel)
 }

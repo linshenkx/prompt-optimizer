@@ -36,6 +36,7 @@ import type { ModelSelectOption } from '../types/select-options'
 import type { ModelSelectorGroup } from '../types/model-selector'
 import { findTextModelSelection, getTextModelSelectionConfigId } from '../utils/text-model-selection'
 import { getTextModelCatalog, loadTextModelCatalog, mergeModelOptions, rankModelOptions, rememberTextModel } from '../composables/model/textModelCatalog'
+import { groupLegacyItemsByConnection, useConnectionGrouping } from '../composables/model/useConnectionGrouping'
 
 defineOptions({ inheritAttrs: false })
 const { t } = useI18n()
@@ -59,6 +60,7 @@ const addConnection = inject<((tab: 'text') => Promise<void>) | null>('addModelC
 const openModelManager = inject<((tab: 'text', configId: string) => void | Promise<void>) | null>('openModelManager', null)
 const open = ref(false)
 const options = computed(() => unref(props.options) || [])
+const { resolveMeta } = useConnectionGrouping(services, 'text', () => options.value.map(o => o.value).join(','))
 const catalog = computed(() => services.value ? getTextModelCatalog(services.value) : undefined)
 const selected = computed(() => findTextModelSelection(options.value, props.modelValue))
 const additionalSelection = computed(() => {
@@ -107,33 +109,71 @@ const selectedModelName = computed(() => {
   } catch { /* Custom/removed providers retain their saved display name. */ }
   return config.modelMeta.id === modelId.value ? config.modelMeta.name : modelId.value
 })
-const orderedOptions = computed(() => [
-  ...options.value.filter(option => option.value === configId.value),
-  ...options.value.filter(option => option.value !== configId.value),
-])
+const connectionBuckets = computed(() => {
+  const buckets = groupLegacyItemsByConnection(
+    options.value,
+    (option) => option.value,
+    (option) => option.raw.modelMeta.id,
+    resolveMeta,
+  )
+  const selectedIdx = buckets.findIndex((bucket) => bucket.items.some((option) => option.value === configId.value))
+  return selectedIdx > 0
+    ? [buckets[selectedIdx], ...buckets.slice(0, selectedIdx), ...buckets.slice(selectedIdx + 1)]
+    : buckets
+})
 const selectionKey = (id: string, model: string) => {
   const config = options.value.find(option => option.value === id)?.raw
   return config && !config.availableModels && config.modelMeta.id === model ? id : encodeTextModelSelection(id, model)
 }
 const normalizedValue = computed(() => selected.value ? selectionKey(configId.value, modelId.value) : props.modelValue)
-const groups = computed(() => [...orderedOptions.value.map(option => {
-  const entry = catalog.value?.entries[option.value]
-  const current = option.value === configId.value ? modelId.value : option.raw.modelMeta.id
-  const all = option.raw.availableModels?.map(model => ({ value: model.id, label: model.name })) ?? mergeModelOptions(entry?.models || [], [{ value: option.raw.modelMeta.id, label: option.raw.modelMeta.name }], current ? [{ value: current, label: current }] : [])
+const groups = computed(() => [...connectionBuckets.value.map(bucket => {
+  const primary = bucket.items[0]
+  const activeInBucket = bucket.items.some(option => option.value === configId.value)
+  const entry = catalog.value?.entries[primary.value]
+  const mountedByModelId = new Map<string, string>()
+  const mountedModels: Array<{ value: string; label: string }> = []
+  for (const item of bucket.items) {
+    if (!mountedByModelId.has(item.raw.modelMeta.id)) {
+      mountedByModelId.set(item.raw.modelMeta.id, item.value)
+      mountedModels.push({ value: item.raw.modelMeta.id, label: item.raw.modelMeta.name })
+    }
+  }
+  const pinnedModelId = activeInBucket ? modelId.value : (bucket.defaultModelId || primary.raw.modelMeta.id)
+  const all = primary.raw.availableModels?.map(model => ({ value: model.id, label: model.name }))
+    ?? mergeModelOptions(
+      entry?.models || [],
+      mountedModels,
+      pinnedModelId ? [{ value: pinnedModelId, label: pinnedModelId }] : [],
+    )
+  const bucketRecent = [
+    ...(bucket.defaultModelId && bucket.defaultModelId !== pinnedModelId ? [bucket.defaultModelId] : []),
+    ...mountedModels.map(m => m.value).filter(id => id !== pinnedModelId),
+    ...bucket.items.flatMap(item => catalog.value?.recent[item.value] || []),
+  ]
   return {
-    value: option.value, label: option.primary, kind: 'text' as const, searchText: option.secondary, configurable: true,
-    loading: entry?.loading, failed: entry?.failed,
-    choices: rankModelOptions(all, current, catalog.value?.recent[option.value] || []).map(model => ({
-      value: selectionKey(option.value, model.value), label: model.label, searchText: model.value,
-    })),
+    value: primary.value,
+    label: primary.primary,
+    kind: 'text' as const,
+    searchText: primary.secondary,
+    configurable: true,
+    loading: entry?.loading,
+    failed: entry?.failed,
+    choices: rankModelOptions(all, pinnedModelId, bucketRecent).map(model => {
+      const targetConfigId = mountedByModelId.get(model.value) ?? primary.value
+      return {
+        value: selectionKey(targetConfigId, model.value),
+        label: model.label,
+        searchText: model.value,
+      }
+    }),
   }
 }), ...(props.additionalGroups || [])])
 
 async function refresh(force = false) {
   const currentServices = services.value
   if (!currentServices) return
-  // Bound concurrent discovery, and share in-flight work between selectors.
-  const queue = [...orderedOptions.value]
+  // Bound concurrent discovery, and share in-flight work between selectors (once per connection).
+  const queue = connectionBuckets.value.map(bucket => bucket.items[0])
   await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => {
     while (queue.length) {
       const option = queue.shift()

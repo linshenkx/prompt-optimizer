@@ -27,6 +27,7 @@ import type { SelectOption } from '../types/select-options'
 import type { AppServices } from '../types/services'
 import ModelSelector from './ModelSelector.vue'
 import ModelParameterControls from './ModelParameterControls.vue'
+import { groupLegacyItemsByConnection, useConnectionGrouping } from '../composables/model/useConnectionGrouping'
 defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{
   modelValue?: string
@@ -44,6 +45,7 @@ const addConnection = inject<((tab: 'image') => Promise<void>) | null>('addModel
 const openModelManager = inject<((tab: 'image', configId?: string) => void | Promise<void>) | null>('openModelManager', null)
 const options = computed(() => unref(props.options))
 const services = inject<Ref<AppServices | null>>('services', ref(null))
+const { resolveMeta } = useConnectionGrouping(services, 'image', () => options.value.map(o => o.value).join(','))
 const selected = computed(() => options.value.find(option => option.value === getImageModelSelectionConfigId(props.modelValue)))
 const selectedModelId = computed(() => decodeImageModelSelection(props.modelValue)?.modelId || selected.value?.raw.modelId || '')
 const selectionKey = (config: ImageModelConfig, modelId: string) => modelId === config.modelId ? config.id : encodeImageModelSelection(config.id, modelId)
@@ -78,18 +80,51 @@ function choose(value: string) {
 }
 // Image generation still selects saved configurations. Capability filtering
 // stays with the workspace; selecting a row never edits a shared config.
-const groups = computed(() => [
-  ...options.value.filter(option => option.value === selected.value?.value),
-  ...options.value.filter(option => option.value !== selected.value?.value),
-].map(option => ({
-  value: option.value, label: option.primary, searchText: option.secondary,
-  configurable: props.showConfigAction,
-  choices: [
-    ...(option.value === selected.value?.value && selectedModelId.value !== option.raw.modelId
-      ? [{ value: selectedValue.value, label: parameterConfig.value?.model.name || selectedModelId.value, searchText: selectedModelId.value }] : []),
-    { value: option.value, label: option.raw.model?.name || option.raw.modelId, searchText: option.raw.modelId },
-  ],
-})))
+// Entries belonging to the same ProviderConnection.id share one visual group
+// with defaultModelId ordered first; distinct connections never merge.
+const groups = computed(() => {
+  const buckets = groupLegacyItemsByConnection(
+    options.value,
+    (option) => option.value,
+    (option) => option.raw.modelId,
+    resolveMeta,
+  )
+  const selectedIdx = buckets.findIndex((b) => b.items.some((option) => option.value === selected.value?.value))
+  const ordered = selectedIdx > 0
+    ? [buckets[selectedIdx], ...buckets.slice(0, selectedIdx), ...buckets.slice(selectedIdx + 1)]
+    : buckets
+
+  return ordered.map((bucket) => {
+    const primary = bucket.items[0]
+    const choices: Array<{ value: string; label: string; searchText: string }> = []
+    const seen = new Set<string>()
+    for (const option of bucket.items) {
+      if (option.value === selected.value?.value && selectedModelId.value !== option.raw.modelId && !seen.has(selectedValue.value)) {
+        seen.add(selectedValue.value)
+        choices.push({
+          value: selectedValue.value,
+          label: parameterConfig.value?.model.name || selectedModelId.value,
+          searchText: selectedModelId.value,
+        })
+      }
+      if (!seen.has(option.value)) {
+        seen.add(option.value)
+        choices.push({
+          value: option.value,
+          label: option.raw.model?.name || option.raw.modelId,
+          searchText: option.raw.modelId,
+        })
+      }
+    }
+    return {
+      value: primary.value,
+      label: primary.primary,
+      searchText: primary.secondary,
+      configurable: props.showConfigAction,
+      choices,
+    }
+  })
+})
 async function configure(id?: string) {
   if (id && openModelManager) await openModelManager('image', id)
   else if (!options.value.length && addConnection) await addConnection('image')

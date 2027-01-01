@@ -10,7 +10,7 @@
         <div class="model-row-identity">
           <div class="model-row-title-line">
             <span class="model-row-id" :title="entry.modelId">{{ entry.modelId }}</span>
-            <NTag v-if="isDefault" size="tiny" type="primary" :bordered="false">
+            <NTag v-if="showDefaultControl && isDefault" size="tiny" type="primary" :bordered="false">
               {{ t('modelManager.providerModels.defaultTag') }}
             </NTag>
           </div>
@@ -60,7 +60,7 @@
         </template>
 
         <NButton
-          v-if="!isDefault"
+          v-if="showDefaultControl && !isDefault"
           size="tiny"
           quaternary
           @click="emit('setDefault')"
@@ -179,6 +179,7 @@ const props = defineProps<{
   adapterId: string
   entry: EnabledModelEntry
   isDefault: boolean
+  showDefaultControl: boolean
   isSubscription: boolean
   probing: boolean
   probeDisabled?: boolean

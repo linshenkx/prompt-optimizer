@@ -484,5 +484,27 @@ describe('ProviderConnectionManager, facades, sync reconciliation, probes & star
     expect(videoProbe.ok).toBe(true)
     expect(videoProbe.probeMode).toBe('modality-fallback')
     expect(await storage.getItem(`pref:${VIDEO_MODEL_PREFERENCE}`)).toBeNull()
+
+    // Modality probe without explicit modelId prefers defaultModelId over index 0
+    const multiTextDraft: ProviderConnection = {
+      ...openaiDraft,
+      capabilities: {
+        text: {
+          enabled: true,
+          adapterId: 'openai',
+          defaultModelId: 'gpt-5.6-luna',
+          models: [
+            { legacyConfigId: 'oa_1', modelId: 'gpt-5.6-terra', enabled: true },
+            { legacyConfigId: 'oa_2', modelId: 'gpt-5.6-luna', enabled: true },
+          ],
+        },
+      },
+    }
+    const modalityProbe = await probe.testModalityDraft(multiTextDraft, 'text')
+    expect(modalityProbe.ok).toBe(true)
+    expect(llmService.testConnection).toHaveBeenCalledWith(
+      'oa_2',
+      expect.objectContaining({ modelId: 'gpt-5.6-luna' }),
+    )
   })
 })

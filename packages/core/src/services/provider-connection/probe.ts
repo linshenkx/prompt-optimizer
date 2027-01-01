@@ -46,7 +46,11 @@ function pickProbeEntry(capability: ModalityCapability, modelId?: string): Enabl
       enabled: true,
     }
   }
-  return capability.models.find((m) => m.enabled) ?? capability.models[0] ?? (
+  const preferred = capability.defaultModelId
+    ? capability.models.find((m) => m.enabled && m.modelId === capability.defaultModelId)
+      ?? capability.models.find((m) => m.modelId === capability.defaultModelId)
+    : undefined
+  return preferred ?? capability.models.find((m) => m.enabled) ?? capability.models[0] ?? (
     capability.defaultModelId
       ? {
         legacyConfigId: `draft_${capability.adapterId}_${capability.defaultModelId}`,

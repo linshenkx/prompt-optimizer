@@ -2,11 +2,14 @@
   <section class="modality-section" :data-testid="`modality-card-${modality}`">
     <div class="modality-bar">
       <div class="modality-bar-left">
-        <component :is="modalityIcon" :size="15" class="modality-bar-icon" />
-        <span class="modality-bar-title">{{ modalityTitle }}</span>
-        <span v-if="capability" class="modality-count-pill">
-          {{ enabledModelCount }}/{{ capability.models.length }}
-        </span>
+        <slot v-if="$slots.tabs" name="tabs" />
+        <template v-else>
+          <component :is="modalityIcon" :size="15" class="modality-bar-icon" />
+          <span class="modality-bar-title">{{ modalityTitle }}</span>
+          <span v-if="capability" class="modality-count-pill">
+            {{ enabledModelCount }}/{{ capability.models.length }}
+          </span>
+        </template>
         <NTag
           v-if="modality === 'video' && capability && !(modality === 'video' && isExtension)"
           size="tiny"
@@ -58,7 +61,7 @@
     </NAlert>
 
     <div v-else-if="capability" class="modality-content">
-      <div v-if="effectiveEndpoint.baseURL" class="endpoint-readout">
+      <div v-if="shouldShowEffectiveEndpoint" class="endpoint-readout">
         <span class="endpoint-readout-label">{{ t('modelManager.providerModels.effectiveEndpointShort') }}</span>
         <code class="endpoint-readout-url">{{ effectiveEndpoint.baseURL }}</code>
       </div>
@@ -120,6 +123,7 @@
           :adapter-id="capability.adapterId"
           :entry="entry"
           :is-default="capability.defaultModelId === entry.modelId"
+          :show-default-control="capability.models.length > 1"
           :is-subscription="isSubscription"
           :probing="Boolean(modelProbing[`${modality}:${entry.legacyConfigId}`])"
           :probe-disabled="probeDisabled"
@@ -146,7 +150,10 @@
           clearable
           class="add-model-input"
           :options="combinedModelOptions"
+          :filter="filterModelOption"
           :placeholder="t('modelManager.providerModels.addModelPlaceholder')"
+          @search="(q) => { pendingModelSearch = q }"
+          @update:value="() => { pendingModelSearch = '' }"
         />
         <NInput
           v-else
@@ -159,7 +166,7 @@
         <NButton
           size="small"
           secondary
-          :disabled="!newModelInput?.trim()"
+          :disabled="!(newModelInput?.trim() || pendingModelSearch.trim())"
           :data-testid="`add-model-btn-${modality}`"
           @click="handleAddModel"
         >
@@ -234,6 +241,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const newModelInput = ref<string | null>(null)
+const pendingModelSearch = ref('')
 const showOverride = ref(false)
 
 watch(
@@ -241,6 +249,7 @@ watch(
   () => {
     showOverride.value = false
     newModelInput.value = null
+    pendingModelSearch.value = ''
   },
 )
 
@@ -268,6 +277,21 @@ const effectiveEndpoint = computed(() => resolveEffectiveEndpoint(props.connecti
 const hasActiveOverride = computed(() => {
   const ov = props.capability?.override
   return Boolean(ov && (ov.baseURL || ov.apiKey || ov.requestStyle))
+})
+
+const shouldShowEffectiveEndpoint = computed(() => {
+  const url = effectiveEndpoint.value.baseURL?.trim()
+  if (!url) return false
+  if (showOverride.value || hasActiveOverride.value) return true
+  const regionUrls = spec.value.defaultBaseURLs[props.connection.region] ?? spec.value.defaultBaseURLs.default
+  const displayedConnectionUrl = (
+    props.connection.baseURL?.trim()
+    || regionUrls?.text
+    || regionUrls?.image
+    || regionUrls?.video
+    || ''
+  ).replace(/\/+$/, '')
+  return url.replace(/\/+$/, '') !== displayedConnectionUrl
 })
 
 const videoKeySource = computed<'saved' | 'environment' | 'none'>(() => {
@@ -298,16 +322,28 @@ const canFetchDynamic = computed(() =>
 )
 
 const combinedModelOptions = computed<SelectOption[]>(() => {
+  const existing = new Set((props.capability?.models ?? []).map((m) => m.modelId))
   const seen = new Set<string>()
   const merged: SelectOption[] = []
   for (const item of [...props.dynamicOptions, ...props.staticOptions]) {
-    if (!seen.has(item.value)) {
+    if (!seen.has(item.value) && !existing.has(item.value)) {
       seen.add(item.value)
-      merged.push({ label: item.label, value: item.value })
+      const label = item.label && item.label !== item.value
+        ? `${item.value} (${item.label})`
+        : item.value
+      merged.push({ label, value: item.value })
     }
   }
   return merged
 })
+
+function filterModelOption(pattern: string, option: SelectOption): boolean {
+  const q = pattern.trim().toLowerCase()
+  if (!q) return true
+  const val = String(option.value ?? '').toLowerCase()
+  const lbl = String(option.label ?? '').toLowerCase()
+  return val.includes(q) || lbl.includes(q)
+}
 
 const requestStyleOptions = computed(() => [
   { label: t('modelManager.connection.requestStyleOptions.chatCompletions'), value: 'chat_completions' },
@@ -339,10 +375,11 @@ function setDefaultModel(modelId: string) {
 }
 
 function handleAddModel() {
-  const val = newModelInput.value?.trim()
+  const val = (newModelInput.value ?? pendingModelSearch.value).trim()
   if (!val) return
   emit('addModel', props.modality, val)
   newModelInput.value = null
+  pendingModelSearch.value = ''
 }
 
 function updateOverride(field: 'baseURL' | 'apiKey' | 'requestStyle', value: string | undefined) {

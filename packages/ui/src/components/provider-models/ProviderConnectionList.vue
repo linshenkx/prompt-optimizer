@@ -67,11 +67,10 @@
               />
             </div>
             <div class="provider-row-bottom">
-              <span class="provider-family-sub">
-                {{ getFamilyLabel(conn.familyId) }}
-                <template v-if="conn.region === 'cn'"> · CN</template>
-                <template v-else-if="conn.region === 'intl'"> · Global</template>
+              <span v-if="getRowSubtitle(conn)" class="provider-family-sub">
+                {{ getRowSubtitle(conn) }}
               </span>
+              <span v-else class="provider-family-sub" />
               <div class="provider-micro-badges">
                 <span
                   v-if="!isElectron && hasCorsRestriction(conn)"
@@ -197,6 +196,17 @@ const filteredConnections = computed(() => {
 
 function getFamilyLabel(familyId: ProviderFamilyId): string {
   return getProviderFamilySpec(familyId).name
+}
+
+function getRowSubtitle(conn: ProviderConnection): string {
+  const parts: string[] = []
+  const familyName = getFamilyLabel(conn.familyId)
+  if (conn.name.trim().toLowerCase() !== familyName.trim().toLowerCase()) {
+    parts.push(familyName)
+  }
+  if (conn.region === 'cn') parts.push('CN')
+  else if (conn.region === 'intl') parts.push('Global')
+  return parts.join(' · ')
 }
 
 function isConnectionConfigured(conn: ProviderConnection): boolean {
