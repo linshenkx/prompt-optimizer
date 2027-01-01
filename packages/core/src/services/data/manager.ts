@@ -14,6 +14,7 @@ import { stripErrorCodeMarkers, toErrorWithCode } from '../../utils/error';
 import { VideoModelManager } from '../video-model/manager';
 import { WorkspaceSessionTransfer } from './workspace-session-transfer';
 import type { IImportExportable } from '../../interfaces/import-export';
+import type { IProviderConnectionManager } from '../provider-connection/types';
 
 /**
  * 数据导入导出管理器
@@ -55,6 +56,7 @@ export class DataManager implements IDataManager {
   private contextRepo: ContextRepo;
   private videoModelManager: VideoModelManager;
   private workspaceSessions: WorkspaceSessionTransfer;
+  private providerConnectionManager?: Pick<IProviderConnectionManager, 'reconcileFromLegacyStorage'>;
 
   constructor(
     modelManager: IModelManager,
@@ -62,7 +64,8 @@ export class DataManager implements IDataManager {
     historyManager: IHistoryManager,
     preferenceService: IPreferenceService,
     contextRepo: ContextRepo,
-    imageModelManager?: IImageModelManager
+    imageModelManager?: IImageModelManager,
+    providerConnectionManager?: Pick<IProviderConnectionManager, 'reconcileFromLegacyStorage'>
   ) {
     this.modelManager = modelManager;
     this.imageModelManager = imageModelManager;
@@ -72,6 +75,7 @@ export class DataManager implements IDataManager {
     this.contextRepo = contextRepo;
     this.videoModelManager = new VideoModelManager(preferenceService);
     this.workspaceSessions = new WorkspaceSessionTransfer(preferenceService);
+    this.providerConnectionManager = providerConnectionManager;
   }
 
   async exportAllData(): Promise<string> {
@@ -215,6 +219,13 @@ export class DataManager implements IDataManager {
     const references = [dataToImport.savedComparisons, dataToImport.desktopRuns];
     if (dataToImport.models !== undefined) await this.modelManager.cleanupUnusedDefaults?.(references);
     if (dataToImport.imageModels !== undefined) await this.imageModelManager?.cleanupUnusedDefaults?.(references);
+    if (
+      dataToImport.models !== undefined ||
+      dataToImport.imageModels !== undefined ||
+      dataToImport.videoModels !== undefined
+    ) {
+      await this.providerConnectionManager?.reconcileFromLegacyStorage();
+    }
   }
 }
 
@@ -233,7 +244,16 @@ export function createDataManager(
   historyManager: IHistoryManager,
   preferenceService: IPreferenceService,
   contextRepo: ContextRepo,
-  imageModelManager?: IImageModelManager
+  imageModelManager?: IImageModelManager,
+  providerConnectionManager?: Pick<IProviderConnectionManager, 'reconcileFromLegacyStorage'>
 ): DataManager {
-  return new DataManager(modelManager, templateManager, historyManager, preferenceService, contextRepo, imageModelManager);
+  return new DataManager(
+    modelManager,
+    templateManager,
+    historyManager,
+    preferenceService,
+    contextRepo,
+    imageModelManager,
+    providerConnectionManager
+  );
 }

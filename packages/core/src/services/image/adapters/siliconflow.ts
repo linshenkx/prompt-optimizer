@@ -22,7 +22,7 @@ export class SiliconFlowImageAdapter extends AbstractImageProviderAdapter {
       description: 'SiliconFlow multi-model image generation platform',
       requiresApiKey: true,
       defaultBaseURL: 'https://api.siliconflow.cn/v1',
-      supportsDynamicModels: false,
+      supportsDynamicModels: true,
       apiKeyUrl: 'https://cloud.siliconflow.cn/account/ak',
       connectionSchema: {
         required: ['apiKey'],

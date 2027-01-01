@@ -45,6 +45,11 @@ const definitions: Record<string, Record<string, [string, ...string[]]>> = {
     addConfig: ['write', 'config'], updateConfig: ['write', 'id', 'updates'],
     setEnabled: ['write', 'id', 'enabled'], deleteConfig: ['write', 'id'],
   },
+  providerConnections: {
+    listConnections: ['read'], getConnection: ['read', 'id'],
+    saveConnection: ['write', 'connection'], setConnectionEnabled: ['write', 'id', 'enabled'],
+    deleteConnection: ['write', 'id'], cloneConnection: ['write', 'id', 'nextName?'],
+  },
   contexts: {
     list: ['read'], get: ['read', 'id'], getCurrentId: ['read'], exportAll: ['read'],
     create: ['write', 'meta?'], duplicate: ['write', 'id', 'options?'], rename: ['write', 'id', 'title'],

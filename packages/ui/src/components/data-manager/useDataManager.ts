@@ -946,6 +946,7 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
         favoriteManager: servicesValue.favoriteManager,
         imageStorageService: servicesValue.imageStorageService,
         favoriteImageStorageService: servicesValue.favoriteImageStorageService,
+        providerConnectionManager: servicesValue.providerConnectionManager,
         sections: toExportSectionSelection(),
         onProgress: (event) => updateRemoteProgress('backup', event),
       })
@@ -1033,6 +1034,7 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
         favoriteManager: servicesValue.favoriteManager,
         imageStorageService: servicesValue.imageStorageService,
         favoriteImageStorageService: servicesValue.favoriteImageStorageService,
+        providerConnectionManager: servicesValue.providerConnectionManager,
         sections: toRemoteRestoreSectionSelection(),
         favoriteMergeStrategy: favoriteMergeStrategy.value,
         onProgress: (event) => updateRemoteProgress('restore', event),
@@ -1536,6 +1538,7 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
         favoriteManager: servicesValue.favoriteManager,
         imageStorageService: servicesValue.imageStorageService,
         favoriteImageStorageService: servicesValue.favoriteImageStorageService,
+        providerConnectionManager: servicesValue.providerConnectionManager,
         sections: toExportSectionSelection(),
       })
       const url = URL.createObjectURL(exportPackage.blob)
@@ -1680,6 +1683,7 @@ export function useDataManager(props: DataManagerProps, emit: DataManagerEmits) 
           favoriteManager: servicesValue.favoriteManager,
           imageStorageService: servicesValue.imageStorageService,
           favoriteImageStorageService: servicesValue.favoriteImageStorageService,
+          providerConnectionManager: servicesValue.providerConnectionManager,
           sections: toImportSectionSelection(),
           favoriteMergeStrategy: favoriteMergeStrategy.value,
         })

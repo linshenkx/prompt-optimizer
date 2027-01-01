@@ -72,12 +72,12 @@ describe('ModelManager', () => {
         },
         stubs: {
           NModal: {
-            template: '<div class="stub-modal"><slot /><slot name="header-extra" /><slot name="action" /></div>',
+            template: '<div class="stub-modal"><slot name="header" /><slot /><slot name="header-extra" /><slot name="action" /></div>',
             props: ['show'],
             emits: ['update:show']
           },
           'n-modal': {
-            template: '<div class="stub-modal"><slot /><slot name="header-extra" /><slot name="action" /></div>',
+            template: '<div class="stub-modal"><slot name="header" /><slot /><slot name="header-extra" /><slot name="action" /></div>',
             props: ['show'],
             emits: ['update:show']
           },
@@ -119,17 +119,11 @@ describe('ModelManager', () => {
             template: '<input type="checkbox" class="stub-checkbox" :checked="checked" @change="$emit(\'update:checked\', $event.target.checked)" />',
             props: ['checked']
           },
-          ImageModelManager: {
-            template: '<div class="stub-image-manager" />'
-          },
-          TextModelManager: {
-            template: '<div class="stub-text-manager" />'
+          ProviderConnectionsWorkbench: {
+            template: '<div class="stub-provider-workbench" />'
           },
           FunctionModelManager: {
             template: '<div class="stub-function-manager" />'
-          },
-          ImageModelEditModal: {
-            template: '<div class="stub-image-edit-modal" />'
           },
           NetworkSettingsModal: { template: '<div class="stub-network-settings" />', props: ['show'] },
           ModelNetworkStatus: { template: '<div />' },
@@ -167,21 +161,19 @@ describe('ModelManager', () => {
     wrapper.unmount()
   })
 
-  it('renders model category labels and switches to image models', async () => {
+  it('renders provider and function tabs and switches between them', async () => {
     const wrapper = mountComponent()
     const tabs = wrapper.findAll('.n-tabs-tab').filter(tab => tab.text())
 
     expect(tabs.map(tab => tab.text())).toEqual([
-      'modelManager.textModels',
-      'modelManager.imageModels',
-      'modelManager.videoConnections',
+      'modelManager.providerConnections',
       'modelManager.functionModels'
     ])
 
     await tabs[1].trigger('click')
     await nextTick()
 
-    expect(wrapper.find('.stub-image-manager').attributes('style')).not.toContain('display: none')
-    expect(wrapper.find('.stub-text-manager').attributes('style')).toContain('display: none')
+    expect(wrapper.find('.stub-provider-workbench').attributes('style')).toContain('display: none')
+    expect(wrapper.find('.stub-function-manager').exists()).toBe(true)
   })
 })

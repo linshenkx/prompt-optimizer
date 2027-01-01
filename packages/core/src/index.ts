@@ -349,4 +349,7 @@ export type { ComparisonRepository, ComparisonStorage } from './services/text-co
 export { createBrowserBridgeHost } from './services/browser-bridge/session'
 export type { BrowserBridgeHost, BrowserSourceSession } from './services/browser-bridge/session'
 export * from './services/browser-bridge/protocol'
+// Provider-centric connection model, lossless migration, probes, and legacy facades
+export * from './services/provider-connection'
+
 export { ComparisonRepositoryError } from './services/text-comparison/validation'

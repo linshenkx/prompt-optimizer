@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures'
 
 test.describe('Model configuration smoke', () => {
-  test('first-use model selector opens connections with switchable text, image, video, and function tabs', async ({ page }) => {
+  test('first-use model selector opens provider-centric workbench with provider and function tabs', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('[data-testid="workspace"][data-mode="basic-user"]')).toBeVisible({
       timeout: 45000,
@@ -17,21 +17,22 @@ test.describe('Model configuration smoke', () => {
     const dialog = page.getByTestId('model-manager-dialog')
     await expect(dialog).toBeVisible()
 
-    const connectionName = page.getByTestId('text-model-name')
-    await expect(connectionName).toBeVisible()
-    await page.getByRole('button', { name: /^(取消|Cancel)$/i }).click()
-    await expect(connectionName).toBeHidden()
+    // Picker opens for adding a provider connection
+    const picker = page.getByTestId('add-provider-picker')
+    await expect(picker).toBeVisible()
+    await page.getByTestId('pick-family-openai').click()
+
+    // Editor opens with shared credentials + multi-modal capability segments (text + image)
+    await expect(page.getByTestId('provider-connection-editor')).toBeVisible()
+    await expect(page.getByTestId('modality-card-text')).toBeVisible()
+    await page.getByTestId('modality-tab-image').click()
+    await expect(page.getByTestId('modality-card-image')).toBeVisible()
 
     const tabs = page.getByTestId('model-manager-tabs')
-    const panels = {
-      image: dialog.locator('.image-model-list'),
-      video: page.getByTestId('add-video-model'),
-      function: dialog.getByTestId('function-imageRecognitionModel'),
-      text: dialog.locator('.text-model-manager'),
-    }
-    for (const [name, panel] of Object.entries(panels)) {
-      await tabs.locator(`[data-name="${name}"]`).click()
-      await expect(panel).toBeVisible()
-    }
+    await tabs.locator('[data-name="function"]').click()
+    await expect(dialog.getByTestId('function-imageRecognitionModel')).toBeVisible()
+
+    await tabs.locator('[data-name="providers"]').click()
+    await expect(dialog.getByTestId('provider-connections-workbench')).toBeVisible()
   })
 })

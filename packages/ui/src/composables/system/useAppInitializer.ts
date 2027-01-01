@@ -24,6 +24,10 @@ import {
   ElectronTemplateManagerProxy,
   ElectronHistoryManagerProxy,
   ElectronDataManagerProxy,
+  ElectronProviderConnectionManagerProxy,
+  createProviderConnectionManager,
+  createConnectionProbeService,
+  createVideoService,
   ElectronLLMProxy,
   ElectronPromptServiceProxy,
   ElectronTemplateLanguageServiceProxy,
@@ -176,6 +180,9 @@ export function useAppInitializer(): {
         imageAdapterRegistryInstance = createImageAdapterRegistry();
         imageModelManager = new ElectronImageModelManagerProxy();
         imageService = new ElectronImageServiceProxy();
+        const providerConnectionProxy = (window as any).electronAPI?.providerConnections
+          ? new ElectronProviderConnectionManagerProxy()
+          : undefined;
 
         // 🆕 图像存储服务：Electron 渲染进程同样使用 IndexedDB（与 Web 行为一致）
         console.log('[AppInitializer] Initializing image storage service (Electron)...');
@@ -261,6 +268,13 @@ export function useAppInitializer(): {
           evaluationService, // 🆕 评估服务
           variableExtractionService, // 🆕 变量提取服务
           variableValueGenerationService, // 🆕 变量值生成服务
+          ...(providerConnectionProxy ? {
+            providerConnectionManager: providerConnectionProxy,
+            connectionProbeService: {
+              testConnectionDraft: (draft) => providerConnectionProxy.testConnectionDraft(draft),
+              testModalityDraft: (draft, modality, modelId) => providerConnectionProxy.testModalityDraft(draft, modality, modelId),
+            },
+          } : {}),
         };
         console.log('[AppInitializer] Electron proxy services initialized');
 
@@ -448,6 +462,23 @@ export function useAppInitializer(): {
         // 创建 ContextRepo（使用相同的存储提供器）
         const contextRepo = createContextRepo(storageProvider);
 
+        const providerConnectionManager = createProviderConnectionManager(storageProvider, {
+          textRegistry: textAdapterRegistryInstance,
+          imageRegistry: imageAdapterRegistryInstance,
+        });
+        try {
+          await providerConnectionManager.ensureInitialized();
+        } catch (e) {
+          console.warn('[AppInitializer] ProviderConnectionManager ensureInitialized failed (non-critical):', e);
+        }
+        const connectionProbeService = createConnectionProbeService({
+          llmService,
+          imageService,
+          videoService: createVideoService(preferenceService),
+          textRegistry: textAdapterRegistryInstance,
+          imageRegistry: imageAdapterRegistryInstance,
+        });
+
         // 创建 DataManager（需要contextRepo）
         dataManager = createDataManager(
           modelManagerInstance,
@@ -456,6 +487,7 @@ export function useAppInitializer(): {
           preferenceService,
           contextRepo,
           imageModelManagerInstance,
+          providerConnectionManager,
         );
 
         // 创建收藏管理器
@@ -517,6 +549,8 @@ export function useAppInitializer(): {
           evaluationService, // 🆕 评估服务
           variableExtractionService, // 🆕 变量提取服务
           variableValueGenerationService, // 🆕 变量值生成服务
+          providerConnectionManager,
+          connectionProbeService,
         };
 
         console.log('[AppInitializer] All services initialized');

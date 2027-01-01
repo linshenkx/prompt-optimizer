@@ -1,6 +1,11 @@
 import type { IStorageProvider } from './types'
 import type { FavoritePrompt } from '../favorite/types'
 import {
+  PROVIDER_CONNECTIONS_STORAGE_KEY,
+  PROVIDER_CONNECTIONS_SYNC_STAMP_KEY,
+  providerConnectionsStoreV1Schema,
+} from '../provider-connection/types'
+import {
   FAVORITES_HARD_LIMIT_BYTES,
   FAVORITES_SOFT_LIMIT_BYTES,
   INLINE_IMAGE_DATA_URL_RE,
@@ -438,6 +443,50 @@ export async function runStorageStartupSafetyCheck(
   })
 
   await repairFavoritesKey(storageProvider, report)
+  await repairProviderConnectionsKey(storageProvider, report)
 
   return report
+}
+
+async function repairProviderConnectionsKey(
+  storageProvider: IStorageProvider,
+  report: StartupRepairReport,
+): Promise<void> {
+  const raw = await storageProvider.getItem(PROVIDER_CONNECTIONS_STORAGE_KEY)
+  if (!raw) return
+  try {
+    const parsed = JSON.parse(raw)
+    const validated = providerConnectionsStoreV1Schema.safeParse(parsed)
+    if (validated.success) {
+      // Verify every legacyIndex entry resolves to an existing connection & entry
+      const data = validated.data
+      let dangling = false
+      for (const [legacyId, ref] of Object.entries(data.legacyIndex)) {
+        const conn = data.connections[ref.connectionId]
+        const cap = conn?.capabilities[ref.modality]
+        if (!cap || !cap.models.some((m) => m.legacyConfigId === legacyId)) {
+          dangling = true
+          break
+        }
+      }
+      if (!dangling) return
+    }
+    await storageProvider.removeItem(PROVIDER_CONNECTIONS_STORAGE_KEY)
+    await storageProvider.removeItem(PROVIDER_CONNECTIONS_SYNC_STAMP_KEY)
+    report.actions.push({
+      key: PROVIDER_CONNECTIONS_STORAGE_KEY,
+      action: 'removed',
+      reason: 'invalid_structure',
+      details: 'Removed invalid provider connections store so it can rebuild from legacy keys',
+    })
+  } catch {
+    await storageProvider.removeItem(PROVIDER_CONNECTIONS_STORAGE_KEY)
+    await storageProvider.removeItem(PROVIDER_CONNECTIONS_SYNC_STAMP_KEY)
+    report.actions.push({
+      key: PROVIDER_CONNECTIONS_STORAGE_KEY,
+      action: 'removed',
+      reason: 'invalid_json',
+      details: 'Removed unreadable provider connections JSON so it can rebuild from legacy keys',
+    })
+  }
 }

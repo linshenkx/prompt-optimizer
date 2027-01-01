@@ -396,6 +396,7 @@ const persistDeepSeekConfig = async (
   } else {
     await mgr.addModel(DEEPSEEK_ID, configToSave)
   }
+  await services.value?.providerConnectionManager?.reconcileFromLegacyStorage?.()
   if (!isAttemptActive(attemptId)) return
   await dispatchGlobalTextModelRefresh()
   if (!isAttemptActive(attemptId)) return

@@ -4,7 +4,7 @@ Route: `/#/video/create`
 
 Write and optimize video generation prompts, **reverse-engineer camera/motion prompts from reference videos**, and compare generated clips side by side across models or settings.
 
-- **Required models**: **Text model** for left-side rewriting, **Video model** (under Model Connections → Video Models) for generation, and a **Video Understanding or Vision model** (under Function Defaults) for reference-video reverse engineering. See [Model Connections](../basic/models.md#model-types).
+- **Required models**: **Text model** for left-side rewriting, **Video model** (enabled under **Model Connections → Providers**) for generation, and a **Video Understanding or Vision model** (under **Default Models**) for reference-video reverse engineering. See [Model Connections](../basic/models.md#model-types).
 - **Three input modes**: **Text-to-Video** (prompt only), **First/Last Frame** (anchor start/end frames), and **Multi-Image Reference** (drag-ordered reference images for subject/style consistency).
 
 !!! note "Runtime support"
