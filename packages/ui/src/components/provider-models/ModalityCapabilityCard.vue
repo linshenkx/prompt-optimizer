@@ -22,19 +22,6 @@
 
       <div class="modality-bar-right">
         <NButton
-          v-if="capability && !isSubscription && connection.authKind !== 'browser-builtin' && !(modality === 'video' && isExtension)"
-          size="tiny"
-          :secondary="showOverride || hasActiveOverride"
-          :quaternary="!showOverride && !hasActiveOverride"
-          :data-testid="`toggle-override-${modality}`"
-          @click="showOverride = !showOverride"
-        >
-          <template #icon><Settings2 :size="12" /></template>
-          {{ t('modelManager.providerModels.overrideAction') }}
-          <span v-if="hasActiveOverride" class="override-active-dot" aria-hidden="true" />
-        </NButton>
-
-        <NButton
           v-if="capability && canFetchDynamic"
           size="tiny"
           quaternary
@@ -88,46 +75,6 @@
       >
         {{ localApiKeyNotice }}
       </NAlert>
-
-      <div
-        v-if="(showOverride || hasActiveOverride) && !isSubscription && connection.authKind !== 'browser-builtin'"
-        class="override-panel"
-        :data-testid="`override-panel-${modality}`"
-      >
-        <div class="override-panel-grid">
-          <div class="override-field">
-            <label class="override-field-label">{{ t('modelManager.providerModels.overrideBaseUrlLabel') }}</label>
-            <NInput
-              size="small"
-              :value="capability.override?.baseURL || ''"
-              :placeholder="t('modelManager.providerModels.overrideBaseUrlPlaceholder')"
-              @update:value="(val) => updateOverride('baseURL', val)"
-            />
-          </div>
-          <div class="override-field">
-            <label class="override-field-label">{{ t('modelManager.providerModels.overrideApiKeyLabel') }}</label>
-            <NInput
-              size="small"
-              type="password"
-              show-password-on="click"
-              :value="capability.override?.apiKey || ''"
-              :placeholder="t('modelManager.providerModels.overrideApiKeyPlaceholder')"
-              @update:value="(val) => updateOverride('apiKey', val)"
-            />
-          </div>
-          <div v-if="modality === 'text' && spec.supportsRequestStyle" class="override-field">
-            <label class="override-field-label">{{ t('modelManager.providerModels.requestStyleLabel') }}</label>
-            <NSelect
-              size="small"
-              clearable
-              :value="capability.override?.requestStyle || capability.meta?.requestStyle || null"
-              :options="requestStyleOptions"
-              :placeholder="t('modelManager.providerModels.requestStyleLabel')"
-              @update:value="(val) => updateOverride('requestStyle', val || undefined)"
-            />
-          </div>
-        </div>
-      </div>
 
       <div v-if="capability.models.length > 0" class="model-table">
         <ModalityModelRow
@@ -190,6 +137,52 @@
           {{ t('modelManager.providerModels.addModelButton') }}
         </NButton>
       </div>
+
+      <div v-if="canShowPerModalityOverride" class="override-disclosure">
+        <button
+          type="button"
+          class="override-disclosure-trigger"
+          :data-testid="`toggle-override-${modality}`"
+          @click="showOverride = !showOverride"
+        >
+          <ChevronDown
+            :size="13"
+            class="override-disclosure-chevron"
+            :class="{ 'override-disclosure-chevron--open': showOverride || hasActiveOverride }"
+          />
+          <span>{{ t('modelManager.providerModels.modalityCustomEndpointToggle') }}</span>
+          <span v-if="hasActiveOverride" class="override-active-dot" aria-hidden="true" />
+        </button>
+
+        <div
+          v-if="showOverride || hasActiveOverride"
+          class="override-panel"
+          :data-testid="`override-panel-${modality}`"
+        >
+          <div class="override-panel-grid">
+            <div class="override-field">
+              <label class="override-field-label">{{ t('modelManager.providerModels.overrideBaseUrlLabel') }}</label>
+              <NInput
+                size="small"
+                :value="capability.override?.baseURL || ''"
+                :placeholder="t('modelManager.providerModels.overrideBaseUrlPlaceholder')"
+                @update:value="(val) => updateOverride('baseURL', val)"
+              />
+            </div>
+            <div class="override-field">
+              <label class="override-field-label">{{ t('modelManager.providerModels.overrideApiKeyLabel') }}</label>
+              <NInput
+                size="small"
+                type="password"
+                show-password-on="click"
+                :value="capability.override?.apiKey || ''"
+                :placeholder="t('modelManager.providerModels.overrideApiKeyPlaceholder')"
+                @update:value="(val) => updateOverride('apiKey', val)"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div v-else class="modality-disabled-state">
@@ -204,7 +197,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Film, Image as ImageIcon, ListChecks, MessageSquare, Plus, RefreshCw, Settings2 } from '@lucide/vue'
+import { ChevronDown, Film, Image as ImageIcon, ListChecks, MessageSquare, Plus, RefreshCw } from '@lucide/vue'
 import { NAlert, NButton, NInput, NSelect, NSwitch, NTag, type SelectOption } from 'naive-ui'
 import {
   VIDEO_PROVIDERS,
@@ -218,7 +211,6 @@ import {
   type ModelModality,
   type ParameterDefinition,
   type ProviderConnection,
-  type RequestStyle,
 } from '@prompt-optimizer/core'
 import ModalityModelRow, { type ModelCapabilityBadge, type ModelRowProbeResult } from './ModalityModelRow.vue'
 import type { ModelOptionItem } from './useProviderConnectionManager'
@@ -245,6 +237,7 @@ const props = defineProps<{
     adapterId: string,
     entry: EnabledModelEntry,
   ) => ModelCapabilityBadge[]
+  isMultiModal?: boolean
   isExtension: boolean
 }>()
 
@@ -296,7 +289,13 @@ const effectiveEndpoint = computed(() => resolveEffectiveEndpoint(props.connecti
 
 const hasActiveOverride = computed(() => {
   const ov = props.capability?.override
-  return Boolean(ov && (ov.baseURL || ov.apiKey || ov.requestStyle))
+  return Boolean(ov && (ov.baseURL || ov.apiKey))
+})
+
+const canShowPerModalityOverride = computed(() => {
+  if (isSubscription.value || props.connection.authKind === 'browser-builtin') return false
+  if (props.modality === 'video' && props.isExtension) return false
+  return Boolean(props.isMultiModal || hasActiveOverride.value)
 })
 
 const shouldShowEffectiveEndpoint = computed(() => {
@@ -364,11 +363,6 @@ function filterModelOption(pattern: string, option: SelectOption): boolean {
   return val.includes(q) || lbl.includes(q)
 }
 
-const requestStyleOptions = computed(() => [
-  { label: t('modelManager.connection.requestStyleOptions.chatCompletions'), value: 'chat_completions' },
-  { label: t('modelManager.connection.requestStyleOptions.responses'), value: 'responses' },
-])
-
 function updateEntry(index: number, patch: Partial<EnabledModelEntry>) {
   if (!props.capability) return
   const models = props.capability.models.map((item, idx) =>
@@ -414,14 +408,12 @@ function handleAddModel() {
   addModelSelectRef.value?.blur?.()
 }
 
-function updateOverride(field: 'baseURL' | 'apiKey' | 'requestStyle', value: string | undefined) {
+function updateOverride(field: 'baseURL' | 'apiKey', value: string | undefined) {
   if (!props.capability) return
   const nextOverride = { ...(props.capability.override ?? {}) }
   const cleaned = typeof value === 'string' ? value.trim() : value
   if (!cleaned) {
     delete nextOverride[field]
-  } else if (field === 'requestStyle') {
-    nextOverride.requestStyle = cleaned as RequestStyle
   } else {
     nextOverride[field] = cleaned
   }
@@ -499,6 +491,35 @@ function updateOverride(field: 'baseURL' | 'apiKey' | 'requestStyle', value: str
   font-family: var(--ui-font-mono);
   color: var(--ui-text-2);
   word-break: break-all;
+}
+.override-disclosure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+.override-disclosure-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--ui-text-3);
+  cursor: pointer;
+  width: fit-content;
+  transition: color 140ms var(--ui-ease);
+}
+.override-disclosure-trigger:hover {
+  color: var(--ui-text-1);
+}
+.override-disclosure-chevron {
+  transition: transform 150ms var(--ui-ease);
+  transform: rotate(-90deg);
+}
+.override-disclosure-chevron--open {
+  transform: rotate(0deg);
 }
 .override-panel {
   padding: 12px;

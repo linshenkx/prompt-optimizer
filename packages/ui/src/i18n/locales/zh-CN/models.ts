@@ -427,7 +427,9 @@ const messages = {
       "pickerSubscriptionGroup": "订阅账号",
       "pickerOfficialGroup": "官方服务商",
       "pickerAggregatorGroup": "聚合中转",
-      "pickerAggregatorSubtitle": "一个密钥，多家模型"
+      "pickerAggregatorSubtitle": "一个密钥，多家模型",
+      "modalityCustomEndpointToggle": "此模态单独配置地址 / 密钥",
+      "advancedConnectionToggle": "高级"
     }
   },
   "functionModel": {

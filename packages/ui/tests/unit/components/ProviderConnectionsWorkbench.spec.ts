@@ -169,6 +169,8 @@ describe('ProviderConnectionsWorkbench', () => {
     expect(wrapper.find('.editor-family-label').exists()).toBe(false)
     // Single model hides redundant Default tag
     expect(wrapper.find('[data-testid="model-row-image-doubao-seedream-5-5-261028"]').text()).not.toContain('默认')
+    // Multi-modal connection exposes quiet per-modality disclosure at bottom
+    expect(wrapper.find('[data-testid="toggle-override-image"]').exists()).toBe(true)
 
     // Connection-level probe
     await wrapper.find('[data-testid="provider-test-connection"]').trigger('click')
@@ -275,6 +277,9 @@ describe('ProviderConnectionsWorkbench', () => {
 
     await wrapper.find('[data-testid="fetch-models-text"]').trigger('click')
     await flushPromises()
+
+    // Single-modality Magpie hides redundant per-modality endpoint override
+    expect(wrapper.find('[data-testid="toggle-override-text"]').exists()).toBe(false)
 
     // Count badge appears and NSelect receives valid non-blank options
     expect(wrapper.find('[data-testid="fetch-models-text"]').text()).toContain('(2)')

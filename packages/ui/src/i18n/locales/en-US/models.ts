@@ -426,7 +426,9 @@ const messages = {
       "pickerSubscriptionGroup": "Subscription",
       "pickerOfficialGroup": "Official Providers",
       "pickerAggregatorGroup": "Relays & Aggregators",
-      "pickerAggregatorSubtitle": "One key, multiple model providers"
+      "pickerAggregatorSubtitle": "One key, multiple model providers",
+      "modalityCustomEndpointToggle": "Separate endpoint / key for this modality",
+      "advancedConnectionToggle": "Advanced"
     }
   },
   "functionModel": {

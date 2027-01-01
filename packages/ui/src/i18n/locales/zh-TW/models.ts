@@ -426,7 +426,9 @@ const messages = {
       "pickerSubscriptionGroup": "訂閱帳號",
       "pickerOfficialGroup": "官方服務商",
       "pickerAggregatorGroup": "聚合中轉",
-      "pickerAggregatorSubtitle": "一個金鑰，多家模型"
+      "pickerAggregatorSubtitle": "一個金鑰，多家模型",
+      "modalityCustomEndpointToggle": "此模態單獨設定位址 / 金鑰",
+      "advancedConnectionToggle": "進階"
     }
   },
   "functionModel": {

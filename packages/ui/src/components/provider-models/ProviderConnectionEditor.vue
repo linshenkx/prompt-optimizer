@@ -219,23 +219,42 @@
             :service-kind="localServiceKind"
           />
 
-          <div v-if="spec.supportsCustomHeaders" class="headers-disclosure">
+          <div v-if="hasAdvancedConnectionOptions" class="headers-disclosure">
             <button
               type="button"
               class="disclosure-trigger"
               data-testid="toggle-custom-headers"
-              @click="showCustomHeaders = !showCustomHeaders"
+              @click="showAdvancedConnection = !showAdvancedConnection"
             >
-              <ChevronDown :size="13" class="disclosure-chevron" :class="{ 'disclosure-chevron--open': showCustomHeaders || customHeaderCount > 0 }" />
-              <span>{{ t('modelManager.customHeaders.label') }}</span>
-              <span v-if="customHeaderCount > 0" class="disclosure-count">{{ customHeaderCount }}</span>
-            </button>
-            <div v-if="showCustomHeaders || customHeaderCount > 0" class="headers-disclosure-body">
-              <CustomHeadersEditor
-                :model-value="draft.auth.customHeaders"
-                @update:model-value="handleCustomHeadersUpdate"
-                @valid-change="(v) => { headersValid = v }"
+              <ChevronDown
+                :size="13"
+                class="disclosure-chevron"
+                :class="{ 'disclosure-chevron--open': showAdvancedConnection || advancedConfiguredCount > 0 }"
               />
+              <span>{{ t('modelManager.providerModels.advancedConnectionToggle') }}</span>
+              <span v-if="advancedConfiguredCount > 0" class="disclosure-count">{{ advancedConfiguredCount }}</span>
+            </button>
+            <div v-if="showAdvancedConnection || advancedConfiguredCount > 0" class="headers-disclosure-body">
+              <div v-if="canConfigureTextRequestStyle" class="advanced-inline-field">
+                <label class="field-label">{{ t('modelManager.providerModels.requestStyleLabel') }}</label>
+                <NSelect
+                  size="small"
+                  clearable
+                  class="advanced-request-style-select"
+                  :value="currentTextRequestStyle"
+                  :options="requestStyleOptions"
+                  :placeholder="t('modelManager.connection.requestStyleOptions.chatCompletions')"
+                  @update:value="handleRequestStyleUpdate"
+                />
+              </div>
+              <div v-if="spec.supportsCustomHeaders" class="advanced-headers-section">
+                <label v-if="canConfigureTextRequestStyle" class="field-label">{{ t('modelManager.customHeaders.label') }}</label>
+                <CustomHeadersEditor
+                  :model-value="draft.auth.customHeaders"
+                  @update:model-value="handleCustomHeadersUpdate"
+                  @valid-change="(v) => { headersValid = v }"
+                />
+              </div>
             </div>
           </div>
         </template>
@@ -258,6 +277,7 @@
           :probe-disabled="probeActionDisabled"
           :get-parameter-definitions="getParameterDefinitions"
           :get-capability-badges="getCapabilityBadges"
+          :is-multi-modal="visibleModalities.length > 1"
           :is-extension="isExtension"
           @toggle="(m, en) => emit('toggleModality', m, en)"
           @update-capability="(m, cap) => emit('updateCapability', m, cap)"
@@ -344,7 +364,7 @@ import {
   MessageSquare,
   Trash2,
 } from '@lucide/vue'
-import { NButton, NDropdown, NInput, NRadioButton, NRadioGroup, NSwitch, NTag, type DropdownOption } from 'naive-ui'
+import { NButton, NDropdown, NInput, NRadioButton, NRadioGroup, NSelect, NSwitch, NTag, type DropdownOption } from 'naive-ui'
 import {
   getAdapterIdForFamily,
   getProviderFamilySpec,
@@ -360,6 +380,7 @@ import {
   type ParameterDefinition,
   type ProtocolDetectionResult,
   type ProviderConnection,
+  type RequestStyle,
 } from '@prompt-optimizer/core'
 import ProviderBrandIcon from './ProviderBrandIcon.vue'
 import CustomHeadersEditor from './CustomHeadersEditor.vue'
@@ -436,7 +457,7 @@ const localServiceKind = computed(() => props.draft.capabilities.text?.meta?.loc
 
 const chromeAvailability = ref<ChromeBuiltInAvailability>('unavailable')
 const headersValid = ref(true)
-const showCustomHeaders = ref(false)
+const showAdvancedConnection = ref(false)
 
 const visibleModalities = computed<ModelModality[]>(() => {
   return spec.value.supportedModalities.filter((m) => {
@@ -462,7 +483,7 @@ watch(
   () => {
     activeModality.value = pickDefaultModality()
     headersValid.value = true
-    showCustomHeaders.value = false
+    showAdvancedConnection.value = false
   },
   { immediate: true },
 )
@@ -519,6 +540,43 @@ const localHelpProviderId = computed(() => {
 })
 
 const customHeaderCount = computed(() => Object.keys(props.draft.auth.customHeaders ?? {}).length)
+
+const canConfigureTextRequestStyle = computed(
+  () => !isCustomProvider.value && Boolean(spec.value.supportsRequestStyle) && Boolean(props.draft.capabilities.text),
+)
+
+const currentTextRequestStyle = computed<RequestStyle | null>(() => {
+  const cap = props.draft.capabilities.text
+  return cap?.override?.requestStyle ?? cap?.meta?.requestStyle ?? null
+})
+
+const hasAdvancedConnectionOptions = computed(
+  () => Boolean(spec.value.supportsCustomHeaders) || canConfigureTextRequestStyle.value,
+)
+
+const advancedConfiguredCount = computed(
+  () => customHeaderCount.value + (canConfigureTextRequestStyle.value && currentTextRequestStyle.value ? 1 : 0),
+)
+
+const requestStyleOptions = computed(() => [
+  { label: t('modelManager.connection.requestStyleOptions.chatCompletions'), value: 'chat_completions' },
+  { label: t('modelManager.connection.requestStyleOptions.responses'), value: 'responses' },
+])
+
+function handleRequestStyleUpdate(val: RequestStyle | null) {
+  const textCap = props.draft.capabilities.text
+  if (!textCap) return
+  const nextMeta = { ...(textCap.meta ?? {}) }
+  if (val) nextMeta.requestStyle = val
+  else delete nextMeta.requestStyle
+  const nextOverride = textCap.override ? { ...textCap.override } : undefined
+  if (nextOverride) delete nextOverride.requestStyle
+  emit('updateCapability', 'text', {
+    ...textCap,
+    meta: Object.keys(nextMeta).length > 0 ? nextMeta : undefined,
+    override: nextOverride && Object.keys(nextOverride).length > 0 ? nextOverride : undefined,
+  })
+}
 
 const probeActionDisabled = computed(
   () => isChromeBuiltIn.value && chromeAvailability.value !== 'available',
@@ -607,7 +665,10 @@ function handleRegionChange(region: ConnectionRegion) {
 .disclosure-chevron { transition: transform 150ms var(--ui-ease); transform: rotate(-90deg); }
 .disclosure-chevron--open { transform: rotate(0deg); }
 .disclosure-count { font-size: 11px; padding: 0 6px; border-radius: var(--ui-radius-pill); background: var(--ui-surface-well); color: var(--ui-text-2); font-variant-numeric: tabular-nums; }
-.headers-disclosure-body { padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-surface-subtle); }
+.headers-disclosure-body { padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-surface-subtle); display: flex; flex-direction: column; gap: 10px; }
+.advanced-inline-field { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.advanced-request-style-select { width: 220px; max-width: 100%; }
+.advanced-headers-section { display: flex; flex-direction: column; gap: 6px; }
 .editor-capabilities { display: flex; flex-direction: column; gap: 14px; padding-bottom: 36px; }
 .modality-segment-bar { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--ui-radius-md); background: var(--ui-surface-well); border: 1px solid var(--ui-border); width: fit-content; max-width: 100%; flex-wrap: wrap; }
 .modality-segment-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: none; border-radius: var(--ui-radius-sm); background: transparent; color: var(--ui-text-2); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 140ms var(--ui-ease), color 140ms var(--ui-ease); }
