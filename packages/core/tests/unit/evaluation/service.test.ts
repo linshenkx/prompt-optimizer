@@ -512,6 +512,28 @@ describe('EvaluationService', () => {
       )
     })
 
+    it('unescapes each HTML entity in patchPlan once', async () => {
+      const workspacePrompt = '<rule>Write " as &quot; and a space as &nbsp;</rule>\n<role>Helper 😀</role>'
+      const patches = [
+        [
+          '&lt;rule&gt;Write &quot; as &amp;quot; and a space as &amp;nbsp;&lt;/rule&gt;',
+          "&lt;rule&gt;Write ' as &amp;#39;&lt;/rule&gt;",
+        ],
+        ['&lt;role&gt;Helper &#x1F600;&lt;/role&gt;', '&lt;role&gt;Translator &#128512;&lt;/role&gt;'],
+      ]
+      mockLLMService.sendMessage.mockResolvedValueOnce(
+        JSON.stringify({
+          ...JSON.parse(mockEvaluationResult),
+          patchPlan: patches.map(([oldText, newText]) => ({ op: 'replace', oldText, newText })),
+        })
+      )
+
+      const res = await evaluationService.evaluate(createPromptOnlyRequest({ target: { workspacePrompt } }))
+      const patched = res.patchPlan.reduce((text, op) => applyPatchOperationsToText(text, op).text, workspacePrompt)
+
+      expect(patched).toBe("<rule>Write ' as &#39;</rule>\n<role>Translator 😀</role>")
+    })
+
     it('extracts overall score from plain text when JSON parsing fails', async () => {
       mockLLMService.sendMessage.mockResolvedValueOnce('Overall score: 85/100')
 
