@@ -15,6 +15,7 @@
         :is-untouched-chrome-placeholder="mgr.isUntouchedChromePlaceholder"
         @select="handleSelectConnection"
         @connect-local="handleConnectLocal"
+        @modality-filter-change="handleSidebarModalityFilterChange"
       />
     </div>
 
@@ -141,6 +142,7 @@ const showPicker = ref(false)
 const mobileView = ref<'list' | 'detail'>('list')
 const preferredNewModality = ref<ModelModality | undefined>(undefined)
 const preferredEditorModality = ref<ModelModality | undefined>(undefined)
+const sidebarModalityFilter = ref<'all' | ModelModality>('all')
 const subscriptionRef = ref<InstanceType<typeof ChatGPTSubscriptionConnection> | null>(null)
 const hasDesktopSubscription = typeof window !== 'undefined' && Boolean(window.electronAPI?.chatgptSubscription)
 const isElectron = isRunningInElectron()
@@ -216,13 +218,18 @@ function confirmCorsIfNeeded(modality?: ModelModality): Promise<boolean> {
   })
 }
 
+function handleSidebarModalityFilterChange(modality: 'all' | ModelModality) {
+  sidebarModalityFilter.value = modality
+  preferredEditorModality.value = modality === 'all' ? undefined : modality
+}
+
 async function handleSelectConnection(id: string) {
   if (id === mgr.selectedId.value) {
     if (isCompact.value) mobileView.value = 'detail'
     return
   }
   if (!(await confirmDiscardIfDirty())) return
-  preferredEditorModality.value = undefined
+  preferredEditorModality.value = sidebarModalityFilter.value === 'all' ? undefined : sidebarModalityFilter.value
   mgr.selectConnection(id)
   if (isCompact.value) {
     mobileView.value = 'detail'

@@ -173,7 +173,7 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
         image: 'https://api.siliconflow.cn/v1',
       },
     },
-    supportsDynamicModels: { text: true, image: false },
+    supportsDynamicModels: { text: true, image: true },
   },
   openrouter: {
     id: 'openrouter',

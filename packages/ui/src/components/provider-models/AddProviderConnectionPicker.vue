@@ -184,12 +184,12 @@ const baseGroups = computed<Array<{ titleKey: string; subtitleKey?: string; fami
     'minimax',
     'zhipu',
     'xiaomi-mimo-token-plan',
-    'cloudflare',
   ]
   const aggregators: ProviderFamilyId[] = [
     'openrouter',
     'siliconflow',
     'modelscope',
+    'cloudflare',
   ]
   const localCustom: ProviderFamilyId[] = [
     'ollama',

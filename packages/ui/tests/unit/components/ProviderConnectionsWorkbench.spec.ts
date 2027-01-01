@@ -334,11 +334,49 @@ describe('ProviderConnectionsWorkbench', () => {
     }
 
     const readyConn = makeArkConnection() // enabled + apiKey set, image + video
+    const readyOpenAi2: ProviderConnection = {
+      id: 'conn_ready_openai_2',
+      familyId: 'openai',
+      name: 'OpenAI (2)',
+      enabled: true,
+      region: 'default',
+      authKind: 'api-key',
+      auth: { apiKey: 'sk-oai-2' },
+      capabilities: {
+        image: {
+          modality: 'image',
+          enabled: true,
+          adapterId: 'openai',
+          models: [{ legacyConfigId: 'img_oai_2', modelId: 'gpt-image-1', enabled: true }],
+        },
+      },
+      createdAt: 4,
+      updatedAt: 4,
+    }
+    const readyOpenAi1: ProviderConnection = {
+      id: 'conn_ready_openai_1',
+      familyId: 'openai',
+      name: 'OpenAI',
+      enabled: true,
+      region: 'default',
+      authKind: 'api-key',
+      auth: { apiKey: 'sk-oai-1' },
+      capabilities: {
+        text: {
+          modality: 'text',
+          enabled: true,
+          adapterId: 'openai',
+          models: [{ legacyConfigId: 'text_oai_ready', modelId: 'gpt-4o', enabled: true }],
+        },
+      },
+      createdAt: 3,
+      updatedAt: 3,
+    }
 
     const services = ref({
       providerConnectionManager: {
         ensureInitialized: vi.fn().mockResolvedValue(undefined),
-        listConnections: vi.fn().mockResolvedValue([disabledConn, unconfiguredConn, readyConn]),
+        listConnections: vi.fn().mockResolvedValue([disabledConn, readyOpenAi2, unconfiguredConn, readyConn, readyOpenAi1]),
         saveConnection: vi.fn(async (c: ProviderConnection) => c),
         deleteConnection: vi.fn(),
         setConnectionEnabled: vi.fn(),
@@ -367,18 +405,25 @@ describe('ProviderConnectionsWorkbench', () => {
     const wrapper = mount(Host, { global: { provide: { services } } })
     await flushPromises()
 
+    // Ready tier grouped by canonical family + natural name (OpenAI, OpenAI (2), Ark),
+    // followed by enabled+unconfigured, then disabled.
     const orderedIds = wrapper.findAll('[data-testid^="provider-item-"]').map((el) => el.attributes('data-testid'))
     expect(orderedIds).toEqual([
+      `provider-item-${readyOpenAi1.id}`,
+      `provider-item-${readyOpenAi2.id}`,
       `provider-item-${readyConn.id}`,
       `provider-item-${unconfiguredConn.id}`,
       `provider-item-${disabledConn.id}`,
     ])
 
-    // Filter by video modality -> only Volcengine Ark matches
+    // Filter by video modality -> only Volcengine Ark matches, and clicking it lands on the Video tab directly
     await wrapper.find('[data-testid="filter-modality-video"]').trigger('click')
     await flushPromises()
     const videoIds = wrapper.findAll('[data-testid^="provider-item-"]').map((el) => el.attributes('data-testid'))
     expect(videoIds).toEqual([`provider-item-${readyConn.id}`])
+    await wrapper.find(`[data-testid="provider-item-${readyConn.id}"]`).trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="modality-card-video"]').exists()).toBe(true)
 
     // Filter by text modality -> OpenAI + DeepSeek (and Ark supports text in catalog)
     await wrapper.find('[data-testid="filter-modality-text"]').trigger('click')
@@ -389,7 +434,7 @@ describe('ProviderConnectionsWorkbench', () => {
     // Back to all
     await wrapper.find('[data-testid="filter-modality-all"]').trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('[data-testid^="provider-item-"]')).toHaveLength(3)
+    expect(wrapper.findAll('[data-testid^="provider-item-"]')).toHaveLength(5)
   })
 
   it('isolates in-flight probes and results per connection and per model row', async () => {

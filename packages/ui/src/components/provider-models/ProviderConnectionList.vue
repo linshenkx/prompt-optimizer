@@ -26,7 +26,7 @@
           class="filter-pill"
           :class="{ 'filter-pill--active': modalityFilter === opt.value }"
           :data-testid="`filter-modality-${opt.value}`"
-          @click="modalityFilter = opt.value"
+          @click="selectModalityFilter(opt.value)"
         >
           {{ opt.label }}
         </button>
@@ -191,6 +191,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'select', id: string): void
   (e: 'connectLocal', service: LocalServiceResult): void
+  (e: 'modalityFilterChange', modality: 'all' | ModelModality): void
 }>()
 
 const { t } = useI18n()
@@ -198,6 +199,11 @@ const isElectron = isRunningInElectron()
 const searchQuery = ref('')
 const statusFilter = ref<'all' | 'enabled' | 'disabled'>('all')
 const modalityFilter = ref<'all' | ModelModality>('all')
+
+function selectModalityFilter(value: 'all' | ModelModality) {
+  modalityFilter.value = value
+  emit('modalityFilterChange', value)
+}
 
 const filterOptions = computed(() => [
   { value: 'all' as const, label: t('modelManager.providerModels.filterAll') },
@@ -220,6 +226,35 @@ const modalityFilterOptions = computed(() => {
 const visibleConnections = computed(() =>
   props.connections.filter((conn) => conn.id === props.selectedId || !props.isUntouchedChromePlaceholder(conn)),
 )
+
+const FAMILY_SORT_ORDER: readonly ProviderFamilyId[] = [
+  'chatgpt-subscription',
+  'openai',
+  'anthropic',
+  'gemini',
+  'deepseek',
+  'grok',
+  'dashscope',
+  'volcengine-ark',
+  'byteplus',
+  'minimax',
+  'zhipu',
+  'xiaomi-mimo-token-plan',
+  'openrouter',
+  'siliconflow',
+  'modelscope',
+  'cloudflare',
+  'ollama',
+  'magpie',
+  'chrome-built-in',
+  'local-gateway',
+  'openai-compatible',
+]
+
+function getFamilySortRank(familyId: ProviderFamilyId): number {
+  const idx = FAMILY_SORT_ORDER.indexOf(familyId)
+  return idx === -1 ? FAMILY_SORT_ORDER.length : idx
+}
 
 function getStatusSortRank(conn: ProviderConnection): number {
   if (!conn.enabled) return 2
@@ -249,10 +284,21 @@ const filteredConnections = computed(() => {
     return false
   })
 
-  // Sort by operational readiness tier: enabled+configured -> enabled+unconfigured -> disabled
+  // Sort by operational readiness tier (ready -> missing key -> disabled),
+  // then group same-family instances together in canonical provider order.
   return matched
-    .map((conn, index) => ({ conn, index, rank: getStatusSortRank(conn) }))
-    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.index - b.index))
+    .map((conn, index) => ({
+      conn,
+      index,
+      statusRank: getStatusSortRank(conn),
+      familyRank: getFamilySortRank(conn.familyId),
+    }))
+    .sort((a, b) => {
+      if (a.statusRank !== b.statusRank) return a.statusRank - b.statusRank
+      if (a.familyRank !== b.familyRank) return a.familyRank - b.familyRank
+      const byName = a.conn.name.localeCompare(b.conn.name, undefined, { numeric: true, sensitivity: 'base' })
+      return byName !== 0 ? byName : a.index - b.index
+    })
     .map((entry) => entry.conn)
 })
 

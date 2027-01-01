@@ -71,6 +71,7 @@ const monogram = computed(() => props.familyId.slice(0, 2).toUpperCase())
 
 <style scoped>
 .provider-brand-icon {
+  --brand-icon-size: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -80,17 +81,27 @@ const monogram = computed(() => props.familyId.slice(0, 2).toUpperCase())
   color: var(--ui-text-1);
   border: 1px solid var(--ui-divider);
 }
+.provider-brand-icon :deep(svg),
+.provider-brand-icon > img {
+  width: var(--brand-icon-size);
+  height: var(--brand-icon-size);
+  flex-shrink: 0;
+  display: block;
+}
 .provider-brand-icon--sm {
+  --brand-icon-size: 14px;
   width: 22px;
   height: 22px;
   font-size: 10px;
 }
 .provider-brand-icon--md {
+  --brand-icon-size: 16px;
   width: 26px;
   height: 26px;
   font-size: 10px;
 }
 .provider-brand-icon--lg {
+  --brand-icon-size: 19px;
   width: 32px;
   height: 32px;
   font-size: 11px;
