@@ -108,7 +108,7 @@ const messages = {
     "defaultModelValue": "預設模型 · {model}",
     "textModels": "文字",
     "imageModels": "圖像",
-    "functionModels": "功能預設",
+    "functionModels": "預設模型",
     "functions": "預設",
     "modelList": "連線清單",
     "testConnection": "測試連線",
@@ -317,7 +317,7 @@ const messages = {
       "verifyFailed": "連線驗證失敗：{error}",
       "localDetected": "偵測到本機 {name}，點擊直連"
     },
-    "providerConnections": "模型服務商",
+    "providerConnections": "服務商",
     "providerModels": {
       "addConnection": "新增服務商",
       "searchPlaceholder": "搜尋服務商或模型...",
@@ -385,6 +385,7 @@ const messages = {
       "oauthManagedNotice": "由桌面端 ChatGPT OAuth 工作階段託管，授權權杖加密存放且不隨備份匯出。",
       "chromeBuiltInNotice": "透過瀏覽器內建 Chrome Prompt API 本機執行，無需 API Key。",
       "localConnect": "連線",
+      "discoveredBadge": "已偵測",
       "saveSuccess": "服務商連線已儲存",
       "deleteSuccess": "服務商連線已刪除",
       "cloneSuccess": "服務商連線已複製",

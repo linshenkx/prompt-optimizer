@@ -8,13 +8,11 @@
       <ProviderConnectionList
         :connections="mgr.connections.value"
         :selected-id="mgr.selectedId.value"
-        :discovered-services="mgr.discoveredServices.value"
         :testing-connection-ids="mgr.activeTestingConnectionIds.value"
         :is-compact="isCompact"
         :is-extension="mgr.isExtension"
         :is-untouched-chrome-placeholder="mgr.isUntouchedChromePlaceholder"
         @select="handleSelectConnection"
-        @connect-local="handleConnectLocal"
         @modality-filter-change="handleSidebarModalityFilterChange"
       />
     </div>
@@ -87,7 +85,9 @@
       v-model:show="showPicker"
       :is-extension="mgr.isExtension"
       :has-desktop-subscription="hasDesktopSubscription"
+      :discovered-services="mgr.discoveredServices.value"
       @pick="handlePickFamily"
+      @pick-local="handleConnectLocal"
       @pick-subscription="openSubscription()"
     />
   </div>
@@ -437,6 +437,7 @@ async function openByLegacyId(modality: ModelModality, legacyConfigId: string) {
 function openAdd(modality?: ModelModality) {
   preferredNewModality.value = modality
   showPicker.value = true
+  void mgr.scanLocalServices()
 }
 
 function openSubscription() {

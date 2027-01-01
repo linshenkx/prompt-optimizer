@@ -567,4 +567,85 @@ describe('ProviderConnectionsWorkbench', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="model-row-text-model-1"]').text()).toContain('55ms')
   })
+
+  it('pins configured-providers header outside scroll area and surfaces discovered local services inside Add Picker', async () => {
+    const core = await import('@prompt-optimizer/core')
+    vi.mocked(core.discoverLocalServices).mockResolvedValueOnce([
+      {
+        kind: 'magpie',
+        name: 'Magpie',
+        baseURL: 'http://127.0.0.1:3425/v1',
+        status: 'unauthorized',
+        models: [],
+      },
+    ])
+
+    const conn = makeArkConnection()
+    const services = ref({
+      providerConnectionManager: {
+        ensureInitialized: vi.fn().mockResolvedValue(undefined),
+        listConnections: vi.fn().mockResolvedValue([conn]),
+        saveConnection: vi.fn(async (c: ProviderConnection) => c),
+        deleteConnection: vi.fn(),
+        setConnectionEnabled: vi.fn(),
+        cloneConnection: vi.fn(),
+      },
+      connectionProbeService: { testConnectionDraft: vi.fn(), testModalityDraft: vi.fn() },
+      textAdapterRegistry: {
+        getStaticModels: () => [],
+        getAdapter: () => ({ getModels: () => [], buildDefaultModel: (id: string) => ({ id, name: id, parameterDefinitions: [] }) }),
+      },
+      imageAdapterRegistry: { getStaticModels: () => [] },
+      llmService: { fetchModelList: vi.fn().mockResolvedValue([]) },
+      imageService: { getDynamicModels: vi.fn().mockResolvedValue([]) },
+    })
+
+    const wbRef = ref<InstanceType<typeof ProviderConnectionsWorkbench> | null>(null)
+    const Host = defineComponent({
+      render: () =>
+        h(NMessageProvider, null, {
+          default: () =>
+            h(NDialogProvider, null, {
+              default: () => h(ProviderConnectionsWorkbench, { ref: wbRef, active: true }),
+            }),
+        }),
+    })
+
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { provide: { services } },
+    })
+    await flushPromises()
+
+    // Section header bar is pinned outside .provider-list-scroll
+    expect(wrapper.find('.provider-section-bar').exists()).toBe(true)
+    expect(wrapper.find('.provider-list-scroll .provider-section-bar').exists()).toBe(false)
+    // Sidebar no longer renders a local discovery list at the bottom
+    expect(wrapper.find('.provider-local-list').exists()).toBe(false)
+
+    // Open Add Picker -> Magpie card lights up as discovered and pre-fills URL on click
+    vi.mocked(core.discoverLocalServices).mockResolvedValueOnce([
+      {
+        kind: 'magpie',
+        name: 'Magpie',
+        baseURL: 'http://127.0.0.1:3425/v1',
+        status: 'unauthorized',
+        models: [],
+      },
+    ])
+    wbRef.value?.openAdd()
+    await flushPromises()
+
+    const magpieCard = document.body.querySelector('[data-testid="pick-family-magpie"]') as HTMLButtonElement | null
+    expect(magpieCard).not.toBeNull()
+    expect(magpieCard?.classList.contains('picker-item--discovered')).toBe(true)
+    expect(magpieCard?.textContent).toContain('127.0.0.1:3425')
+
+    magpieCard?.click()
+    await flushPromises()
+
+    const baseUrlInput = wrapper.find('[data-testid="provider-base-url"] input').element as HTMLInputElement
+    expect(baseUrlInput.value).toBe('http://127.0.0.1:3425/v1')
+    wrapper.unmount()
+  })
 })

@@ -33,29 +33,29 @@
       </div>
     </div>
 
-    <div class="provider-list-scroll">
-      <div class="provider-section-label">
-        <div class="section-label-left">
-          <span>{{ t('modelManager.providerModels.configuredSection') }}</span>
-          <span class="section-count">{{ filteredConnections.length }}</span>
-        </div>
-        <div class="status-inline-tabs" role="tablist">
-          <button
-            v-for="opt in filterOptions"
-            :key="opt.value"
-            type="button"
-            role="tab"
-            :aria-selected="statusFilter === opt.value"
-            class="status-inline-tab"
-            :class="{ 'status-inline-tab--active': statusFilter === opt.value }"
-            :data-testid="`filter-status-${opt.value}`"
-            @click="statusFilter = opt.value"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
+    <div class="provider-section-bar">
+      <div class="section-label-left">
+        <span>{{ t('modelManager.providerModels.configuredSection') }}</span>
+        <span class="section-count">{{ filteredConnections.length }}</span>
       </div>
+      <div class="status-inline-tabs" role="tablist">
+        <button
+          v-for="opt in filterOptions"
+          :key="opt.value"
+          type="button"
+          role="tab"
+          :aria-selected="statusFilter === opt.value"
+          class="status-inline-tab"
+          :class="{ 'status-inline-tab--active': statusFilter === opt.value }"
+          :data-testid="`filter-status-${opt.value}`"
+          @click="statusFilter = opt.value"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+    </div>
 
+    <div class="provider-list-scroll">
       <div v-if="filteredConnections.length === 0" class="provider-empty-hint">
         {{ t('modelManager.providerModels.emptyList') }}
       </div>
@@ -132,33 +132,6 @@
           <ChevronRight v-if="isCompact" :size="15" class="provider-row-chevron" />
         </button>
       </div>
-
-      <template v-if="discoveredServices.length > 0">
-        <div class="provider-section-label provider-section-label--spaced">
-          <span>{{ t('modelManager.providerModels.localSection') }}</span>
-          <span class="section-count">{{ discoveredServices.length }}</span>
-        </div>
-        <div class="provider-local-list">
-          <button
-            v-for="svc in discoveredServices"
-            :key="`${svc.kind}-${svc.baseURL}`"
-            type="button"
-            class="provider-local-row"
-            @click="emit('connectLocal', svc)"
-          >
-            <ProviderBrandIcon
-              :family-id="svc.baseURL === 'chrome-built-in://local' ? 'chrome-built-in' : (svc.kind === 'magpie' ? 'magpie' : svc.kind === 'ollama' ? 'ollama' : 'local-gateway')"
-              :local-service-kind="svc.baseURL === 'chrome-built-in://local' ? undefined : svc.kind"
-              size="sm"
-            />
-            <div class="provider-local-info">
-              <span class="provider-local-name">{{ svc.name }}</span>
-              <span class="provider-local-url">{{ svc.baseURL }}</span>
-            </div>
-            <span class="provider-local-cta">{{ t('modelManager.providerModels.localConnect') }}</span>
-          </button>
-        </div>
-      </template>
     </div>
   </aside>
 </template>
@@ -171,7 +144,6 @@ import { NInput } from 'naive-ui'
 import {
   getProviderFamilySpec,
   isRunningInElectron,
-  type LocalServiceResult,
   type ModelModality,
   type ProviderConnection,
   type ProviderFamilyId,
@@ -181,7 +153,6 @@ import ProviderBrandIcon from './ProviderBrandIcon.vue'
 const props = defineProps<{
   connections: ProviderConnection[]
   selectedId: string | null
-  discoveredServices: LocalServiceResult[]
   testingConnectionIds?: Set<string>
   isCompact: boolean
   isExtension: boolean
@@ -190,7 +161,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'select', id: string): void
-  (e: 'connectLocal', service: LocalServiceResult): void
   (e: 'modalityFilterChange', modality: 'all' | ModelModality): void
 }>()
 
@@ -395,13 +365,7 @@ function getStatusDotTitle(conn: ProviderConnection): string {
   color: var(--ui-text-1);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.provider-list-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 10px 8px;
-}
-.provider-section-label {
+.provider-section-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -410,7 +374,15 @@ function getStatusDotTitle(conn: ProviderConnection): string {
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--ui-text-3);
-  padding: 2px 6px 6px;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--ui-divider);
+  flex-shrink: 0;
+}
+.provider-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
 }
 .section-label-left {
   display: inline-flex;
@@ -565,52 +537,6 @@ function getStatusDotTitle(conn: ProviderConnection): string {
 }
 .provider-row-chevron {
   color: var(--ui-text-3);
-  flex-shrink: 0;
-}
-.provider-local-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.provider-local-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 9px;
-  border-radius: var(--ui-radius-md);
-  border: 1px dashed var(--ui-border);
-  background: var(--ui-surface);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms var(--ui-ease);
-}
-.provider-local-row:hover {
-  border-color: var(--ui-primary-border);
-}
-.provider-local-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.provider-local-name {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ui-text-1);
-}
-.provider-local-url {
-  font-size: 10px;
-  font-family: var(--ui-font-mono);
-  color: var(--ui-text-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.provider-local-cta {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ui-accent);
   flex-shrink: 0;
 }
 </style>

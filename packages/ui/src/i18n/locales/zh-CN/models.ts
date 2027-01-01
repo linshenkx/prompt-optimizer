@@ -109,7 +109,7 @@ const messages = {
     "defaultModelValue": "默认模型 · {model}",
     "textModels": "文本",
     "imageModels": "图像",
-    "functionModels": "功能默认",
+    "functionModels": "默认模型",
     "functions": "默认",
     "modelList": "连接列表",
     "testConnection": "测试连接",
@@ -318,7 +318,7 @@ const messages = {
       "verifyFailed": "连接验证失败：{error}",
       "localDetected": "检测到本机 {name}，点击直连"
     },
-    "providerConnections": "模型服务商",
+    "providerConnections": "服务商",
     "providerModels": {
       "addConnection": "添加服务商",
       "searchPlaceholder": "搜索服务商或模型...",
@@ -386,6 +386,7 @@ const messages = {
       "oauthManagedNotice": "由桌面端 ChatGPT OAuth 会话托管，授权令牌加密存放且不随备份导出。",
       "chromeBuiltInNotice": "通过浏览器内置 Chrome Prompt API 本地运行，无需 API Key。",
       "localConnect": "连接",
+      "discoveredBadge": "已发现",
       "saveSuccess": "服务商连接已保存",
       "deleteSuccess": "服务商连接已删除",
       "cloneSuccess": "服务商连接已复制",
