@@ -40,13 +40,7 @@
             </template>
             {{ t('favorites.manager.card.useNow') }}
           </NButton>
-          <NDropdown v-if="isCompact" trigger="click" :options="mobileActionOptions" @select="handleMobileAction">
-            <NButton secondary data-testid="favorite-detail-more" :aria-label="t('common.actions')">
-              <template #icon><NIcon :size="16"><DotsVertical /></NIcon></template>
-            </NButton>
-          </NDropdown>
           <NButton
-            v-if="!isCompact"
             data-testid="favorite-detail-copy"
             secondary
             @click="$emit('copy', favorite)"
@@ -56,6 +50,11 @@
             </template>
             {{ t('favorites.manager.card.copyContent') }}
           </NButton>
+          <NDropdown v-if="isCompact" trigger="click" :options="mobileActionOptions" @select="handleMobileAction">
+            <NButton secondary data-testid="favorite-detail-more" :aria-label="t('common.actions')">
+              <template #icon><NIcon :size="16"><DotsVertical /></NIcon></template>
+            </NButton>
+          </NDropdown>
           <NButton
             v-if="!isCompact"
             data-testid="favorite-detail-share"
@@ -259,6 +258,12 @@
               </div>
             </FavoriteSurfaceSection>
 
+            <FavoriteVariableQuickCopy
+              :content="displayContent"
+              :reproducibility="reproducibility"
+              :favorite-id="favorite.id"
+            />
+
             <NCollapse :default-expanded-names="isCompact ? [] : imageExpandedSectionNames" class="favorite-detail-panel__sections">
               <NCollapseItem
                 v-if="promptAsset"
@@ -393,6 +398,12 @@
               </div>
             </FavoriteSurfaceSection>
 
+            <FavoriteVariableQuickCopy
+              :content="displayContent"
+              :reproducibility="reproducibility"
+              :favorite-id="favorite.id"
+            />
+
             <NCollapse :default-expanded-names="isCompact ? [] : textExpandedSectionNames" class="favorite-detail-panel__sections">
               <NCollapseItem
                 v-if="promptAsset"
@@ -505,6 +516,7 @@ import FavoriteReproducibilityDisplay from './FavoriteReproducibilityDisplay.vue
 import FavoritePromptAssetVersionList from './favorites/FavoritePromptAssetVersionList.vue'
 import FavoritePromptAssetVersionPreviewModal from './favorites/FavoritePromptAssetVersionPreviewModal.vue'
 import FavoriteSurfaceSection from './favorites/FavoriteSurfaceSection.vue'
+import FavoriteVariableQuickCopy from './favorites/FavoriteVariableQuickCopy.vue'
 import AppPreviewImage from './media/AppPreviewImage.vue'
 import AppPreviewImageGroup from './media/AppPreviewImageGroup.vue'
 
@@ -536,7 +548,6 @@ const { isCompact } = useWorkspaceLayout()
 const metadataExpanded = ref(false)
 const mobileActionOptions = computed(() => [
   { key: 'edit', label: t('favorites.manager.card.edit') },
-  { key: 'copy', label: t('favorites.manager.card.copyContent') },
   { key: 'share', label: t('favorites.share.action') },
   { key: 'delete', label: t('favorites.manager.card.delete') },
 ])

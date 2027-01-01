@@ -3,9 +3,21 @@
     "message": "Prompt Optimizer"
   },
   "extDesc": {
-    "message": "Open-source AI prompt studio: optimize prompts, compare models side by side in Arena, and preview HTML/SVG locally."
+    "message": "Open-source AI prompt studio in your Chrome Side Panel: optimize prompts, save selections, compare models in Arena, and preview HTML/SVG locally."
   },
   "extShortName": {
     "message": "Prompt Optimizer"
+  },
+  "menuOptimizeSelection": {
+    "message": "Optimize selected text"
+  },
+  "menuSaveFavorite": {
+    "message": "Save to prompt library"
+  },
+  "menuOpenSidePanel": {
+    "message": "Open in Side Panel"
+  },
+  "menuOpenFullTab": {
+    "message": "Open in full tab"
   }
-} 
+}

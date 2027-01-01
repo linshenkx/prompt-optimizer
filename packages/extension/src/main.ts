@@ -14,6 +14,10 @@ app.use(router)
 
 // 同步文档标题和语言属性
 if (typeof document !== 'undefined') {
+  const surface = new URLSearchParams(window.location.search).get('surface')
+  if (surface === 'sidepanel') {
+    document.documentElement.dataset.extensionSurface = 'sidepanel'
+  }
   const syncDocumentTitle = () => {
     document.title = i18n.global.t('common.appName')
     const currentLocale = String(i18n.global.locale.value || '')

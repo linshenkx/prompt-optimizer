@@ -102,6 +102,20 @@ export const hasSessionConflicts = (service: IPreferenceService | undefined) =>
 export const hasSessionConflict = (service: IPreferenceService | undefined, key: string) =>
   service ? getState(service).conflicts.has(key) : false
 
+export const markSessionConflict = (service: IPreferenceService | undefined, key: string) => {
+  if (!service) return
+  const state = getState(service)
+  if (!state.conflicts.has(key)) {
+    state.conflicts.add(key)
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(SESSION_CONFLICT_EVENT))
+  }
+}
+
+export const clearSessionConflict = (service: IPreferenceService | undefined, key: string) => {
+  if (!service) return
+  getState(service).conflicts.delete(key)
+}
+
 export function observeSessionSaves(service: IPreferenceService, observer: SessionSaveObserver) {
   const { saveObservers } = getState(service)
   saveObservers.add(observer)

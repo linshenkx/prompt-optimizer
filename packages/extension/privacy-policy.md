@@ -1,6 +1,6 @@
 # Prompt Optimizer - Privacy Policy
 
-*Last Updated: February 1, 2025*
+*Last Updated: December 31, 2026*
 
 ## Introduction
 
@@ -25,11 +25,14 @@ As a pure client-side application, we do not operate any servers to collect or s
 ### Information Stored Locally
 
 This extension only stores the following information on your local device:
-- API keys you provide (stored encrypted)
-- Your extension settings and preferences
-- Prompt optimization history (only when you enable the history feature)
+- API keys you provide (stored locally in your browser's extension storage)
+- Your extension settings and preferences (including whether clicking the toolbar icon opens the Side Panel or a full tab)
+- Prompt optimization history and favorite prompts you save locally
+- Temporary right-click selection text passed via Chrome's in-memory `chrome.storage.session` when you explicitly choose a context menu action (immediately cleared once consumed and never written to disk or uploaded)
 
 This information is stored entirely on your local device and is not transmitted to any of our servers. All data operations are processed within your browser, and we cannot access this information.
+
+The extension does not inject content scripts into webpages, does not read your browsing history, and only receives text that you explicitly select and send via the context menu.
 
 ## Data Transmission
 
@@ -98,7 +101,7 @@ By installing and using this extension, you confirm that you have read and agree
 
 # 提示词优化器 - 隐私政策
 
-*最后更新日期：2025年2月1日*
+*最后更新日期：2026年12月31日*
 
 ## 引言
 
@@ -123,11 +126,14 @@ By installing and using this extension, you confirm that you have read and agree
 ### 本地存储的信息
 
 本扩展仅在您的本地设备上存储以下信息：
-- 您自行提供的API密钥（经过加密存储）
-- 您的扩展设置和偏好
-- 提示词优化历史记录（仅当您启用历史记录功能时）
+- 您自行提供的 API 密钥（仅保存在本机浏览器扩展存储中）
+- 您的扩展设置和偏好（包括点击扩展图标默认打开侧边栏还是完整标签页）
+- 您保存在本地的提示词优化历史记录与收藏夹内容
+- 您主动点击右键菜单时，通过浏览器会话内存（`chrome.storage.session`）临时传递给扩展界面的选中文本（消费后立即清除，不落盘、不上传）
 
 这些信息完全存储在您的本地设备上，不会被传输到任何我们的服务器。所有数据操作都在您的浏览器内部处理，我们无法访问这些信息。
+
+本扩展不向第三方网页注入脚本，不读取您的浏览历史，仅在您主动点击右键菜单时接收当前选中的纯文本。
 
 ## 数据传输
 

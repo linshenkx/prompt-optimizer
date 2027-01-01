@@ -3,9 +3,21 @@
     "message": "提示词优化器"
   },
   "extDesc": {
-    "message": "开源 AI 提示词优化与多模型对比工作台：一键优化提示词、并排实测对比、多模型竞技场与 HTML 实时预览，支持文本与生图，纯客户端零权限。"
+    "message": "开源 AI 提示词优化与多模型对比工作台：侧边栏随手优化、右键收藏选区、多模型竞技场与 HTML 实时预览，纯客户端，无网页读取与浏览历史权限。"
   },
   "extShortName": {
     "message": "提示词优化器"
+  },
+  "menuOptimizeSelection": {
+    "message": "优化选中文本"
+  },
+  "menuSaveFavorite": {
+    "message": "收藏到提示词库"
+  },
+  "menuOpenSidePanel": {
+    "message": "在侧边栏打开"
+  },
+  "menuOpenFullTab": {
+    "message": "在完整标签页打开"
   }
-} 
+}

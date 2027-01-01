@@ -49,6 +49,7 @@ import {
     resolveSourceAssetRef,
     type SourceAssetRef,
 } from '../../utils/source-asset'
+import { dispatchFavoriteUpdatedEvent } from '../../utils/favorite-events'
 
 /**
  * 保存收藏的数据结构
@@ -437,6 +438,7 @@ export function useAppFavorite(options: AppFavoriteOptions): AppFavoriteReturn {
      */
     const handleSaveFavoriteComplete = async (favoriteId?: string) => {
         if (!favoriteId) return
+        dispatchFavoriteUpdatedEvent(favoriteId)
         const favoriteManager = getFavoriteManager?.() || null
         if (!favoriteManager) return
 

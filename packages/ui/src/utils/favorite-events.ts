@@ -1,10 +1,15 @@
+import { broadcastCrossWindowSync } from './cross-window-sync'
+
 export const FAVORITE_UPDATED_EVENT = 'prompt-optimizer:favorite-updated'
 
 export type FavoriteUpdatedEventDetail = {
   favoriteId: string
 }
 
-export const dispatchFavoriteUpdatedEvent = (favoriteId: string) => {
+export const dispatchFavoriteUpdatedEvent = (
+  favoriteId: string,
+  options?: { localOnly?: boolean },
+) => {
   const normalizedFavoriteId = favoriteId.trim()
   if (!normalizedFavoriteId || typeof window === 'undefined') return
 
@@ -16,6 +21,13 @@ export const dispatchFavoriteUpdatedEvent = (favoriteId: string) => {
       },
     },
   ))
+
+  if (!options?.localOnly) {
+    broadcastCrossWindowSync({
+      type: 'favorites-updated',
+      favoriteId: normalizedFavoriteId,
+    })
+  }
 }
 
 export const getFavoriteUpdatedEventDetail = (

@@ -28,7 +28,7 @@ import {
   type PromptSessionProjectionStoreMap,
 } from './promptSessionProjection'
 import { pauseImageStorageGc, queueImageStorageMaintenance } from './imageStorageMaintenance'
-import { hasSessionConflict, observeSessionSaves, pauseSessionWrites, withSessionRestoreCheckpoint, type SessionWritePermit } from './sessionPersistence'
+import { clearSessionConflict, hasSessionConflict, markSessionConflict, observeSessionSaves, pauseSessionWrites, withSessionRestoreCheckpoint, type SessionWritePermit } from './sessionPersistence'
 import { acquireSessionRestoreLock, type SessionRestoreRelease } from './sessionConcurrency'
 import { SESSION_STORAGE_KEYS, SESSION_SUB_MODE_KEYS, type SubModeKey } from './sessionKeys'
 import type { SessionSaveResult } from './sessionSaveResult'
@@ -535,6 +535,54 @@ export const useSessionManager = defineStore('sessionManager', () => {
     return () => { stop(); outputStops.forEach(stopOutput => stopOutput()) }
   }
 
+  const syncSubModeSessionFromOtherWindow = async (
+    key: SubModeKey,
+    isBusy = false,
+  ): Promise<'synced' | 'conflict' | 'ignored'> => {
+    if (!hasRestoredAllSessions.value || isRestoring.value || saveInFlight.value) return 'ignored'
+    const service = getPiniaServices()?.preferenceService
+    if (!service) return 'ignored'
+    if (isSessionDirty(key) || isBusy) {
+      markSessionConflict(service, SESSION_STORAGE_KEYS[key])
+      saveFailures.set(key, 'conflict')
+      return 'conflict'
+    }
+    await restoreSubModeSession(key)
+    savedVersions.set(key, sessionRevision(key))
+    saveFailures.delete(key)
+    return 'synced'
+  }
+
+  const reloadConflictedSession = async (key: SubModeKey): Promise<boolean> => {
+    if (isRestoring.value || saveInFlight.value) return false
+    const service = getPiniaServices()?.preferenceService
+    if (!service) return false
+    clearSessionConflict(service, SESSION_STORAGE_KEYS[key])
+    await restoreSubModeSession(key)
+    savedVersions.set(key, sessionRevision(key))
+    saveFailures.delete(key)
+    return true
+  }
+
+  const getSessionDraftText = (key: SubModeKey): string => {
+    const stores = getProjectionStoreMap()
+    if (key === 'arena') return stores.arena.state.prompt || ''
+    if (key === 'video-create') {
+      return [stores['video-create'].state.originalPrompt, stores['video-create'].state.optimizedPrompt]
+        .filter((part) => typeof part === 'string' && part.trim().length > 0)
+        .join('\n\n')
+    }
+    if (key === 'pro-multi') {
+      return (stores['pro-multi'].conversationMessagesSnapshot || [])
+        .map((msg) => `[${msg.role}]\n${msg.content}`)
+        .join('\n\n')
+    }
+    const store = stores[key] as { prompt?: string; originalPrompt?: string; optimizedPrompt?: string }
+    return [store.prompt ?? store.originalPrompt, store.optimizedPrompt]
+      .filter((part) => typeof part === 'string' && part.trim().length > 0)
+      .join('\n\n')
+  }
+
   return {
     // 状态
     hasUnsavedSessions,
@@ -558,6 +606,9 @@ export const useSessionManager = defineStore('sessionManager', () => {
     saveAllSessions,
     beginSessionRestore,
     subscribeToSessionChanges,
+    syncSubModeSessionFromOtherWindow,
+    reloadConflictedSession,
+    getSessionDraftText,
   }
 })
 

@@ -9,15 +9,16 @@
 - **英文**：Prompt Optimizer
 
 ### 插件简短描述（132字符以内）
-- **中文**：智能提示词增强工具：一键优化、改进提示词质量，提升AI回复准确度。多模型支持(OpenAI/Gemini/DeepSeek)，纯客户端处理确保数据安全，无需中间服务器。
-- **英文**：Smart prompt enhancement tool: One-click optimization to improve prompt quality and AI response accuracy. Multi-model support (OpenAI/Gemini/DeepSeek), client-side processing for data security, no intermediary servers.
+- **中文**：开源 AI 提示词优化与多模型对比工作台：侧边栏随手优化、右键收藏选区、多模型竞技场与 HTML 实时预览，纯客户端，无网页读取与浏览历史权限。
+- **英文**：Open-source AI prompt studio in your Chrome Side Panel: optimize prompts, save selections, compare models in Arena, and preview HTML/SVG locally.
 
 ### 版本号
-1.0.0
+2.19.5
 
 ### 支持语言
 - 简体中文
-- 英文（计划中）
+- 繁体中文
+- 英文
 
 ## 详细描述
 
@@ -44,10 +45,9 @@
 
 **如何使用：**
 
-1. 在任意网页中选中您想优化的提示词文本
-2. 点击右键，选择"提示词优化器"
-3. 在弹出窗口中查看优化结果
-4. 一键复制优化后的提示词
+1. 点击浏览器工具栏图标，即可在 Chrome 侧边栏打开工作台（也可点击右上角「↗」一键切换到完整标签页）
+2. 在任意网页选中想优化或收藏的文本，点击右键选择「提示词优化器 → 优化选中文本 / 收藏到提示词库」
+3. 在侧边栏查看优化结果或填入收藏模板变量，一键复制回目标页面使用
 
 **隐私与安全：**
 
@@ -85,10 +85,9 @@ Prompt Optimizer is a Chrome extension designed to enhance your AI conversation 
 
 **How to Use:**
 
-1. Select the prompt text you want to optimize on any webpage
-2. Right-click and select "Prompt Optimizer"
-3. View the optimized result in the popup window
-4. Copy the optimized prompt with one click
+1. Click the toolbar icon to open Prompt Optimizer in the Chrome Side Panel (or click the top-right button to open a full tab)
+2. Select text on any webpage, right-click, and choose "Prompt Optimizer -> Optimize selected text / Save to prompt library"
+3. Optimize, fill template variables in favorites, and copy the prompt with one click
 
 **Privacy & Security:**
 
