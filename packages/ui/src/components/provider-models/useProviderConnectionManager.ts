@@ -598,7 +598,13 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
             const list = localApi?.fetchModels
               ? await localApi.fetchModels({ kind, baseURL: endpoint.baseURL, apiKey: endpoint.apiKey || undefined })
               : await fetchLocalServiceModels({ kind, baseURL: endpoint.baseURL, apiKey: endpoint.apiKey || undefined })
-            options = list.map((m: { id: string; name?: string }) => ({ value: m.id, label: m.name || m.id }))
+            options = (Array.isArray(list) ? list : [])
+              .map((m: { value?: string; label?: string; id?: string; name?: string }) => {
+                const value = (m.value ?? m.id ?? '').trim()
+                const label = (m.label ?? m.name ?? value).trim()
+                return { value, label }
+              })
+              .filter((m) => Boolean(m.value))
           } catch (err) {
             if (String((err as Error)?.message || err).includes('401')) {
               localApiKeyRequired.value = true

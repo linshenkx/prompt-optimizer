@@ -136,7 +136,7 @@
         </div>
 
         <ModelAdvancedSection
-          :embedded="true"
+          variant="panel"
           :allow-custom="!isSubscription"
           :mode="modality"
           :provider-type="adapterId"
@@ -300,8 +300,14 @@ function updateOutputFormat(val: string | null) {
   border-bottom: 1px solid var(--ui-divider);
   transition: background-color 150ms var(--ui-ease);
 }
+.model-row-wrap:first-child {
+  border-top-left-radius: var(--ui-radius-md);
+  border-top-right-radius: var(--ui-radius-md);
+}
 .model-row-wrap:last-child {
   border-bottom: none;
+  border-bottom-left-radius: var(--ui-radius-md);
+  border-bottom-right-radius: var(--ui-radius-md);
 }
 .model-row-wrap--expanded {
   background: var(--ui-surface-subtle);
@@ -374,32 +380,47 @@ function updateOutputFormat(val: string | null) {
   font-variant-numeric: tabular-nums;
 }
 .model-row-advanced {
-  padding: 10px 14px 14px 44px;
-  border-top: 1px dashed var(--ui-divider);
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--ui-divider);
+  background: var(--ui-surface-subtle);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
+.model-row-wrap:last-child .model-row-advanced {
+  border-bottom-left-radius: var(--ui-radius-md);
+  border-bottom-right-radius: var(--ui-radius-md);
+}
 .video-wire-row,
 .image-output-format-row {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+}
+.video-wire-row :deep(.n-input),
+.image-output-format-row :deep(.n-select) {
+  max-width: 320px;
 }
 .video-wire-label {
   font-size: 12px;
   font-weight: 500;
   color: var(--ui-text-2);
+  flex-shrink: 0;
+  min-width: 96px;
 }
 @media (max-width: 640px) {
   .model-row-advanced {
-    padding: 10px 10px 12px;
+    padding: 10px 12px 12px;
   }
   .video-wire-row,
   .image-output-format-row {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    align-items: stretch;
     gap: 4px;
+  }
+  .video-wire-row :deep(.n-input),
+  .image-output-format-row :deep(.n-select) {
+    max-width: none;
   }
 }
 </style>

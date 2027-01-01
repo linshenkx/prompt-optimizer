@@ -30,6 +30,10 @@ vi.mock('@prompt-optimizer/core', async () => {
   return {
     ...actual,
     discoverLocalServices: vi.fn().mockResolvedValue([]),
+    fetchLocalServiceModels: vi.fn().mockResolvedValue([
+      { value: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+      { value: 'gpt-5.4', label: 'GPT-5.4' },
+    ]),
   }
 })
 
@@ -207,5 +211,79 @@ describe('ProviderConnectionsWorkbench', () => {
     await flushPromises()
 
     expect(saveConnection).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ark Production' }))
+  })
+
+  it('maps Magpie/local service { value, label } models cleanly into add-model options', async () => {
+    const magpieConn: ProviderConnection = {
+      id: 'conn_magpie_1',
+      familyId: 'magpie',
+      name: 'Magpie',
+      enabled: true,
+      region: 'default',
+      baseURL: 'http://127.0.0.1:3425/v1',
+      authKind: 'api-key',
+      auth: { apiKey: 'sk-magpie-key-test' },
+      capabilities: {
+        text: {
+          modality: 'text',
+          enabled: true,
+          adapterId: 'magpie',
+          models: [],
+          meta: { localServiceKind: 'magpie' },
+        },
+      },
+      createdAt: 1,
+      updatedAt: 1,
+    }
+
+    const services = ref({
+      providerConnectionManager: {
+        ensureInitialized: vi.fn().mockResolvedValue(undefined),
+        listConnections: vi.fn().mockResolvedValue([magpieConn]),
+        saveConnection: vi.fn(async (c: ProviderConnection) => c),
+        deleteConnection: vi.fn(),
+        setConnectionEnabled: vi.fn(),
+        cloneConnection: vi.fn(),
+      },
+      connectionProbeService: {
+        testConnectionDraft: vi.fn(),
+        testModalityDraft: vi.fn(),
+      },
+      textAdapterRegistry: {
+        getStaticModels: () => [],
+        getAdapter: () => ({ getModels: () => [], buildDefaultModel: (id: string) => ({ id, name: id, parameterDefinitions: [] }) }),
+      },
+      imageAdapterRegistry: { getStaticModels: () => [] },
+      llmService: { fetchModelList: vi.fn().mockResolvedValue([]) },
+      imageService: { getDynamicModels: vi.fn().mockResolvedValue([]) },
+    })
+
+    const Host = defineComponent({
+      render: () =>
+        h(NMessageProvider, null, {
+          default: () =>
+            h(NDialogProvider, null, {
+              default: () => h(ProviderConnectionsWorkbench, { active: true }),
+            }),
+        }),
+    })
+
+    const wrapper = mount(Host, {
+      global: { provide: { services } },
+    })
+    await flushPromises()
+
+    await wrapper.find('[data-testid="fetch-models-text"]').trigger('click')
+    await flushPromises()
+
+    // Count badge appears and NSelect receives valid non-blank options
+    expect(wrapper.find('[data-testid="fetch-models-text"]').text()).toContain('(2)')
+    const select = wrapper.findComponent({ name: 'Select' })
+    expect(select.exists()).toBe(true)
+    const opts = select.props('options') as Array<{ value: string; label: string }>
+    expect(opts).toEqual([
+      { value: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5 (Claude Sonnet 4.5)' },
+      { value: 'gpt-5.4', label: 'gpt-5.4 (GPT-5.4)' },
+    ])
   })
 })

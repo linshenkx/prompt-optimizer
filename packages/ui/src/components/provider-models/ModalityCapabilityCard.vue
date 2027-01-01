@@ -44,6 +44,7 @@
         >
           <template #icon><RefreshCw :size="12" /></template>
           {{ t('modelManager.providerModels.fetchModels') }}
+          <span v-if="dynamicOptions.length > 0" class="fetched-count-badge">({{ dynamicOptions.length }})</span>
         </NButton>
 
         <NButton
@@ -162,6 +163,7 @@
           filterable
           tag
           clearable
+          consistent-menu-width
           class="add-model-input"
           :options="combinedModelOptions"
           :filter="filterModelOption"
@@ -344,13 +346,12 @@ const combinedModelOptions = computed<SelectOption[]>(() => {
   const seen = new Set<string>()
   const merged: SelectOption[] = []
   for (const item of [...props.dynamicOptions, ...props.staticOptions]) {
-    if (!seen.has(item.value) && !existing.has(item.value)) {
-      seen.add(item.value)
-      const label = item.label && item.label !== item.value
-        ? `${item.value} (${item.label})`
-        : item.value
-      merged.push({ label, value: item.value })
-    }
+    const value = item.value?.trim()
+    if (!value || seen.has(value) || existing.has(value)) continue
+    seen.add(value)
+    const rawLabel = item.label?.trim()
+    const label = rawLabel && rawLabel !== value ? `${value} (${rawLabel})` : value
+    merged.push({ label, value })
   }
   return merged
 })
@@ -520,11 +521,15 @@ function updateOverride(field: 'baseURL' | 'apiKey' | 'requestStyle', value: str
   font-weight: 500;
   color: var(--ui-text-2);
 }
+.fetched-count-badge {
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-3);
+}
 .model-table {
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-md);
   background: var(--ui-surface);
-  overflow: hidden;
 }
 .model-table-empty {
   padding: 16px 12px;
