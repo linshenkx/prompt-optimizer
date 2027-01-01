@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.20.0-beta.2] - 2027-01-01
+
+- EN: Second `v2.20.0` preview release carrying the full provider-centric multi-modal workbench, multimodal handoff & video frame continuation, Arena telemetry/blind mode/benchmark report export, and Chrome extension Side Panel with live dual-window sync, while updating `cross-window-conflict.spec.ts` to validate both clean live-sync propagation and dirty-draft conflict protection in CI. [Release notes](releases/v2.20.0-beta.2.en.md)
+- 中文：`v2.20.0` 第二个公开预览版，包含按提供商统一多模态配置、跨工作区多模态接力与视频截帧续拍、Arena 遥测/盲测/对比报告导出及 Chrome 扩展 Side Panel 与双窗口实时同步，并更新 `cross-window-conflict.spec.ts` 同时覆盖干净窗口实时同步与并发脏草稿冲突保护以通过完整 CI 发布门禁。[版本说明](releases/v2.20.0-beta.2.zh-CN.md)
+
 ## [2.20.0-beta.1] - 2027-01-01
 
 - EN: Preview release introducing the provider-centric multi-modal model configuration workbench (configure one provider connection for text, image, and video with lossless legacy migration, official logos, protocol auto-detection, local discovery picker, and video draft probing), an in-app multimodal media handoff pipeline with video tail/current-frame shot continuation and reproducible video favorite examples, Arena telemetry (TTFT/latency/tok/s), collapsible System Prompt, Blind Mode, and PNG/HTML/Markdown benchmark report exports with PNG replay import, plus a native Chrome extension Side Panel with context menus and live dual-window sync. [Release notes](releases/v2.20.0-beta.1.en.md)
