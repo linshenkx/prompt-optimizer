@@ -130,11 +130,32 @@ for (const viewport of [{ width: 360, height: 725 }, { width: 1440, height: 900 
       await other.setViewportSize(viewport)
       await openWorkspace(other)
       await expect.poll(() => readPrompt(other)).toBe('Shared baseline')
-      await editPrompt(page, 'Latest saved prompt')
+
+      // Live dual-window sync: a clean second window automatically picks up saves from the first window.
+      await editPrompt(page, 'Synced baseline')
       await checkpoint(page)
+      await expect.poll(() => savedPrompt(page, dbName)).toBe('Synced baseline')
+      await expect.poll(() => readPrompt(other)).toBe('Synced baseline')
+      await expect(other.getByText(/另一个窗口已更新|Another window updated/)).toHaveCount(0)
+
+      // True conflict: both windows diverge before the second window saves.
+      // Edit `other` first, then commit `page` immediately (well within the 750ms autosave debounce)
+      // so `other` retains its dirty local draft while storage commits `page`'s snapshot.
+      await editPrompt(other, 'Keep this unsaved draft')
+      expect(await page.evaluate(async () => {
+        const app = document.querySelector('#app') as HTMLElement & {
+          __vue_app__: { config: { globalProperties: { $pinia: { _s: Map<string, {
+            updatePrompt: (value: string) => void
+            saveSession: () => Promise<boolean>
+          }> } } } }
+        }
+        const store = app.__vue_app__.config.globalProperties.$pinia._s.get('basicUserSession')
+        if (!store) throw new Error('basicUserSession not initialized')
+        store.updatePrompt('Latest saved prompt')
+        return store.saveSession()
+      })).toBe(true)
       await expect.poll(() => savedPrompt(page, dbName)).toBe('Latest saved prompt')
 
-      await editPrompt(other, 'Keep this unsaved draft')
       await checkpoint(other)
       await expect(other.getByText(/另一个窗口已更新|Another window updated/).first()).toBeVisible()
       expect(await savedPrompt(other, dbName)).toBe('Latest saved prompt')
