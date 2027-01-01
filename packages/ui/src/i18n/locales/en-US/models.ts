@@ -324,6 +324,7 @@ const messages = {
       "filterAll": "All",
       "filterEnabled": "Enabled",
       "filterDisabled": "Disabled",
+      "filterModalityAll": "All Types",
       "configuredSection": "Configured Providers",
       "localSection": "Local Services Detected",
       "emptyList": "No provider connections yet. Add a provider to get started.",

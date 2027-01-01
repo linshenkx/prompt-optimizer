@@ -324,6 +324,7 @@ const messages = {
       "filterAll": "全部",
       "filterEnabled": "已啟用",
       "filterDisabled": "已停用",
+      "filterModalityAll": "全部類型",
       "configuredSection": "已設定服務商",
       "localSection": "偵測到的本機服務",
       "emptyList": "尚未設定模型服務商，請點擊右上角新增連線。",

@@ -21,7 +21,23 @@
           :aria-selected="statusFilter === opt.value"
           class="filter-pill"
           :class="{ 'filter-pill--active': statusFilter === opt.value }"
+          :data-testid="`filter-status-${opt.value}`"
           @click="statusFilter = opt.value"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+      <div class="modality-filter-pills" role="tablist">
+        <button
+          v-for="opt in modalityFilterOptions"
+          :key="opt.value"
+          type="button"
+          role="tab"
+          :aria-selected="modalityFilter === opt.value"
+          class="modality-filter-pill"
+          :class="{ 'modality-filter-pill--active': modalityFilter === opt.value }"
+          :data-testid="`filter-modality-${opt.value}`"
+          @click="modalityFilter = opt.value"
         >
           {{ opt.label }}
         </button>
@@ -31,7 +47,7 @@
     <div class="provider-list-scroll">
       <div class="provider-section-label">
         <span>{{ t('modelManager.providerModels.configuredSection') }}</span>
-        <span class="section-count">{{ visibleConnections.length }}</span>
+        <span class="section-count">{{ filteredConnections.length }}</span>
       </div>
 
       <div v-if="filteredConnections.length === 0" class="provider-empty-hint">
@@ -61,6 +77,12 @@
             <div class="provider-row-top">
               <span class="provider-row-name" :title="conn.name">{{ conn.name }}</span>
               <span
+                v-if="testingConnectionIds?.has(conn.id)"
+                class="provider-status-dot provider-status-dot--testing"
+                :title="t('modelManager.providerModels.testingConnection')"
+              />
+              <span
+                v-else
                 class="provider-status-dot"
                 :class="getStatusDotClass(conn)"
                 :title="getStatusDotTitle(conn)"
@@ -144,6 +166,7 @@ import {
   getProviderFamilySpec,
   isRunningInElectron,
   type LocalServiceResult,
+  type ModelModality,
   type ProviderConnection,
   type ProviderFamilyId,
 } from '@prompt-optimizer/core'
@@ -153,6 +176,7 @@ const props = defineProps<{
   connections: ProviderConnection[]
   selectedId: string | null
   discoveredServices: LocalServiceResult[]
+  testingConnectionIds?: Set<string>
   isCompact: boolean
   isExtension: boolean
   isUntouchedChromePlaceholder: (conn: ProviderConnection) => boolean
@@ -167,6 +191,7 @@ const { t } = useI18n()
 const isElectron = isRunningInElectron()
 const searchQuery = ref('')
 const statusFilter = ref<'all' | 'enabled' | 'disabled'>('all')
+const modalityFilter = ref<'all' | ModelModality>('all')
 
 const filterOptions = computed(() => [
   { value: 'all' as const, label: t('modelManager.providerModels.filterAll') },
@@ -174,15 +199,40 @@ const filterOptions = computed(() => [
   { value: 'disabled' as const, label: t('modelManager.providerModels.filterDisabled') },
 ])
 
+const modalityFilterOptions = computed(() => {
+  const items: Array<{ value: 'all' | ModelModality; label: string }> = [
+    { value: 'all', label: t('modelManager.providerModels.filterModalityAll') },
+    { value: 'text', label: t('modelManager.providerModels.modalityText') },
+    { value: 'image', label: t('modelManager.providerModels.modalityImage') },
+  ]
+  if (!props.isExtension) {
+    items.push({ value: 'video', label: t('modelManager.providerModels.modalityVideo') })
+  }
+  return items
+})
+
 const visibleConnections = computed(() =>
   props.connections.filter((conn) => conn.id === props.selectedId || !props.isUntouchedChromePlaceholder(conn)),
 )
 
+function getStatusSortRank(conn: ProviderConnection): number {
+  if (!conn.enabled) return 2
+  return isConnectionConfigured(conn) ? 0 : 1
+}
+
+function matchesModalityFilter(conn: ProviderConnection, filter: 'all' | ModelModality): boolean {
+  if (filter === 'all') return true
+  const cap = conn.capabilities[filter]
+  if (cap && cap.models.length > 0) return true
+  return getProviderFamilySpec(conn.familyId).supportedModalities.includes(filter)
+}
+
 const filteredConnections = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
-  return visibleConnections.value.filter((conn) => {
+  const matched = visibleConnections.value.filter((conn) => {
     if (statusFilter.value === 'enabled' && !conn.enabled) return false
     if (statusFilter.value === 'disabled' && conn.enabled) return false
+    if (!matchesModalityFilter(conn, modalityFilter.value)) return false
     if (!q) return true
     if (conn.name.toLowerCase().includes(q) || conn.familyId.toLowerCase().includes(q)) return true
     for (const mod of ['text', 'image', 'video'] as const) {
@@ -192,6 +242,12 @@ const filteredConnections = computed(() => {
     }
     return false
   })
+
+  // Sort by operational readiness tier: enabled+configured -> enabled+unconfigured -> disabled
+  return matched
+    .map((conn, index) => ({ conn, index, rank: getStatusSortRank(conn) }))
+    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.index - b.index))
+    .map((entry) => entry.conn)
 })
 
 function getFamilyLabel(familyId: ProviderFamilyId): string {
@@ -283,6 +339,31 @@ function getStatusDotTitle(conn: ProviderConnection): string {
   background: var(--ui-surface);
   color: var(--ui-text-1);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.modality-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.modality-filter-pill {
+  border: 1px solid var(--ui-border);
+  background: transparent;
+  color: var(--ui-text-2);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--ui-radius-pill);
+  cursor: pointer;
+  transition: background-color 140ms var(--ui-ease), color 140ms var(--ui-ease), border-color 140ms var(--ui-ease);
+}
+.modality-filter-pill:hover {
+  color: var(--ui-text-1);
+  border-color: var(--ui-border-strong);
+}
+.modality-filter-pill--active {
+  background: var(--ui-primary);
+  color: var(--ui-primary-fg);
+  border-color: var(--ui-primary);
 }
 .provider-list-scroll {
   flex: 1;
@@ -379,6 +460,14 @@ function getStatusDotTitle(conn: ProviderConnection): string {
 }
 .provider-status-dot--off {
   background: var(--ui-border-strong);
+}
+.provider-status-dot--testing {
+  background: var(--ui-accent);
+  animation: status-pulse 1.1s ease-in-out infinite;
+}
+@keyframes status-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
 }
 .provider-row-bottom {
   display: flex;

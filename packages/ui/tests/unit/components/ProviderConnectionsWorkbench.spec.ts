@@ -291,4 +291,235 @@ describe('ProviderConnectionsWorkbench', () => {
       { value: 'gpt-5.4', label: 'gpt-5.4 (GPT-5.4)' },
     ])
   })
+
+  it('sorts connections by operational status tier and supports modality filtering', async () => {
+    const disabledConn: ProviderConnection = {
+      id: 'conn_disabled_ds',
+      familyId: 'deepseek',
+      name: 'DeepSeek Disabled',
+      enabled: false,
+      region: 'default',
+      authKind: 'api-key',
+      auth: { apiKey: 'sk-ds' },
+      capabilities: {
+        text: {
+          modality: 'text',
+          enabled: true,
+          adapterId: 'deepseek',
+          models: [{ legacyConfigId: 'text_ds_1', modelId: 'deepseek-chat', enabled: true }],
+        },
+      },
+      createdAt: 1,
+      updatedAt: 1,
+    }
+
+    const unconfiguredConn: ProviderConnection = {
+      id: 'conn_unconfigured_openai',
+      familyId: 'openai',
+      name: 'OpenAI Missing Key',
+      enabled: true,
+      region: 'default',
+      authKind: 'api-key',
+      auth: { apiKey: '' },
+      capabilities: {
+        text: {
+          modality: 'text',
+          enabled: true,
+          adapterId: 'openai',
+          models: [{ legacyConfigId: 'text_oai_1', modelId: 'gpt-4o', enabled: true }],
+        },
+      },
+      createdAt: 2,
+      updatedAt: 2,
+    }
+
+    const readyConn = makeArkConnection() // enabled + apiKey set, image + video
+
+    const services = ref({
+      providerConnectionManager: {
+        ensureInitialized: vi.fn().mockResolvedValue(undefined),
+        listConnections: vi.fn().mockResolvedValue([disabledConn, unconfiguredConn, readyConn]),
+        saveConnection: vi.fn(async (c: ProviderConnection) => c),
+        deleteConnection: vi.fn(),
+        setConnectionEnabled: vi.fn(),
+        cloneConnection: vi.fn(),
+      },
+      connectionProbeService: { testConnectionDraft: vi.fn(), testModalityDraft: vi.fn() },
+      textAdapterRegistry: {
+        getStaticModels: () => [],
+        getAdapter: () => ({ getModels: () => [], buildDefaultModel: (id: string) => ({ id, name: id, parameterDefinitions: [] }) }),
+      },
+      imageAdapterRegistry: { getStaticModels: () => [] },
+      llmService: { fetchModelList: vi.fn().mockResolvedValue([]) },
+      imageService: { getDynamicModels: vi.fn().mockResolvedValue([]) },
+    })
+
+    const Host = defineComponent({
+      render: () =>
+        h(NMessageProvider, null, {
+          default: () =>
+            h(NDialogProvider, null, {
+              default: () => h(ProviderConnectionsWorkbench, { active: true }),
+            }),
+        }),
+    })
+
+    const wrapper = mount(Host, { global: { provide: { services } } })
+    await flushPromises()
+
+    const orderedIds = wrapper.findAll('[data-testid^="provider-item-"]').map((el) => el.attributes('data-testid'))
+    expect(orderedIds).toEqual([
+      `provider-item-${readyConn.id}`,
+      `provider-item-${unconfiguredConn.id}`,
+      `provider-item-${disabledConn.id}`,
+    ])
+
+    // Filter by video modality -> only Volcengine Ark matches
+    await wrapper.find('[data-testid="filter-modality-video"]').trigger('click')
+    await flushPromises()
+    const videoIds = wrapper.findAll('[data-testid^="provider-item-"]').map((el) => el.attributes('data-testid'))
+    expect(videoIds).toEqual([`provider-item-${readyConn.id}`])
+
+    // Filter by text modality -> OpenAI + DeepSeek (and Ark supports text in catalog)
+    await wrapper.find('[data-testid="filter-modality-text"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find(`[data-testid="provider-item-${unconfiguredConn.id}"]`).exists()).toBe(true)
+    expect(wrapper.find(`[data-testid="provider-item-${disabledConn.id}"]`).exists()).toBe(true)
+
+    // Back to all
+    await wrapper.find('[data-testid="filter-modality-all"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid^="provider-item-"]')).toHaveLength(3)
+  })
+
+  it('isolates in-flight probes and results per connection and per model row', async () => {
+    const connA: ProviderConnection = {
+      id: 'conn_a',
+      familyId: 'openai',
+      name: 'Provider A',
+      enabled: true,
+      region: 'default',
+      authKind: 'api-key',
+      auth: { apiKey: 'sk-a' },
+      capabilities: {
+        text: {
+          modality: 'text',
+          enabled: true,
+          adapterId: 'openai',
+          defaultModelId: 'model-1',
+          models: [
+            { legacyConfigId: 'text_a_1', modelId: 'model-1', enabled: true },
+            { legacyConfigId: 'text_a_2', modelId: 'model-2', enabled: true },
+          ],
+        },
+      },
+      createdAt: 1,
+      updatedAt: 1,
+    }
+
+    const connB: ProviderConnection = {
+      id: 'conn_b',
+      familyId: 'deepseek',
+      name: 'Provider B',
+      enabled: true,
+      region: 'default',
+      authKind: 'api-key',
+      auth: { apiKey: 'sk-b' },
+      capabilities: {
+        text: {
+          modality: 'text',
+          enabled: true,
+          adapterId: 'deepseek',
+          models: [{ legacyConfigId: 'text_b_1', modelId: 'deepseek-chat', enabled: true }],
+        },
+      },
+      createdAt: 2,
+      updatedAt: 2,
+    }
+
+    let resolveConnProbe!: (val: { ok: boolean; probeMode: 'models-endpoint'; latencyMs: number }) => void
+    const testConnectionDraft = vi.fn(
+      () =>
+        new Promise<{ ok: boolean; probeMode: 'models-endpoint'; latencyMs: number }>((resolve) => {
+          resolveConnProbe = resolve
+        }),
+    )
+
+    let resolveModelProbe!: (val: { modality: 'text'; ok: boolean; latencyMs: number }) => void
+    const testModalityDraft = vi.fn(
+      () =>
+        new Promise<{ modality: 'text'; ok: boolean; latencyMs: number }>((resolve) => {
+          resolveModelProbe = resolve
+        }),
+    )
+
+    const services = ref({
+      providerConnectionManager: {
+        ensureInitialized: vi.fn().mockResolvedValue(undefined),
+        listConnections: vi.fn().mockResolvedValue([connA, connB]),
+        saveConnection: vi.fn(async (c: ProviderConnection) => c),
+        deleteConnection: vi.fn(),
+        setConnectionEnabled: vi.fn(),
+        cloneConnection: vi.fn(),
+      },
+      connectionProbeService: { testConnectionDraft, testModalityDraft },
+      textAdapterRegistry: {
+        getStaticModels: () => [],
+        getAdapter: () => ({ getModels: () => [], buildDefaultModel: (id: string) => ({ id, name: id, parameterDefinitions: [] }) }),
+      },
+      imageAdapterRegistry: { getStaticModels: () => [] },
+      llmService: { fetchModelList: vi.fn().mockResolvedValue([]) },
+      imageService: { getDynamicModels: vi.fn().mockResolvedValue([]) },
+    })
+
+    const Host = defineComponent({
+      render: () =>
+        h(NMessageProvider, null, {
+          default: () =>
+            h(NDialogProvider, null, {
+              default: () => h(ProviderConnectionsWorkbench, { active: true }),
+            }),
+        }),
+    })
+
+    const wrapper = mount(Host, { global: { provide: { services } } })
+    await flushPromises()
+
+    // Select A and trigger connection probe (stays pending)
+    await wrapper.find('[data-testid="provider-item-conn_a"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-testid="provider-test-connection"]').trigger('click')
+    await flushPromises()
+
+    // Sidebar marks ONLY A as testing
+    expect(wrapper.find('[data-testid="provider-item-conn_a"] .provider-status-dot--testing').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="provider-item-conn_b"] .provider-status-dot--testing').exists()).toBe(false)
+
+    // Switch to B while A is still testing -> B's test button must NOT spin
+    await wrapper.find('[data-testid="provider-item-conn_b"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="provider-test-connection"]').classes()).not.toContain('n-button--loading')
+
+    // Resolve A's probe while viewing B -> B must NOT display A's result
+    resolveConnProbe({ ok: true, probeMode: 'models-endpoint', latencyMs: 88 })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="provider-probe-status"]').exists()).toBe(false)
+
+    // Switch back to A -> A MUST still display its completed probe result (88ms)
+    await wrapper.find('[data-testid="provider-item-conn_a"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="provider-probe-status"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="provider-probe-status"]').text()).toContain('88ms')
+
+    // Trigger single-row model probe on model-1 -> ONLY model-1 spins, NOT model-2, NOT test-connection
+    await wrapper.find('[data-testid="probe-model-text-model-1"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="probe-model-text-model-1"]').classes()).toContain('n-button--loading')
+    expect(wrapper.find('[data-testid="probe-model-text-model-2"]').classes()).not.toContain('n-button--loading')
+    expect(wrapper.find('[data-testid="provider-test-connection"]').classes()).not.toContain('n-button--loading')
+
+    resolveModelProbe({ modality: 'text', ok: true, latencyMs: 55 })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="model-row-text-model-1"]').text()).toContain('55ms')
+  })
 })

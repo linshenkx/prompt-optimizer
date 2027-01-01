@@ -28,11 +28,13 @@ import type { AppServices } from '../../types/services'
 import { isVideoExtension } from '../../stores/session/useVideoCreateSession'
 import { discoverChromeBuiltIn, normalizeLocalServiceAddress } from '../../utils/local-model-discovery'
 import type { ModelCapabilityBadge, ModelRowProbeResult } from './ModalityModelRow.vue'
+import {
+  buildModelRowKey,
+  useConnectionRuntimeState,
+  type ModelOptionItem,
+} from './useConnectionRuntimeState'
 
-export interface ModelOptionItem {
-  value: string
-  label: string
-}
+export type { ModelOptionItem }
 
 function clonePlain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -66,19 +68,12 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
   const draft = ref<ProviderConnection | null>(null)
   const originalSnapshot = ref<string>('')
   const saving = ref(false)
-  const probingConnection = ref(false)
-  const connectionProbeResult = ref<ConnectionProbeResult | null>(null)
-  const detectingProtocol = ref(false)
-  const protocolDetectResult = ref<ProtocolDetectionResult | null>(null)
-  const modelProbing = ref<Record<string, boolean>>({})
-  const modelProbeResults = ref<Record<string, ModelRowProbeResult>>({})
-  const batchProbingModality = ref<Record<ModelModality, boolean>>({ text: false, image: false, video: false })
-  const fetchedModels = ref<Partial<Record<ModelModality, ModelOptionItem[]>>>({})
-  const fetchingModality = ref<Record<ModelModality, boolean>>({ text: false, image: false, video: false })
-  const localApiKeyRequired = ref(false)
   const discoveredServices = ref<LocalServiceResult[]>([])
   const isDiscovering = ref(false)
   const isExtension = isVideoExtension()
+
+  const activeConnectionId = computed(() => draft.value?.id ?? '')
+  const runtime = useConnectionRuntimeState(activeConnectionId)
 
   const isDirty = computed(() => {
     if (!draft.value) return false
@@ -88,16 +83,6 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
   const selectedConnection = computed(() =>
     connections.value.find((c) => c.id === selectedId.value) ?? null,
   )
-
-  function clearTransientState() {
-    connectionProbeResult.value = null
-    protocolDetectResult.value = null
-    modelProbeResults.value = {}
-    modelProbing.value = {}
-    batchProbingModality.value = { text: false, image: false, video: false }
-    fetchedModels.value = {}
-    localApiKeyRequired.value = false
-  }
 
   async function loadConnections() {
     const mgr = servicesRef.value?.providerConnectionManager
@@ -134,7 +119,6 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
 
   function selectConnection(id: string | null) {
     selectedId.value = id
-    clearTransientState()
     if (!id) {
       draft.value = null
       originalSnapshot.value = ''
@@ -290,7 +274,6 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     selectedId.value = id
     draft.value = nextDraft
     originalSnapshot.value = ''
-    clearTransientState()
   }
 
   function startFromLocalService(service: LocalServiceResult) {
@@ -319,15 +302,16 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
       originalSnapshot.value = ''
       return
     }
-    const existing = connections.value.find((c) => c.id === selectedId.value)
+    const currentId = selectedId.value
+    const existing = connections.value.find((c) => c.id === currentId)
     if (existing) {
       draft.value = clonePlain(existing)
       originalSnapshot.value = JSON.stringify(existing)
     } else {
+      runtime.clearConnectionTransientState(currentId)
       const first = connections.value.find((c) => !isUntouchedChromePlaceholder(c)) ?? connections.value[0]
       selectConnection(first?.id ?? null)
     }
-    clearTransientState()
   }
 
   async function saveDraft(): Promise<ProviderConnection | null> {
@@ -365,6 +349,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     if (!mgr || !selectedId.value) return false
     const targetId = selectedId.value
     await mgr.deleteConnection(targetId)
+    runtime.clearConnectionTransientState(targetId)
     selectedId.value = null
     draft.value = null
     originalSnapshot.value = ''
@@ -384,13 +369,15 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
   async function probeDraftConnection(): Promise<ConnectionProbeResult | null> {
     const probe = servicesRef.value?.connectionProbeService
     if (!probe || !draft.value) return null
-    probingConnection.value = true
+    const targetId = draft.value.id
+    const snapshot = clonePlain(draft.value)
+    runtime.setConnectionProbing(targetId, true)
     try {
-      const result = await probe.testConnectionDraft(clonePlain(draft.value))
-      connectionProbeResult.value = result
+      const result = await probe.testConnectionDraft(snapshot)
+      runtime.setConnectionProbeResult(targetId, result)
       return result
     } finally {
-      probingConnection.value = false
+      runtime.setConnectionProbing(targetId, false)
     }
   }
 
@@ -408,41 +395,49 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     return 'text2image'
   }
 
-  async function probeDraftModel(modality: ModelModality, entry: EnabledModelEntry): Promise<ModelRowProbeResult | null> {
+  async function probeDraftModel(
+    modality: ModelModality,
+    entry: EnabledModelEntry,
+    explicitSnapshot?: ProviderConnection,
+  ): Promise<ModelRowProbeResult | null> {
     const probe = servicesRef.value?.connectionProbeService
-    if (!probe || !draft.value) return null
-    const probeKey = `${modality}:${entry.legacyConfigId}`
-    modelProbing.value = { ...modelProbing.value, [probeKey]: true }
+    const targetDraft = explicitSnapshot ?? (draft.value ? clonePlain(draft.value) : null)
+    if (!probe || !targetDraft) return null
+    const targetId = targetDraft.id
+    const rowKey = buildModelRowKey(modality, entry)
+    runtime.setModelProbing(targetId, rowKey, true)
     try {
-      const result: ModalityProbeStatus = await probe.testModalityDraft(clonePlain(draft.value), modality, entry.modelId)
-      const cap = draft.value.capabilities[modality]
+      const result: ModalityProbeStatus = await probe.testModalityDraft(targetDraft, modality, entry.modelId)
+      const cap = targetDraft.capabilities[modality]
       const enriched: ModelRowProbeResult = {
         ...result,
         ...(modality === 'image' && cap ? { testType: resolveImageTestType(cap.adapterId, entry.modelId, entry) } : {}),
       }
-      modelProbeResults.value = { ...modelProbeResults.value, [probeKey]: enriched }
+      runtime.setModelProbeResult(targetId, rowKey, enriched)
       return enriched
     } finally {
-      modelProbing.value = { ...modelProbing.value, [probeKey]: false }
+      runtime.setModelProbing(targetId, rowKey, false)
     }
   }
 
   async function probeAllDraftModels(modality: ModelModality): Promise<{ passed: number; total: number }> {
     if (!draft.value) return { passed: 0, total: 0 }
-    const cap = draft.value.capabilities[modality]
+    const snapshot = clonePlain(draft.value)
+    const targetId = snapshot.id
+    const cap = snapshot.capabilities[modality]
     if (!cap) return { passed: 0, total: 0 }
     const targets = cap.models.filter((m) => m.enabled)
     if (targets.length === 0) return { passed: 0, total: 0 }
-    batchProbingModality.value = { ...batchProbingModality.value, [modality]: true }
+    runtime.setBatchProbing(targetId, modality, true)
     let passed = 0
     try {
       for (const entry of targets) {
-        const res = await probeDraftModel(modality, entry)
+        const res = await probeDraftModel(modality, entry, snapshot)
         if (res?.ok) passed += 1
       }
       return { passed, total: targets.length }
     } finally {
-      batchProbingModality.value = { ...batchProbingModality.value, [modality]: false }
+      runtime.setBatchProbing(targetId, modality, false)
     }
   }
 
@@ -454,17 +449,19 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
   async function detectDraftProtocol(probeModelId?: string): Promise<ProtocolDetectionResult | null> {
     const probe = servicesRef.value?.connectionProbeService
     if (!probe || !draft.value) return null
-    detectingProtocol.value = true
-    protocolDetectResult.value = null
+    const targetId = draft.value.id
+    const snapshot = clonePlain(draft.value)
+    runtime.setDetectingProtocol(targetId, true)
+    runtime.setProtocolDetectResult(targetId, null)
     try {
-      const result = await detectCustomProtocolDraft(clonePlain(draft.value), probe, { probeModelId })
-      protocolDetectResult.value = result
-      if (result.protocol && (result.ok || result.authRejected)) {
+      const result = await detectCustomProtocolDraft(snapshot, probe, { probeModelId })
+      runtime.setProtocolDetectResult(targetId, result)
+      if (result.protocol && (result.ok || result.authRejected) && draft.value?.id === targetId) {
         applyCustomProtocol(result.protocol, result.normalizedBaseURL)
       }
       return result
     } finally {
-      detectingProtocol.value = false
+      runtime.setDetectingProtocol(targetId, false)
     }
   }
 
@@ -577,22 +574,24 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
   async function fetchDynamicModels(modality: ModelModality): Promise<ModelOptionItem[]> {
     if (!draft.value) return []
     const services = servicesRef.value
-    const cap = draft.value.capabilities[modality]
+    const snapshot = clonePlain(draft.value)
+    const targetId = snapshot.id
+    const cap = snapshot.capabilities[modality]
     if (!cap || !services) return []
 
-    fetchingModality.value[modality] = true
-    localApiKeyRequired.value = false
+    runtime.setFetching(targetId, modality, true)
+    runtime.setLocalApiKeyRequired(targetId, false)
     try {
-      const endpoint = resolveEffectiveEndpoint(draft.value, modality)
+      const endpoint = resolveEffectiveEndpoint(snapshot, modality)
       let options: ModelOptionItem[] = []
 
       if (modality === 'text') {
         if (
-          draft.value.familyId === 'ollama' ||
-          draft.value.familyId === 'magpie' ||
-          draft.value.familyId === 'local-gateway'
+          snapshot.familyId === 'ollama' ||
+          snapshot.familyId === 'magpie' ||
+          snapshot.familyId === 'local-gateway'
         ) {
-          const kind = cap.meta?.localServiceKind ?? (draft.value.familyId === 'ollama' ? 'ollama' : draft.value.familyId === 'magpie' ? 'magpie' : 'litellm')
+          const kind = cap.meta?.localServiceKind ?? (snapshot.familyId === 'ollama' ? 'ollama' : snapshot.familyId === 'magpie' ? 'magpie' : 'litellm')
           const localApi = (window as any)?.electronAPI?.localServices
           try {
             const list = localApi?.fetchModels
@@ -607,7 +606,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
               .filter((m) => Boolean(m.value))
           } catch (err) {
             if (String((err as Error)?.message || err).includes('401')) {
-              localApiKeyRequired.value = true
+              runtime.setLocalApiKeyRequired(targetId, true)
             }
             throw err
           }
@@ -632,10 +631,10 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
         options = list.map((m) => ({ value: m.id, label: m.name || m.id }))
       }
 
-      fetchedModels.value = { ...fetchedModels.value, [modality]: options }
+      runtime.setFetchedModels(targetId, modality, options)
       return options
     } finally {
-      fetchingModality.value[modality] = false
+      runtime.setFetching(targetId, modality, false)
     }
   }
 
@@ -697,16 +696,17 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     draft,
     isDirty,
     saving,
-    probingConnection,
-    connectionProbeResult,
-    detectingProtocol,
-    protocolDetectResult,
-    modelProbing,
-    modelProbeResults,
-    batchProbingModality,
-    fetchedModels,
-    fetchingModality,
-    localApiKeyRequired,
+    probingConnection: runtime.probingConnection,
+    connectionProbeResult: runtime.connectionProbeResult,
+    detectingProtocol: runtime.detectingProtocol,
+    protocolDetectResult: runtime.protocolDetectResult,
+    modelProbing: runtime.modelProbing,
+    modelProbeResults: runtime.modelProbeResults,
+    batchProbingModality: runtime.batchProbingModality,
+    activeTestingConnectionIds: runtime.activeTestingConnectionIds,
+    fetchedModels: runtime.fetchedModels,
+    fetchingModality: runtime.fetchingModality,
+    localApiKeyRequired: runtime.localApiKeyRequired,
     discoveredServices,
     isDiscovering,
     isExtension,

@@ -325,6 +325,7 @@ const messages = {
       "filterAll": "全部",
       "filterEnabled": "已启用",
       "filterDisabled": "已禁用",
+      "filterModalityAll": "全部类型",
       "configuredSection": "已配置服务商",
       "localSection": "发现的本机服务",
       "emptyList": "尚未配置模型服务商，点击右上角添加连接。",

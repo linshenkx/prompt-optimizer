@@ -38,8 +38,7 @@
           v-if="capability && enabledModelCount >= 2 && !(modality === 'video' && isExtension)"
           size="tiny"
           quaternary
-          :loading="batchProbing"
-          :disabled="probeDisabled"
+          :disabled="probeDisabled || batchProbing"
           :data-testid="`probe-all-${modality}`"
           @click="emit('probeAllModels', modality)"
         >
@@ -86,9 +85,9 @@
           :is-default="capability.defaultModelId === entry.modelId"
           :show-default-control="capability.models.length > 1"
           :is-subscription="isSubscription"
-          :probing="Boolean(modelProbing[`${modality}:${entry.legacyConfigId}`])"
-          :probe-disabled="probeDisabled"
-          :probe-result="modelProbeResults[`${modality}:${entry.legacyConfigId}`]"
+          :probing="Boolean(modelProbing[buildModelRowKey(modality, entry)])"
+          :probe-disabled="probeDisabled || batchProbing"
+          :probe-result="modelProbeResults[buildModelRowKey(modality, entry)]"
           :capability-badges="getCapabilityBadges(modality, capability.adapterId, entry)"
           :parameter-definitions="getParameterDefinitions(modality, capability.adapterId, entry)"
           @update="(patch) => updateEntry(idx, patch)"
@@ -213,7 +212,7 @@ import {
   type ProviderConnection,
 } from '@prompt-optimizer/core'
 import ModalityModelRow, { type ModelCapabilityBadge, type ModelRowProbeResult } from './ModalityModelRow.vue'
-import type { ModelOptionItem } from './useProviderConnectionManager'
+import { buildModelRowKey, type ModelOptionItem } from './useConnectionRuntimeState'
 
 const props = defineProps<{
   connection: ProviderConnection

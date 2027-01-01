@@ -75,6 +75,9 @@ SOFTWARE.
 
 LM Studio mark: https://github.com/lobehub/lobe-icons (LobeHub MIT license above).
 
+Cloud provider brand marks in ProviderCloudSvgIcon.vue (OpenAI, Anthropic, Gemini, DeepSeek, Grok, Qwen/DashScope, Volcengine, ByteDance/BytePlus, MiniMax, Zhipu, OpenRouter, SiliconCloud/SiliconFlow, Cloudflare, ModelScope, Xiaomi MiMo):
+Source: https://github.com/lobehub/lobe-icons (LobeHub MIT license above).
+
 CC Switch mark: https://github.com/farion1231/cc-switch/blob/main/src/assets/icons/logo.svg
 MIT License
 

@@ -9,6 +9,7 @@
         :connections="mgr.connections.value"
         :selected-id="mgr.selectedId.value"
         :discovered-services="mgr.discoveredServices.value"
+        :testing-connection-ids="mgr.activeTestingConnectionIds.value"
         :is-compact="isCompact"
         :is-extension="mgr.isExtension"
         :is-untouched-chrome-placeholder="mgr.isUntouchedChromePlaceholder"
