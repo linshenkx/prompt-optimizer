@@ -12,30 +12,19 @@
           <Search :size="13" />
         </template>
       </NInput>
-      <div class="filter-pills" role="tablist">
-        <button
-          v-for="opt in filterOptions"
-          :key="opt.value"
-          type="button"
-          role="tab"
-          :aria-selected="statusFilter === opt.value"
-          class="filter-pill"
-          :class="{ 'filter-pill--active': statusFilter === opt.value }"
-          :data-testid="`filter-status-${opt.value}`"
-          @click="statusFilter = opt.value"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
-      <div class="modality-filter-pills" role="tablist">
+      <div
+        class="filter-pills"
+        :style="{ gridTemplateColumns: `repeat(${modalityFilterOptions.length}, minmax(0, 1fr))` }"
+        role="tablist"
+      >
         <button
           v-for="opt in modalityFilterOptions"
           :key="opt.value"
           type="button"
           role="tab"
           :aria-selected="modalityFilter === opt.value"
-          class="modality-filter-pill"
-          :class="{ 'modality-filter-pill--active': modalityFilter === opt.value }"
+          class="filter-pill"
+          :class="{ 'filter-pill--active': modalityFilter === opt.value }"
           :data-testid="`filter-modality-${opt.value}`"
           @click="modalityFilter = opt.value"
         >
@@ -46,8 +35,25 @@
 
     <div class="provider-list-scroll">
       <div class="provider-section-label">
-        <span>{{ t('modelManager.providerModels.configuredSection') }}</span>
-        <span class="section-count">{{ filteredConnections.length }}</span>
+        <div class="section-label-left">
+          <span>{{ t('modelManager.providerModels.configuredSection') }}</span>
+          <span class="section-count">{{ filteredConnections.length }}</span>
+        </div>
+        <div class="status-inline-tabs" role="tablist">
+          <button
+            v-for="opt in filterOptions"
+            :key="opt.value"
+            type="button"
+            role="tab"
+            :aria-selected="statusFilter === opt.value"
+            class="status-inline-tab"
+            :class="{ 'status-inline-tab--active': statusFilter === opt.value }"
+            :data-testid="`filter-status-${opt.value}`"
+            @click="statusFilter = opt.value"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
       </div>
 
       <div v-if="filteredConnections.length === 0" class="provider-empty-hint">
@@ -201,7 +207,7 @@ const filterOptions = computed(() => [
 
 const modalityFilterOptions = computed(() => {
   const items: Array<{ value: 'all' | ModelModality; label: string }> = [
-    { value: 'all', label: t('modelManager.providerModels.filterModalityAll') },
+    { value: 'all', label: t('modelManager.providerModels.filterAll') },
     { value: 'text', label: t('modelManager.providerModels.modalityText') },
     { value: 'image', label: t('modelManager.providerModels.modalityImage') },
   ]
@@ -315,7 +321,7 @@ function getStatusDotTitle(conn: ProviderConnection): string {
 }
 .filter-pills {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2px;
   padding: 2px;
   border-radius: var(--ui-radius-sm);
@@ -327,9 +333,12 @@ function getStatusDotTitle(conn: ProviderConnection): string {
   color: var(--ui-text-2);
   font-size: 11px;
   font-weight: 500;
-  padding: 4px 6px;
+  padding: 4px 4px;
   border-radius: calc(var(--ui-radius-sm) - 2px);
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background-color 140ms var(--ui-ease), color 140ms var(--ui-ease);
 }
 .filter-pill:hover {
@@ -338,32 +347,7 @@ function getStatusDotTitle(conn: ProviderConnection): string {
 .filter-pill--active {
   background: var(--ui-surface);
   color: var(--ui-text-1);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-.modality-filter-pills {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.modality-filter-pill {
-  border: 1px solid var(--ui-border);
-  background: transparent;
-  color: var(--ui-text-2);
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: var(--ui-radius-pill);
-  cursor: pointer;
-  transition: background-color 140ms var(--ui-ease), color 140ms var(--ui-ease), border-color 140ms var(--ui-ease);
-}
-.modality-filter-pill:hover {
-  color: var(--ui-text-1);
-  border-color: var(--ui-border-strong);
-}
-.modality-filter-pill--active {
-  background: var(--ui-primary);
-  color: var(--ui-primary-fg);
-  border-color: var(--ui-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .provider-list-scroll {
   flex: 1;
@@ -375,11 +359,43 @@ function getStatusDotTitle(conn: ProviderConnection): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: var(--ui-text-3);
-  padding: 2px 8px 6px;
+  padding: 2px 6px 6px;
+}
+.section-label-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.status-inline-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.status-inline-tab {
+  border: none;
+  background: transparent;
+  color: var(--ui-text-3);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 5px;
+  border-radius: var(--ui-radius-xs);
+  cursor: pointer;
+  transition: background-color 140ms var(--ui-ease), color 140ms var(--ui-ease);
+}
+.status-inline-tab:hover {
+  color: var(--ui-text-1);
+}
+.status-inline-tab--active {
+  background: var(--ui-surface-well);
+  color: var(--ui-text-1);
 }
 .provider-section-label--spaced {
   margin-top: 14px;

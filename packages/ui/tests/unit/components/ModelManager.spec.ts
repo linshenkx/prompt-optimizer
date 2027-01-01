@@ -72,12 +72,12 @@ describe('ModelManager', () => {
         },
         stubs: {
           NModal: {
-            template: '<div class="stub-modal"><slot /><slot name="header-extra" /><slot name="action" /></div>',
+            template: '<div class="stub-modal"><slot name="header" /><slot /><slot name="header-extra" /><slot name="action" /></div>',
             props: ['show'],
             emits: ['update:show']
           },
           'n-modal': {
-            template: '<div class="stub-modal"><slot /><slot name="header-extra" /><slot name="action" /></div>',
+            template: '<div class="stub-modal"><slot name="header" /><slot /><slot name="header-extra" /><slot name="action" /></div>',
             props: ['show'],
             emits: ['update:show']
           },

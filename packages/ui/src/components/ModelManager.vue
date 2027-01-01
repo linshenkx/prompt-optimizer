@@ -2,7 +2,6 @@
   <ToastUI>
     <ManagementModalShell
       :show="show"
-      :title="t('modelManager.title')"
       compact-class="model-manager--compact"
       :compact-style="{ width: '92vw', maxWidth: '1200px', maxHeight: '90vh' }"
       compact-content-style="padding: 0; display: flex; flex-direction: column; height: min(78vh, 820px); overflow: hidden;"
@@ -10,6 +9,29 @@
       auto-focus
       @update:show="(value) => !value && requestClose()"
     >
+      <template #header>
+        <div class="model-manager-header-bar">
+          <span class="model-manager-header-title">{{ t('modelManager.title') }}</span>
+          <NTabs
+            v-if="!isCompact"
+            v-model:value="activeTab"
+            data-testid="model-manager-tabs"
+            type="segment"
+            size="small"
+            animated
+            class="model-manager-tabs model-manager-tabs--header"
+          >
+            <NTabPane
+              v-for="tab in modelTabs"
+              :key="tab.name"
+              :name="tab.name"
+              :tab="t(tab.label)"
+              :tab-props="{ 'aria-label': t(tab.label) }"
+            />
+          </NTabs>
+        </div>
+      </template>
+
       <template #header-extra>
         <DocHelpButton
           v-if="!isCompact"
@@ -51,7 +73,7 @@
       </template>
 
       <div class="model-manager-content" data-testid="model-manager-dialog">
-        <div class="model-manager-tabbar" :class="{ 'model-manager-tabbar--desktop': !isCompact }">
+        <div v-if="isCompact" class="model-manager-tabbar">
           <NTabs
             v-model:value="activeTab"
             data-testid="model-manager-tabs"
@@ -59,13 +81,12 @@
             size="small"
             animated
             class="model-manager-tabs"
-            :class="{ 'model-manager-tabs--desktop': !isCompact }"
           >
             <NTabPane
               v-for="tab in modelTabs"
               :key="tab.name"
               :name="tab.name"
-              :tab="t(isCompact && tab.compactLabel ? tab.compactLabel : tab.label)"
+              :tab="t(tab.compactLabel ? tab.compactLabel : tab.label)"
               :tab-props="{ 'aria-label': t(tab.label) }"
             />
           </NTabs>
@@ -219,6 +240,20 @@ if (typeof window !== 'undefined') {
 </script>
 
 <style scoped>
+.model-manager-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.model-manager-header-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ui-text-1);
+  white-space: nowrap;
+}
+
 .model-manager-content {
   flex: 1;
   display: flex;
@@ -231,23 +266,31 @@ if (typeof window !== 'undefined') {
   flex: 0 0 auto;
 }
 
-.model-manager-tabbar--desktop {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--ui-divider);
-  background: var(--ui-surface);
-}
-
 .model-manager-tabs {
   flex: 0 0 auto;
 }
 
-.model-manager-content :deep(.model-manager-tabs--desktop) {
+.model-manager-header-bar :deep(.model-manager-tabs--header) {
   width: max-content;
   max-width: 100%;
 }
 
-.model-manager-content :deep(.model-manager-tabs--desktop .n-tabs-tab) {
-  padding-inline: var(--ui-space-4);
+.model-manager-header-bar :deep(.model-manager-tabs--header .n-tabs-tab) {
+  padding-inline: 12px;
+  padding-block: 3px;
+  font-size: 12px;
+}
+
+.model-manager-header-bar :deep(.model-manager-tabs--header .n-tabs-nav) {
+  margin-bottom: 0;
+}
+
+.model-manager-header-bar :deep(.model-manager-tabs--header .n-tabs-nav-scroll-wrapper) {
+  padding: 2px;
+}
+
+.model-manager-header-bar :deep(.model-manager-tabs--header .n-tabs-content) {
+  display: none;
 }
 
 .model-manager-tabs :deep(.n-tabs-nav) {

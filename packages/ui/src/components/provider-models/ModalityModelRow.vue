@@ -96,7 +96,7 @@
           v-if="!isSubscription"
           size="tiny"
           quaternary
-          type="error"
+          class="model-row-delete-btn"
           @click="emit('remove')"
         >
           <template #icon><Trash2 :size="12" /></template>
@@ -378,6 +378,20 @@ function updateOutputFormat(val: string | null) {
 .params-count {
   margin-left: 2px;
   font-variant-numeric: tabular-nums;
+}
+.model-row-delete-btn {
+  color: var(--ui-text-3);
+}
+.model-row-delete-btn:hover,
+.model-row-delete-btn:focus-visible {
+  color: #d03050;
+  background: rgba(208, 48, 80, 0.1);
+}
+:global(html.dark) .model-row-delete-btn:hover,
+:global(html.theme-dark) .model-row-delete-btn:hover,
+:global([data-theme='dark']) .model-row-delete-btn:hover {
+  color: #e88080;
+  background: rgba(232, 128, 128, 0.14);
 }
 .model-row-advanced {
   padding: 12px 16px 14px;

@@ -639,9 +639,13 @@ function handleRegionChange(region: ConnectionRegion) {
 .editor-header-left { display: flex; align-items: center; gap: 10px; flex: 1 1 240px; min-width: 0; }
 .editor-back-btn { margin-left: -6px; }
 .editor-identity { display: flex; flex-direction: column; gap: 3px; flex: 1 1 160px; min-width: 0; }
-.editor-name-input { max-width: 260px; }
-.editor-name-input :deep(.n-input__input-el) { font-weight: 600; color: var(--ui-text-1); }
-.editor-subline { display: flex; align-items: center; gap: 8px; }
+.editor-name-input { max-width: 280px; }
+.editor-name-input :deep(.n-input-wrapper) { padding-left: 6px; padding-right: 6px; }
+.editor-name-input :deep(.n-input__input-el) { font-size: 15px; font-weight: 600; color: var(--ui-text-1); letter-spacing: -0.01em; }
+.editor-name-input:not(:hover):not(:focus-within) { background-color: transparent !important; }
+.editor-name-input:not(:hover):not(:focus-within) :deep(.n-input__border),
+.editor-name-input:not(:hover):not(:focus-within) :deep(.n-input__state-border) { border-color: transparent !important; box-shadow: none !important; }
+.editor-subline { display: flex; align-items: center; gap: 8px; padding-left: 6px; }
 .editor-family-label { font-size: 11px; color: var(--ui-text-3); }
 .region-inline-switch :deep(.n-radio-button) { height: 20px; line-height: 18px; padding: 0 8px; font-size: 11px; }
 .editor-header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -658,7 +662,7 @@ function handleRegionChange(region: ConnectionRegion) {
 .field-action-link:hover { text-decoration: underline; }
 .help-icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 2px; border: none; background: transparent; color: var(--ui-text-3); cursor: pointer; border-radius: var(--ui-radius-xs); }
 .help-icon-btn:hover { color: var(--ui-text-1); }
-.provider-hint-strip { font-size: 12px; line-height: 1.5; color: var(--ui-text-2); padding: 8px 12px; border: 1px solid var(--ui-divider); background: var(--ui-surface-subtle); border-radius: var(--ui-radius-sm); }
+.provider-hint-strip { font-size: 12px; line-height: 1.5; color: var(--ui-text-3); padding: 0; }
 .headers-disclosure { display: flex; flex-direction: column; gap: 8px; }
 .disclosure-trigger { display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent; padding: 2px 0; font-size: 12px; font-weight: 500; color: var(--ui-text-2); cursor: pointer; width: fit-content; }
 .disclosure-trigger:hover { color: var(--ui-text-1); }
