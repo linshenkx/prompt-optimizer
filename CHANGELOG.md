@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.20.0-beta.1] - 2027-01-01
+
+- EN: Preview release introducing the provider-centric multi-modal model configuration workbench (configure one provider connection for text, image, and video with lossless legacy migration, official logos, protocol auto-detection, local discovery picker, and video draft probing), an in-app multimodal media handoff pipeline with video tail/current-frame shot continuation and reproducible video favorite examples, Arena telemetry (TTFT/latency/tok/s), collapsible System Prompt, Blind Mode, and PNG/HTML/Markdown benchmark report exports with PNG replay import, plus a native Chrome extension Side Panel with context menus and live dual-window sync. [Release notes](releases/v2.20.0-beta.1.en.md)
+- 中文：大版本公开预览版，推出按提供商统一配置多模态模型工作台（配一次连接同时点亮文本/图像/视频，支持旧配置无损自动归并、官方图标、协议探测、本地服务选择器与视频草稿测连）、跨工作区多模态图片接力与视频截尾帧/当前帧续拍及视频可复现收藏、Arena 耗时/TTFT/tok/s 遥测与折叠 System Prompt/匿名盲测/PNG 与交互式 HTML 对比报告导出（支持拖图复现考题），以及 Chrome 扩展原生 Side Panel 侧边栏、右键划词菜单与双开窗口实时同步。[版本说明](releases/v2.20.0-beta.1.zh-CN.md)
+
 ## [2.19.5] - 2026-12-31
 
 - EN: Harden OpenAI, Anthropic, and Gemini tool-call streaming, parallel tool round-trips, Responses API stream errors, and Gemini reasoning preservation (#415, #417, #419, #421–#423, #431); fix evaluation HTML entity preservation (#430) and active-language default message template resolution (#425); harden MCP run cancellation, idempotent concurrent history saves, slot cleanup, tool-call retention, chained message selection, and user-only test evaluations (#410–#413, #416, #424, #426); and improve variable CSV/TXT import, multi-line table editing, 10,000-character limit parity, brace preservation, OpenAI `developer`/content-part context imports, and video reverse modal cancellation (#409, #418, #420, #427–#429, #432). [Release notes](releases/v2.19.5.en.md)
