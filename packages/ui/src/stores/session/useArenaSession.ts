@@ -2,10 +2,10 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { v4 as uuidv4 } from 'uuid'
 import {
-  arenaFingerprint, createArenaState, createArenaContestant, isArenaState, normalizeArenaState, resolveRuntimeTextModel, resolveRuntimeImageModel, describeRuntimeModel,
+  arenaFingerprint, createArenaState, createArenaContestant, describeRuntimeVideoModel, isArenaState, normalizeArenaState, resolveRuntimeTextModel, resolveRuntimeImageModel, describeRuntimeModel, resolveVideoConfigModel, resolveVideoModelSpec, resolveVideoParams, videoWireModel,
   createImageUnderstandingService, ElectronImageUnderstandingServiceProxy, isRunningInElectron,
   type ArenaContestant, type ArenaResult, type ImageRef, type ImageInputRef, type StreamHandlers,
-  type TextModelConfig, type ImageModelConfig,
+  type TextModelConfig, type ImageModelConfig, type VideoModelSummary,
 } from '@prompt-optimizer/core'
 import { getPiniaServices } from '../../plugins/pinia'
 import { createSessionSnapshotWriter, readSessionSnapshot, runSessionWrite, trackSessionSave, type SessionWritePermit } from './sessionPersistence'
@@ -13,6 +13,14 @@ import { pauseImageStorageGc, queueImageStorageMaintenance } from './imageStorag
 import { persistGeneratedImage, persistImagePayloadAsAssetId } from '../../utils/image-asset-storage'
 import { beginOutputStream, getOutputDocument, restoredOutputStatus } from '../../utils/output-document'
 import { setOutputTokenUsage } from '../../utils/token-usage'
+import { getVideoService, isVideoExtension } from './useVideoCreateSession'
+import {
+  cancelArenaVideoTask,
+  executeArenaVideoRun,
+  extractVideoParamOverrides,
+  refreshArenaVideoResult,
+  resolveArenaVideoInputPlan,
+} from './useArenaVideoRunner'
 
 const KEY = 'session/v1/arena'
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value))
@@ -21,20 +29,42 @@ const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 export const useArenaSession = defineStore('arena-session', () => {
   const state = ref(createArenaState())
   const saveError = ref('')
-  const configurations = shallowRef<{ text: TextModelConfig[]; image: ImageModelConfig[] }>({ text: [], image: [] })
+  const configurations = shallowRef<{ text: TextModelConfig[]; image: ImageModelConfig[]; video: VideoModelSummary[] }>({ text: [], image: [], video: [] })
   let refreshVersion = 0
+  const loadVideoModels = async (): Promise<VideoModelSummary[]> => {
+    if (isVideoExtension()) return []
+    try {
+      const services = getPiniaServices()
+      const videoService = services?.videoService ?? getVideoService()
+      return (await videoService.listModels()).filter(m => m.enabled && m.configured)
+    } catch {
+      return []
+    }
+  }
   const refreshConfigs = async () => {
     const services = getPiniaServices()
     if (!services) return
     const version = ++refreshVersion
-    const [text, image] = await Promise.all([services.modelManager.getAllModels(), services.imageModelManager?.getAllConfigs() || []])
-    if (version === refreshVersion) configurations.value = { text: text.filter(m => m.enabled), image: image.filter(m => m.enabled) }
+    const [text, image, video] = await Promise.all([
+      services.modelManager.getAllModels(),
+      services.imageModelManager?.getAllConfigs() || [],
+      loadVideoModels(),
+    ])
+    if (version === refreshVersion) {
+      configurations.value = { text: text.filter(m => m.enabled), image: image.filter(m => m.enabled), video }
+    }
   }
-  const resolveConfig = (model: ArenaContestant) => {
+  const resolveConfig = (model: ArenaContestant): TextModelConfig | ImageModelConfig | VideoModelSummary | undefined => {
     const services = getPiniaServices()
     if (model.kind === 'text') {
       const base = configurations.value.text.find(c => c.id === model.configKey)
       return base && services?.textAdapterRegistry ? resolveRuntimeTextModel(base, { modelId: model.modelId, paramOverrides: model.paramOverrides }, services.textAdapterRegistry) : undefined
+    }
+    if (model.kind === 'video') {
+      if (isVideoExtension()) return undefined
+      const base = configurations.value.video.find(c => c.id === model.configKey)
+      if (!base) return undefined
+      return model.modelId && model.modelId !== base.modelId ? resolveVideoConfigModel(base, model.modelId) : base
     }
     const base = configurations.value.image.find(c => c.id === model.configKey)
     return base && services?.imageAdapterRegistry ? resolveRuntimeImageModel(base, { modelId: model.modelId, paramOverrides: model.paramOverrides }, services.imageAdapterRegistry) : undefined
@@ -47,7 +77,17 @@ export const useArenaSession = defineStore('arena-session', () => {
   const pendingJobs = ref(0)
   const running = computed(() => pendingJobs.value > 0)
   const lastActiveAt = computed(() => state.value.lastActiveAt)
-  const writer = createSessionSnapshotWriter(() => ({ ...state.value }))
+  const snapshotForPersistence = () => {
+    const raw = state.value
+    const results: typeof raw.results = {}
+    for (const [id, result] of Object.entries(raw.results)) {
+      results[id] = result.video?.videoUrl?.startsWith('data:')
+        ? { ...result, video: { ...result.video, videoUrl: undefined } }
+        : result
+    }
+    return { ...raw, results }
+  }
+  const writer = createSessionSnapshotWriter(snapshotForPersistence)
   // Call only with session access already held (lock order: access, then image queue).
   const persistSnapshot = async () => {
     const service = getPiniaServices()?.preferenceService
@@ -56,7 +96,7 @@ export const useArenaSession = defineStore('arena-session', () => {
       if (invalidSnapshot.value) return false
       const releasable = [...pendingGcResumes]
       try {
-        await writer.write(service, KEY, state.value)
+        await writer.write(service, KEY, snapshotForPersistence())
         saveError.value = ''
         for (const release of releasable) { pendingGcResumes.delete(release); release() }
         return true
@@ -100,7 +140,31 @@ export const useArenaSession = defineStore('arena-session', () => {
     if (!result || !model) return false
     try {
       const config = resolveConfig(model)
-      return !config || !result.effective || result.fingerprint !== arenaFingerprint(state.value.prompt, state.value.images, model, describeRuntimeModel(config))
+      if (!config || !result.effective) return true
+      if (model.kind === 'video') {
+        const videoCfg = config as VideoModelSummary
+        const spec = resolveVideoModelSpec(videoCfg.providerId, videoCfg.modelId)
+        const plan = spec ? resolveArenaVideoInputPlan(spec, state.value.images.length) : null
+        const params = spec && plan
+          ? resolveVideoParams(spec, extractVideoParamOverrides(model.paramOverrides), {
+              mode: plan.mode,
+              images: plan.roles.map(role => ({ role })),
+            }).params
+          : extractVideoParamOverrides(model.paramOverrides)
+        return result.fingerprint !== arenaFingerprint(
+          state.value.prompt,
+          state.value.images,
+          model,
+          describeRuntimeVideoModel({
+            providerId: videoCfg.providerId,
+            modelId: videoCfg.modelId,
+            wireModel: videoWireModel(videoCfg),
+            baseURL: videoCfg.baseURL,
+            params,
+          }),
+        )
+      }
+      return result.fingerprint !== arenaFingerprint(state.value.prompt, state.value.images, model, describeRuntimeModel(config as TextModelConfig | ImageModelConfig))
     } catch { return true }
   }
   const resolveImages = async (refs: ImageRef[]): Promise<ImageInputRef[]> => Promise.all(refs.map(async image => {
@@ -177,6 +241,7 @@ export const useArenaSession = defineStore('arena-session', () => {
   const busy = (id: string) => state.value.results[id]?.status === 'running'
   const cancellable = (id: string) => {
     const result = state.value.results[id]
+    if (result?.model.kind === 'video') return !isVideoExtension()
     return result?.model.kind === 'text' && !(isRunningInElectron() && result.inputs.length)
   }
   const stop = (id: string) => {
@@ -184,8 +249,31 @@ export const useArenaSession = defineStore('arena-session', () => {
     const result = state.value.results[id]
     result.status = 'cancelled'
     if (result.completedAt === undefined) result.completedAt = Date.now()
+    if (result.model.kind === 'video') {
+      const services = getPiniaServices()
+      if (result.video?.status === 'queued') {
+        void cancelArenaVideoTask(result, services?.videoService).catch(() => {})
+      } else if (result.video) {
+        result.video.status = 'cancelled'
+      }
+      controllers.get(id)?.abort()
+      return
+    }
     getOutputDocument(result.output)?.interrupt()
     controllers.get(id)?.abort()
+  }
+  const refreshVideoResult = async (id: string) => {
+    const services = getPiniaServices()
+    const result = state.value.results[id]
+    if (!services || !result || result.model.kind !== 'video' || !result.video?.taskId) return
+    await refreshArenaVideoResult(
+      result,
+      services,
+      (release) => { pendingGcResumes.add(release) },
+      services.videoService,
+    )
+    state.value.lastActiveAt = Date.now()
+    await saveSession()
   }
   const run = async (id: string) => {
     const services = getPiniaServices()
@@ -208,6 +296,22 @@ export const useArenaSession = defineStore('arena-session', () => {
         if (!current()) return
         live.status = 'running'
         if (!result.prompt.trim() || !model.modelId || !model.configKey) throw new Error('arena.incomplete')
+        if (model.kind === 'video') {
+          const inputs = await resolveImages(result.inputs)
+          if (!current()) return
+          await executeArenaVideoRun({
+            live,
+            model,
+            inputs,
+            services,
+            signal: controller.signal,
+            isCurrent: current,
+            persistSnapshot: () => saveSession(),
+            registerGcLease: (release) => { pendingGcResumes.add(release) },
+            videoServiceOverride: services.videoService,
+          })
+          return
+        }
         // Each request starts immediately and freezes its saved configuration in memory.
         const base = model.kind === 'text' ? await services.modelManager.getModel(model.configKey)
           : await services.imageModelManager?.getConfig(model.configKey)
@@ -322,5 +426,5 @@ export const useArenaSession = defineStore('arena-session', () => {
     state.value.lastActiveAt = Date.now()
   }, { deep: true, flush: 'sync' })
   return { state, configurations, refreshConfigs, resolveConfig, running, lastActiveAt, saveError, hasInvalidSnapshot, saveSession, restoreSession,
-    isStale, resolveImages, addImages, addAssetImage, replaceInput, busy, cancellable, run, runAll, stop, addContestant, removeContestant }
+    isStale, resolveImages, addImages, addAssetImage, replaceInput, busy, cancellable, run, runAll, stop, refreshVideoResult, addContestant, removeContestant }
 })

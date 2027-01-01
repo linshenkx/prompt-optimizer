@@ -103,13 +103,20 @@
                 <div v-if="blindMode.isMasked.value" class="arena-blind-label" data-testid="arena-blind-label">
                   {{ t('arena.blind.modelLabel', { letter: blindMode.letterAt(index) }) }}
                 </div>
-                <TextModelSelector v-else :model-value="models.selection(c)" :options="models.textOptions.value" :additional-groups="models.imageGroups(imageCatalog)" :disabled="session.busy(c.id)" :placeholder="t('model.select.placeholder')" :aria-label="t('model.select.placeholder')" show-model-types size="small" @update:model-value="models.select(c, $event)" @update:show="show => { if (show) void loadImages() }" @config="id => configure(c, id)">
-                  <template v-if="parameterConfig(c)" #selection-detail>
-                    <ModelParameterControls presentation="summary" :mode="c.kind" :model-key="models.selection(c)" :provider-id="parameterConfig(c)!.providerId || ''"
+                <TextModelSelector v-else :model-value="models.selection(c)" :options="models.textOptions.value" :additional-groups="[...models.imageGroups(imageCatalog), ...(models.videoGroups?.() || [])]" :disabled="session.busy(c.id)" :placeholder="t('model.select.placeholder')" :aria-label="t('model.select.placeholder')" show-model-types size="small" @update:model-value="models.select(c, $event)" @update:show="show => { if (show) void loadImages() }" @config="id => configure(c, id)">
+                  <template v-if="c.kind === 'video' && videoParameterConfig(c)" #selection-detail>
+                    <ArenaVideoParamsControl presentation="summary" :config="videoParameterConfig(c)!" :image-count="session.state.images.length" :model-value="c.paramOverrides || {}" />
+                  </template>
+                  <template v-else-if="parameterConfig(c)" #selection-detail>
+                    <ModelParameterControls presentation="summary" :mode="c.kind as 'text' | 'image'" :model-key="models.selection(c)" :provider-id="parameterConfig(c)!.providerId || ''"
                       :definitions="parameterDefinitions(c)" :inherited="inheritedParameters(c)" :model-value="c.paramOverrides || {}" />
                   </template>
-                  <template v-if="parameterConfig(c)" #parameters>
-                    <ModelParameterControls :mode="c.kind" :model-key="models.selection(c)" :provider-id="parameterConfig(c)!.providerId || ''"
+                  <template v-if="c.kind === 'video' && videoParameterConfig(c)" #parameters>
+                    <ArenaVideoParamsControl :config="videoParameterConfig(c)!" :image-count="session.state.images.length" :model-value="c.paramOverrides || {}" :disabled="session.busy(c.id)"
+                      @update:model-value="c.paramOverrides = $event" />
+                  </template>
+                  <template v-else-if="parameterConfig(c)" #parameters>
+                    <ModelParameterControls :mode="c.kind as 'text' | 'image'" :model-key="models.selection(c)" :provider-id="parameterConfig(c)!.providerId || ''"
                       :definitions="parameterDefinitions(c)" :inherited="inheritedParameters(c)" :model-value="c.paramOverrides || {}" :disabled="session.busy(c.id)"
                       @update:model-value="c.paramOverrides = $event" />
                   </template>
@@ -121,8 +128,18 @@
             </div>
             <div class="arena-result-body">
               <p v-if="session.state.results[c.id]?.error" role="alert" class="compact-test-error">{{ translateError(session.state.results[c.id].error!) }}</p>
-              <AppPreviewImageGroup v-if="session.state.results[c.id]?.images.length"><div class="result-images"><div v-for="(image, i) in session.state.results[c.id].images" :key="image.id + '-' + i" class="result-image-item"><ArenaImage :asset-id="image.id" :label="columnImageLabel(c, index, i)" :width="280" /><div class="result-image-actions"><MediaHandoffMenu :source="{ assetId: image.id, name: columnImageFilename(c, index, i) }" size="tiny" :icon-only="compactColumns" :disabled="session.busy(c.id)" :test-id="`media-handoff-arena-${c.id}-${i}`" /></div></div></div></AppPreviewImageGroup>
-              <OutputDisplay v-if="!session.state.results[c.id]?.images.length || session.state.results[c.id]?.output.result || session.state.results[c.id]?.output.reasoning" :content="session.state.results[c.id]?.output.result || ''" :reasoning="session.state.results[c.id]?.output.reasoning" :show-toolbar="showResultToolbar(c.id)" :show-token-usage="false" :output-record="session.state.results[c.id]?.output" :token-usage="session.state.results[c.id]?.output.tokenUsage" :placeholder="t('test.emptyHint.arena')" :loading="session.busy(c.id)" :enable-stop="session.cancellable(c.id)" mode="readonly" reasoning-mode="auto" :enable-edit="false" :enable-favorite="false" :enable-diff="false" :streaming="session.state.results[c.id]?.status === 'running' && c.kind === 'text'" height="100%" />
+              <ArenaVideoResult
+                v-if="c.kind === 'video'"
+                :result="session.state.results[c.id]"
+                :display-label="columnVideoLabel(c, index)"
+                :busy="session.busy(c.id)"
+                @stop="session.stop(c.id)"
+                @refresh="perform(() => session.refreshVideoResult(c.id))"
+              />
+              <template v-else>
+                <AppPreviewImageGroup v-if="session.state.results[c.id]?.images.length"><div class="result-images"><div v-for="(image, i) in session.state.results[c.id].images" :key="image.id + '-' + i" class="result-image-item"><ArenaImage :asset-id="image.id" :label="columnImageLabel(c, index, i)" :width="280" /><div class="result-image-actions"><MediaHandoffMenu :source="{ assetId: image.id, name: columnImageFilename(c, index, i) }" size="tiny" :icon-only="compactColumns" :disabled="session.busy(c.id)" :test-id="`media-handoff-arena-${c.id}-${i}`" /></div></div></div></AppPreviewImageGroup>
+                <OutputDisplay v-if="!session.state.results[c.id]?.images.length || session.state.results[c.id]?.output.result || session.state.results[c.id]?.output.reasoning" :content="session.state.results[c.id]?.output.result || ''" :reasoning="session.state.results[c.id]?.output.reasoning" :show-toolbar="showResultToolbar(c.id)" :show-token-usage="false" :output-record="session.state.results[c.id]?.output" :token-usage="session.state.results[c.id]?.output.tokenUsage" :placeholder="t('test.emptyHint.arena')" :loading="session.busy(c.id)" :enable-stop="session.cancellable(c.id)" mode="readonly" reasoning-mode="auto" :enable-edit="false" :enable-favorite="false" :enable-diff="false" :streaming="session.state.results[c.id]?.status === 'running' && c.kind === 'text'" height="100%" />
+              </template>
             </div>
             <ArenaResultMetrics :result="session.state.results[c.id]" />
           </NCard>
@@ -151,9 +168,10 @@ import { useI18n } from 'vue-i18n'
 import { routerKey } from 'vue-router'
 import { ArrowLeft, Download, Eye, EyeOff, ImagePlus, Maximize2, Play, Plus, Shuffle, Trash2, Upload, X } from '@lucide/vue'
 import { NAlert, NButton, NCard, NScrollbar, NText, type ScrollbarInst } from 'naive-ui'
-import { resolveTextModelParameterDefinitions, type ArenaContestant, type ImageModel } from '@prompt-optimizer/core'
+import { getDefaultVideoAdapterRegistry, resolveTextModelParameterDefinitions, resolveVideoModelSpec, type ArenaContestant, type ImageModel, type ImageModelConfig, type TextModelConfig, type VideoModelSummary } from '@prompt-optimizer/core'
 import { getPiniaServices } from '../../plugins/pinia'
 import { useArenaSession } from '../../stores/session/useArenaSession'
+import { isVideoExtension } from '../../stores/session/useVideoCreateSession'
 import { useImageInputPreparation } from '../../composables/image/useImageInputPreparation'
 import { useArenaModels } from './useArenaModels'
 import { useArenaBlindMode } from './useArenaBlindMode'
@@ -161,6 +179,8 @@ import { useArenaBenchmarkTransfer } from './useArenaBenchmarkTransfer'
 import ArenaImage from './ArenaImage.vue'
 import ArenaResultMetrics from './ArenaResultMetrics.vue'
 import ArenaExportDialog from './ArenaExportDialog.vue'
+import ArenaVideoParamsControl from './ArenaVideoParamsControl.vue'
+import ArenaVideoResult from './ArenaVideoResult.vue'
 import TextModelSelector from '../TextModelSelector.vue'
 import ModelParameterControls from '../ModelParameterControls.vue'
 import OutputDisplay from '../OutputDisplay.vue'
@@ -179,7 +199,12 @@ import { quickModelSetupDismissed } from '../../composables/model/useQuickModelS
 const session = useArenaSession()
 const models = useArenaModels()
 const blindMode = useArenaBlindMode()
-const parameterConfig = (c: ArenaContestant) => session.resolveConfig({ ...c, paramOverrides: undefined })
+const parameterConfig = (c: ArenaContestant): TextModelConfig | ImageModelConfig | undefined => {
+  if (c.kind === 'video') return undefined
+  return session.resolveConfig({ ...c, paramOverrides: undefined }) as TextModelConfig | ImageModelConfig | undefined
+}
+const videoParameterConfig = (c: ArenaContestant): VideoModelSummary | undefined =>
+  c.kind === 'video' ? (session.resolveConfig({ ...c, paramOverrides: undefined }) as VideoModelSummary | undefined) : undefined
 const parameterDefinitions = (c: ArenaContestant) => {
   const config = parameterConfig(c)
   if (!config) return []
@@ -208,14 +233,26 @@ const columnImageFilename = (c: ArenaContestant, displayIndex: number, imageInde
   blindMode.isMasked.value
     ? `model-${blindMode.letterAt(displayIndex).toLowerCase()}-${imageIndex + 1}.png`
     : `${c.modelId}-${imageIndex + 1}.png`
+const columnVideoLabel = (c: ArenaContestant, displayIndex: number) =>
+  blindMode.isMasked.value
+    ? t('arena.blind.modelLabel', { letter: blindMode.letterAt(displayIndex) })
+    : (resolveExportDisplayName(c) || c.modelId)
 const resolveExportDisplayName = (c: ArenaContestant) => {
   const config = session.resolveConfig(c)
-  if (config) return 'modelMeta' in config ? (config.modelMeta.name || config.modelMeta.id) : (config.model.name || config.model.id)
+  if (config) {
+    if ('modelMeta' in config) return config.modelMeta.name || config.modelMeta.id
+    if ('model' in config) return config.model.name || config.model.id
+    return resolveVideoModelSpec(config.providerId, config.modelId)?.name || config.modelId
+  }
   return c.modelId || c.configKey
 }
 const resolveExportProviderName = (c: ArenaContestant) => {
   const config = session.resolveConfig(c)
-  if (config) return 'providerMeta' in config ? config.providerMeta.name : config.provider.name
+  if (config) {
+    if ('providerMeta' in config) return config.providerMeta.name
+    if ('provider' in config) return config.provider.name
+    return getDefaultVideoAdapterRegistry().getProvider(config.providerId)?.name || config.providerId
+  }
   return ''
 }
 const hasArenaOutput = computed(() =>
@@ -226,6 +263,7 @@ const hasArenaOutput = computed(() =>
         result?.output.result?.trim() ||
         result?.output.reasoning?.trim() ||
         result?.images.length ||
+        result?.video ||
         result?.error,
     )
   }),
@@ -235,6 +273,7 @@ const showQuickModelSetup = computed(
     configsLoaded.value &&
     models.textOptions.value.length === 0 &&
     session.configurations.image.length === 0 &&
+    (session.configurations.video?.length ?? 0) === 0 &&
     !quickModelSetupDismissed.value &&
     !session.running &&
     !hasArenaOutput.value,
@@ -245,7 +284,7 @@ const importGarden = (request: PromptGardenImportRequest) => {
   if (!router || session.running || uploading.value) return
   void router.push({ path: '/arena', query: { importCode: request.importCode, subModeKey: 'arena', ...(request.exampleId ? { exampleId: request.exampleId } : {}) } })
 }
-const openModelManager = inject<(kind: 'text' | 'image', id?: string) => void | Promise<void>>('openModelManager', () => {})
+const openModelManager = inject<(kind: 'text' | 'image' | 'video', id?: string) => void | Promise<void>>('openModelManager', () => {})
 const uploading = ref(false)
 const deck = ref<HTMLElement>()
 const { width: deckWidth } = useElementSize(deck)
@@ -256,7 +295,7 @@ const fileInput = ref<HTMLInputElement>()
 const benchmarkInput = ref<HTMLInputElement>()
 const imageCatalog = ref<Record<string, ImageModel[]>>({})
 const { prepareInputRefs } = useImageInputPreparation()
-const translateError = (message: string) => message.startsWith('arena.') ? t(message) : message
+const translateError = (message: string) => message.startsWith('arena.') || message.startsWith('video.') ? t(message) : message
 const perform = async (fn: () => unknown) => { try { await fn() } catch (e) { toast.error(translateError(e instanceof Error ? e.message : String(e))) } }
 const benchmarkTransfer = useArenaBenchmarkTransfer({
   replaceInput: (prompt, images) => session.replaceInput(prompt, images),
@@ -282,7 +321,12 @@ const showResultToolbar = (id: string) => {
 }
 const canRun = (c: ArenaContestant) => !uploading.value && !session.busy(c.id) && !!session.state.prompt.trim() && models.compatible(c)
 const canRunAll = computed(() => !session.running && session.state.contestants.every(canRun))
-const configure = (c: ArenaContestant, id?: string) => id?.startsWith('image:') ? openModelManager('image', id.slice(6)) : openModelManager(c.kind, c.configKey || undefined)
+const configure = (c: ArenaContestant, id?: string) => {
+  if (id?.startsWith('image:')) return openModelManager('image', id.slice(6))
+  if (id?.startsWith('video:')) return !isVideoExtension() ? openModelManager('video', id.slice(6)) : undefined
+  if (c.kind === 'video' && isVideoExtension()) return undefined
+  return openModelManager(c.kind, c.configKey || undefined)
+}
 const focusColumn = (id: string) => deck.value?.querySelector<HTMLElement>(`[data-column-id="${id}"] .text-model-selector`)?.focus({ preventScroll: true })
 const addColumn = async () => {
   const id = session.addContestant()
@@ -342,8 +386,8 @@ const handleQuickModelConfigured = async () => {
   const textarea = document.querySelector<HTMLTextAreaElement>('[data-testid="arena-prompt"] textarea')
   textarea?.focus({ preventScroll: true })
 }
-onMounted(() => { void refresh(); window.addEventListener('basic-workspace-refresh-text-models', refresh); window.addEventListener('image-workspace-refresh-image-models', refresh) })
-onUnmounted(() => { imageLoadVersion++; window.removeEventListener('basic-workspace-refresh-text-models', refresh); window.removeEventListener('image-workspace-refresh-image-models', refresh) })
+onMounted(() => { void refresh(); window.addEventListener('basic-workspace-refresh-text-models', refresh); window.addEventListener('image-workspace-refresh-image-models', refresh); window.addEventListener('video-workspace-refresh-models', refresh) })
+onUnmounted(() => { imageLoadVersion++; window.removeEventListener('basic-workspace-refresh-text-models', refresh); window.removeEventListener('image-workspace-refresh-image-models', refresh); window.removeEventListener('video-workspace-refresh-models', refresh) })
 
 defineExpose({ isUpdateBusy: () => session.running || uploading.value || benchmarkTransfer.importing.value })
 </script>

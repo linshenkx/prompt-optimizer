@@ -61,7 +61,7 @@
               {{ t('video.download') }}
             </NButton>
             <ThemedTooltip :label="t('video.open')">
-              <NButton size="tiny" quaternary tag="a" :href="run.videoUrl" rel="noopener noreferrer" target="_blank" :aria-label="t('video.open')">
+              <NButton v-if="run.videoUrl && !run.videoUrl.startsWith('data:')" size="tiny" quaternary tag="a" :href="run.videoUrl" rel="noopener noreferrer" target="_blank" :aria-label="t('video.open')">
                 <template #icon><ExternalLink :size="13" /></template>
               </NButton>
             </ThemedTooltip>
@@ -235,7 +235,7 @@ const download = async () => {
   const filename = (run.id ?? 'video') + '.mp4'
   downloading.value = true
   try {
-    if (window.electronAPI?.video?.downloadResult) {
+    if (window.electronAPI?.video?.downloadResult && videoUrl.startsWith('https://')) {
       await window.electronAPI.video.downloadResult(videoUrl)
       return
     }

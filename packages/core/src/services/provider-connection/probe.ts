@@ -1,7 +1,9 @@
 import type { ILLMService, ITextAdapterRegistry } from '../llm/types'
 import type { IImageAdapterRegistry, IImageService } from '../image/types'
+import type { IVideoAdapterRegistry } from '../video/adapter'
 import type { VideoService } from '../video/service'
 import { fetchLocalServiceModels } from '../llm/local-service-models'
+import { testFalConnection } from '../fal/queue'
 import {
   compileImageModelConfig,
   compileTextModelConfig,
@@ -23,6 +25,8 @@ export interface ConnectionProbeDeps {
   videoService?: Pick<VideoService, 'testConnectionDraft'>
   textRegistry?: ITextAdapterRegistry
   imageRegistry?: IImageAdapterRegistry
+  videoRegistry?: IVideoAdapterRegistry
+  fetchFn?: typeof fetch
 }
 
 function extractErrorInfo(error: unknown): { error: string; errorCode?: string } {
@@ -145,6 +149,7 @@ export class ConnectionProbeService {
         enabledDraft,
         enabledCap as ModalityCapability<'video'>,
         enabledEntry,
+        this.deps.videoRegistry,
       )
       await this.deps.videoService.testConnectionDraft(compiled)
       return { modality, ok: true, latencyMs: Date.now() - started }
@@ -185,6 +190,30 @@ export class ConnectionProbeService {
           probeMode: 'models-list',
           latencyMs: Date.now() - started,
           discoveredModelCount: models.length,
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          probeMode: 'models-list',
+          latencyMs: Date.now() - started,
+          ...extractErrorInfo(error),
+        }
+      }
+    }
+
+    // 1b. fal.ai: zero-cost read-only probe via Models API (avoids paid image/video generation)
+    if (connection.familyId === 'fal') {
+      try {
+        const endpoint = resolveEffectiveEndpoint(connection, connection.capabilities.video ? 'video' : 'image')
+        const res = await testFalConnection(this.deps.fetchFn ?? fetch, {
+          apiKey: endpoint.apiKey,
+          baseURL: endpoint.baseURL,
+        })
+        return {
+          ok: true,
+          probeMode: 'models-list',
+          latencyMs: Date.now() - started,
+          ...(res.discoveredModelCount !== undefined ? { discoveredModelCount: res.discoveredModelCount } : {}),
         }
       } catch (error) {
         return {

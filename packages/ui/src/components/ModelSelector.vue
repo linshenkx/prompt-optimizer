@@ -75,7 +75,7 @@
 import { computed, nextTick, ref, useSlots, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NInput, NPopover } from 'naive-ui'
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Image as ImageIcon, MessageSquareText, Search } from '@lucide/vue'
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Film, Image as ImageIcon, MessageSquareText, Search } from '@lucide/vue'
 import { useSelectMenuViewport } from '../composables/ui/useSelectMenuViewport'
 import type { ModelSelectorGroup, ModelSelectorKind } from '../types/model-selector'
 
@@ -120,8 +120,8 @@ const viewport = useSelectMenuViewport({
 const menuPlacement = computed(() => viewport.layout.value?.placement || 'bottom-start')
 const listHeight = computed(() => Math.min(340, viewport.layout.value?.bodyMaxHeight ?? 340))
 const selectedKind = computed(() => props.groups.find(group => group.choices.some(choice => choice.value === props.modelValue))?.kind)
-const kindLabel = (kind: ModelSelectorKind) => t(`model.selector.${kind === 'image' ? 'imageGeneration' : 'textGeneration'}`)
-const kindIcon = (kind?: ModelSelectorKind) => kind === 'image' ? ImageIcon : MessageSquareText
+const kindLabel = (kind: ModelSelectorKind) => t(`model.selector.${kind === 'video' ? 'videoGeneration' : kind === 'image' ? 'imageGeneration' : 'textGeneration'}`)
+const kindIcon = (kind?: ModelSelectorKind) => kind === 'video' ? Film : kind === 'image' ? ImageIcon : MessageSquareText
 const selectionTitle = computed(() => [props.showModelTypes && selectedKind.value ? kindLabel(selectedKind.value) : '', props.selectedLabel, props.selectedConfig].filter(Boolean).join(' · '))
 const sharedModelName = computed(() => !!props.selectedLabel && props.groups.filter(group =>
   group.choices.some(model => model.label === props.selectedLabel)).length > 1)

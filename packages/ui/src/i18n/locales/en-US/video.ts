@@ -177,7 +177,11 @@ export default {
       "ark": "Volcengine Ark (China)",
       "byteplus": "BytePlus ModelArk (International)",
       "minimax": "MiniMax Hailuo (China)",
-      "minimaxIntl": "MiniMax Hailuo (International)"
+      "minimaxIntl": "MiniMax Hailuo (International)",
+      "siliconflow": "SiliconFlow",
+      "dashscope": "Alibaba Cloud DashScope",
+      "gemini": "Google Gemini (Veo)",
+      "fal": "fal.ai"
     },
     "wireModel": "Wire model override",
     "audio": "Audio",

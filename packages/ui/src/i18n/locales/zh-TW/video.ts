@@ -177,7 +177,11 @@ export default {
       "ark": "火山方舟（中國站）",
       "byteplus": "BytePlus ModelArk（國際站）",
       "minimax": "MiniMax 海螺（中國站）",
-      "minimaxIntl": "MiniMax Hailuo（國際站）"
+      "minimaxIntl": "MiniMax Hailuo（國際站）",
+      "siliconflow": "矽基流動（SiliconFlow）",
+      "dashscope": "阿里雲百鍊（通義萬相）",
+      "gemini": "Google Gemini（Veo）",
+      "fal": "fal.ai"
     },
     "wireModel": "覆寫請求模型 ID",
     "audio": "音訊",

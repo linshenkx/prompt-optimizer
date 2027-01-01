@@ -53,7 +53,7 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
   gemini: {
     id: 'gemini',
     name: 'Google Gemini',
-    supportedModalities: ['text', 'image'],
+    supportedModalities: ['text', 'image', 'video'],
     regions: ['default'],
     defaultRegion: 'default',
     authKind: 'api-key',
@@ -61,14 +61,15 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
     requiredAuthFields: ['apiKey'],
     optionalAuthFields: ['baseURL'],
     apiKeyUrl: 'https://aistudio.google.com/apikey',
-    adapterIds: { text: 'gemini', image: 'gemini' },
+    adapterIds: { text: 'gemini', image: 'gemini', video: 'gemini' },
     defaultBaseURLs: {
       default: {
         text: 'https://generativelanguage.googleapis.com',
         image: 'https://generativelanguage.googleapis.com',
+        video: 'https://generativelanguage.googleapis.com',
       },
     },
-    supportsDynamicModels: { text: true, image: true },
+    supportsDynamicModels: { text: true, image: true, video: true },
   },
   deepseek: {
     id: 'deepseek',
@@ -130,7 +131,7 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
   dashscope: {
     id: 'dashscope',
     name: 'DashScope',
-    supportedModalities: ['text', 'image'],
+    supportedModalities: ['text', 'image', 'video'],
     regions: ['default'],
     defaultRegion: 'default',
     authKind: 'api-key',
@@ -138,27 +139,29 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
     requiredAuthFields: ['apiKey'],
     optionalAuthFields: ['baseURL'],
     apiKeyUrl: 'https://bailian.console.aliyun.com/#/api-key',
-    corsRestricted: { image: true },
-    adapterIds: { text: 'dashscope', image: 'dashscope' },
+    corsRestricted: { image: true, video: true },
+    adapterIds: { text: 'dashscope', image: 'dashscope', video: 'dashscope' },
     defaultBaseURLs: {
       default: {
         text: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
         image: 'https://dashscope.aliyuncs.com',
+        video: 'https://dashscope.aliyuncs.com',
       },
     },
     acceptedOfficialBaseURLs: {
       default: {
         text: ['https://dashscope.aliyuncs.com/compatible-mode/v1', 'https://dashscope.aliyuncs.com'],
         image: ['https://dashscope.aliyuncs.com'],
+        video: ['https://dashscope.aliyuncs.com', 'https://dashscope-intl.aliyuncs.com'],
       },
     },
-    supportsDynamicModels: { text: true, image: false },
+    supportsDynamicModels: { text: true, image: false, video: false },
     supportsRequestStyle: true,
   },
   siliconflow: {
     id: 'siliconflow',
     name: 'SiliconFlow',
-    supportedModalities: ['text', 'image'],
+    supportedModalities: ['text', 'image', 'video'],
     regions: ['default'],
     defaultRegion: 'default',
     authKind: 'api-key',
@@ -166,14 +169,21 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
     requiredAuthFields: ['apiKey'],
     optionalAuthFields: ['baseURL'],
     apiKeyUrl: 'https://cloud.siliconflow.cn/account/ak',
-    adapterIds: { text: 'siliconflow', image: 'siliconflow' },
+    corsRestricted: { video: true },
+    adapterIds: { text: 'siliconflow', image: 'siliconflow', video: 'siliconflow' },
     defaultBaseURLs: {
       default: {
         text: 'https://api.siliconflow.cn/v1',
         image: 'https://api.siliconflow.cn/v1',
+        video: 'https://api.siliconflow.cn/v1',
       },
     },
-    supportsDynamicModels: { text: true, image: true },
+    acceptedOfficialBaseURLs: {
+      default: {
+        video: ['https://api.siliconflow.cn/v1', 'https://api.siliconflow.com/v1'],
+      },
+    },
+    supportsDynamicModels: { text: true, image: true, video: true },
   },
   openrouter: {
     id: 'openrouter',
@@ -194,6 +204,26 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
       },
     },
     supportsDynamicModels: { text: true, image: true },
+  },
+  fal: {
+    id: 'fal',
+    name: 'fal.ai',
+    supportedModalities: ['image', 'video'],
+    regions: ['default'],
+    defaultRegion: 'default',
+    authKind: 'api-key',
+    requiresApiKey: true,
+    requiredAuthFields: ['apiKey'],
+    optionalAuthFields: ['baseURL'],
+    apiKeyUrl: 'https://fal.ai/dashboard/keys',
+    adapterIds: { image: 'fal', video: 'fal' },
+    defaultBaseURLs: {
+      default: {
+        image: 'https://queue.fal.run',
+        video: 'https://queue.fal.run',
+      },
+    },
+    supportsDynamicModels: { image: false, video: false },
   },
   cloudflare: {
     id: 'cloudflare',
@@ -249,7 +279,7 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
   'volcengine-ark': {
     id: 'volcengine-ark',
     name: 'Volcengine Ark',
-    supportedModalities: ['image', 'video'],
+    supportedModalities: ['text', 'image', 'video'],
     regions: ['cn'],
     defaultRegion: 'cn',
     authKind: 'api-key',
@@ -257,14 +287,16 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
     requiredAuthFields: ['apiKey'],
     optionalAuthFields: ['baseURL'],
     apiKeyUrl: 'https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey',
-    adapterIds: { image: 'seedream', video: 'ark' },
+    adapterIds: { text: 'volcengine-ark', image: 'seedream', video: 'ark' },
     defaultBaseURLs: {
       cn: {
+        text: 'https://ark.cn-beijing.volces.com/api/v3',
         image: 'https://ark.cn-beijing.volces.com/api/v3',
         video: 'https://ark.cn-beijing.volces.com/api/v3',
       },
     },
-    supportsDynamicModels: { image: false, video: false },
+    supportsDynamicModels: { text: true, image: false, video: false },
+    supportsRequestStyle: true,
   },
   byteplus: {
     id: 'byteplus',
@@ -368,18 +400,21 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
   magpie: {
     id: 'magpie',
     name: 'Magpie',
-    supportedModalities: ['text'],
+    supportedModalities: ['text', 'image'],
     regions: ['default'],
     defaultRegion: 'default',
     authKind: 'none',
     requiresApiKey: false,
     requiredAuthFields: [],
     optionalAuthFields: ['baseURL', 'apiKey'],
-    adapterIds: { text: 'magpie' },
+    adapterIds: { text: 'magpie', image: 'openai-compatible' },
     defaultBaseURLs: {
-      default: { text: 'http://127.0.0.1:3425/v1' },
+      default: {
+        text: 'http://127.0.0.1:3425/v1',
+        image: 'http://127.0.0.1:3425/v1',
+      },
     },
-    supportsDynamicModels: { text: true },
+    supportsDynamicModels: { text: true, image: true },
   },
   'local-gateway': {
     id: 'local-gateway',
@@ -391,7 +426,7 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
     requiresApiKey: false,
     requiredAuthFields: [],
     optionalAuthFields: ['baseURL', 'apiKey'],
-    adapterIds: { text: 'openai-compatible', image: 'openai' },
+    adapterIds: { text: 'openai-compatible', image: 'openai-compatible' },
     defaultBaseURLs: {
       default: {
         text: 'http://127.0.0.1:4000/v1',
@@ -447,11 +482,11 @@ export const PROVIDER_FAMILY_CATALOG: Readonly<Record<ProviderFamilyId, Provider
     requiresApiKey: false,
     requiredAuthFields: [],
     optionalAuthFields: ['baseURL', 'apiKey'],
-    adapterIds: { text: 'openai-compatible', image: 'openai' },
+    adapterIds: { text: 'openai-compatible', image: 'openai-compatible' },
     defaultBaseURLs: {
       default: {
         text: 'http://localhost:11434/v1',
-        image: 'https://api.openai.com/v1',
+        image: 'http://localhost:11434/v1',
       },
     },
     supportsCustomHeaders: true,

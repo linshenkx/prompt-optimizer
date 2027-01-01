@@ -36,6 +36,7 @@ const OFFICIAL_CLOUD_FAMILIES = new Set<string>([
   'minimax',
   'zhipu',
   'openrouter',
+  'fal',
   'siliconflow',
   'cloudflare',
   'modelscope',

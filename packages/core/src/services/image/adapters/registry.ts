@@ -10,12 +10,14 @@ import { IMAGE_ERROR_CODES } from '../../../constants/error-codes'
 import { GeminiImageAdapter } from './gemini'
 import { SeedreamImageAdapter } from './seedream'
 import { OpenAIImageAdapter } from './openai'
+import { OpenAICompatibleImageAdapter } from './openai-compatible'
 import { SiliconFlowImageAdapter } from './siliconflow'
 import { OpenRouterImageAdapter } from './openrouter'
 import { DashScopeImageAdapter } from './dashscope'
 import { ModelScopeImageAdapter } from './modelscope'
 import { OllamaImageAdapter } from './ollama'
 import { CloudflareImageAdapter } from './cloudflare'
+import { FalImageAdapter } from './fal'
 import { GrokImageAdapter } from './grok'
 
 /**
@@ -48,22 +50,26 @@ export class ImageAdapterRegistry
     const seedreamAdapter = new SeedreamImageAdapter()
     const siliconflowAdapter = new SiliconFlowImageAdapter()
     const openaiAdapter = new OpenAIImageAdapter()
+    const openaiCompatibleAdapter = new OpenAICompatibleImageAdapter()
     const openrouterAdapter = new OpenRouterImageAdapter()
     const dashscopeAdapter = new DashScopeImageAdapter()
     const modelscopeAdapter = new ModelScopeImageAdapter()
     const ollamaAdapter = new OllamaImageAdapter()
     const cloudflareAdapter = new CloudflareImageAdapter()
+    const falAdapter = new FalImageAdapter()
     const grokAdapter = new GrokImageAdapter()
 
     this.adapters.set('gemini', geminiAdapter)
     this.adapters.set('seedream', seedreamAdapter)
     this.adapters.set('siliconflow', siliconflowAdapter)
     this.adapters.set('openai', openaiAdapter)
+    this.adapters.set('openai-compatible', openaiCompatibleAdapter)
     this.adapters.set('openrouter', openrouterAdapter)
     this.adapters.set('dashscope', dashscopeAdapter)
     this.adapters.set('modelscope', modelscopeAdapter)
     this.adapters.set('ollama', ollamaAdapter)
     this.adapters.set('cloudflare', cloudflareAdapter)
+    this.adapters.set('fal', falAdapter)
     this.adapters.set('grok', grokAdapter)
 
     // 预加载静态模型缓存

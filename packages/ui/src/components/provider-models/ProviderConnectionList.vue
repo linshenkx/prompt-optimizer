@@ -211,6 +211,7 @@ const FAMILY_SORT_ORDER: readonly ProviderFamilyId[] = [
   'zhipu',
   'xiaomi-mimo-token-plan',
   'openrouter',
+  'fal',
   'siliconflow',
   'modelscope',
   'cloudflare',

@@ -16,6 +16,7 @@ export default {
     "saveFailed": "会话保存失败",
     "invalidSession": "竞技场会话数据损坏，未覆盖原数据。",
     "interrupted": "上次请求因页面刷新或关闭而中断，请重新运行。",
+    "videoInterrupted": "视频轮询因页面刷新或关闭而中断，可点击“查询任务”继续获取结果。",
     "missingImage": "图片不可用，请重新添加或运行。",
     "incomplete": "请填写提示词、连接配置和实际模型。",
     "unavailable": "模型配置或服务不可用，请检查设置。",
@@ -34,7 +35,10 @@ export default {
       "cached": "缓存命中",
       "output": "输出",
       "total": "总计",
-      "imageDurationLabel": "图像生成耗时"
+      "imageDurationLabel": "图像生成耗时",
+      "videoDurationLabel": "视频生成耗时",
+      "videoSpecsLabel": "视频规格",
+      "videoCostLabel": "视频费用"
     },
     "blind": {
       "toggle": "盲测模式",
@@ -94,6 +98,9 @@ export default {
         "htmlArtifactHint": "完整渲染与交互试玩请导出 HTML 报告",
         "htmlArtifactLines": "{count} 行源码",
         "svgPreviewBadge": "SVG 矢量渲染",
+        "videoPreviewBadge": "视频",
+        "videoOpenLink": "打开视频",
+        "videoExpiredNote": "视频链接已过期（已保留封面帧）",
         "statusSuccess": "完成",
         "statusError": "失败",
         "statusCancelled": "已取消",

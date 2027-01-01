@@ -5,6 +5,7 @@
         <span v-if="ttftText" class="arena-metric-pill" data-testid="arena-metric-ttft">{{ t('arena.metrics.ttft', { value: ttftText }) }}</span>
         <span v-if="durationText" class="arena-metric-pill" data-testid="arena-metric-duration">{{ durationText }}</span>
         <span v-if="speedText" class="arena-metric-pill arena-metric-pill--accent" data-testid="arena-metric-speed">{{ t('arena.metrics.speed', { value: speedText }) }}</span>
+        <span v-if="videoSpecsText" class="arena-metric-pill" data-testid="arena-metric-video-specs">{{ videoSpecsText }}</span>
       </div>
       <template #content>
         <div class="arena-metrics-tooltip">
@@ -16,7 +17,10 @@
       </template>
     </ThemedTooltip>
 
-    <ThemedTooltip v-if="tokenSummary" placement="top-end" :show-arrow="false" padding="8px 10px">
+    <span v-if="videoCostText" class="arena-metric-pill arena-metric-pill--token" data-testid="arena-metric-video-cost">
+      {{ videoCostText }}
+    </span>
+    <ThemedTooltip v-else-if="tokenSummary" placement="top-end" :show-arrow="false" padding="8px 10px">
       <span class="arena-metric-pill arena-metric-pill--token" tabindex="0" data-testid="arena-metric-tokens">
         {{ t('arena.metrics.tokensSummary', { count: tokenSummary }) }}
       </span>
@@ -37,7 +41,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { computeArenaResultMetrics, type ArenaResult } from '@prompt-optimizer/core'
 import ThemedTooltip from '../common/ThemedTooltip.vue'
-import { formatDurationMs, formatTokenSummary, formatTokensPerSecond } from '../../utils/arena-export-shared'
+import { formatDurationMs, formatTokenSummary, formatTokensPerSecond, formatVideoCostSummary, formatVideoSpecsSummary } from '../../utils/arena-export-shared'
 import { sanitizeTokenUsage } from '../../utils/token-usage'
 
 const props = defineProps<{
@@ -76,14 +80,37 @@ const tokenSummary = computed(() => {
   return formatted === '-' ? '' : formatted
 })
 
+const videoSpecsText = computed(() =>
+  props.result?.model.kind === 'video' ? formatVideoSpecsSummary(props.result.video) : '',
+)
+
+const videoCostText = computed(() => {
+  if (props.result?.model.kind !== 'video' || !props.result.video) return ''
+  const formatted = formatVideoCostSummary(props.result.video)
+  return formatted || (isSuccess.value ? t('video.billAtProvider') : '')
+})
+
 const shouldRender = computed(() =>
-  isVisibleStatus.value && Boolean(ttftText.value || durationText.value || speedText.value || tokenSummary.value),
+  isVisibleStatus.value && Boolean(ttftText.value || durationText.value || speedText.value || tokenSummary.value || videoSpecsText.value || videoCostText.value),
 )
 
 const detailRows = computed(() => {
   const rows: Array<{ key: string; label: string; value: string }> = []
   const m = metrics.value
   if (!m || !props.result) return rows
+
+  if (props.result.model.kind === 'video') {
+    if (m.totalDurationMs !== null) {
+      rows.push({ key: 'video-duration', label: t('arena.metrics.videoDurationLabel'), value: formatDurationMs(m.totalDurationMs) })
+    }
+    if (videoSpecsText.value) {
+      rows.push({ key: 'video-specs', label: t('arena.metrics.videoSpecsLabel'), value: videoSpecsText.value })
+    }
+    if (videoCostText.value) {
+      rows.push({ key: 'video-cost', label: t('arena.metrics.videoCostLabel'), value: videoCostText.value })
+    }
+    return rows
+  }
 
   if (props.result.model.kind === 'image') {
     if (m.totalDurationMs !== null) {

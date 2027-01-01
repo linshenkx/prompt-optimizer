@@ -199,7 +199,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronDown, Film, Image as ImageIcon, ListChecks, MessageSquare, Plus, RefreshCw } from '@lucide/vue'
 import { NAlert, NButton, NInput, NSelect, NSwitch, NTag, type SelectOption } from 'naive-ui'
 import {
-  VIDEO_PROVIDERS,
+  getDefaultVideoAdapterRegistry,
   getEnvVar,
   getProviderFamilySpec,
   isOfficialVideoBaseURL,
@@ -210,6 +210,7 @@ import {
   type ModelModality,
   type ParameterDefinition,
   type ProviderConnection,
+  type VideoProviderId,
 } from '@prompt-optimizer/core'
 import ModalityModelRow, { type ModelCapabilityBadge, type ModelRowProbeResult } from './ModalityModelRow.vue'
 import { buildModelRowKey, type ModelOptionItem } from './useConnectionRuntimeState'
@@ -315,8 +316,8 @@ const shouldShowEffectiveEndpoint = computed(() => {
 const videoKeySource = computed<'saved' | 'environment' | 'none'>(() => {
   if (props.modality !== 'video' || !props.capability) return 'none'
   if (effectiveEndpoint.value.apiKey?.trim()) return 'saved'
-  const adapterId = props.capability.adapterId as keyof typeof VIDEO_PROVIDERS
-  const provider = VIDEO_PROVIDERS[adapterId]
+  const adapterId = props.capability.adapterId as VideoProviderId
+  const provider = getDefaultVideoAdapterRegistry().getProvider(adapterId)
   if (provider && isOfficialVideoBaseURL(adapterId, effectiveEndpoint.value.baseURL)) {
     const hasEnv = provider.envKeys.some((key) => Boolean(getEnvVar(key)))
     if (hasEnv) return 'environment'

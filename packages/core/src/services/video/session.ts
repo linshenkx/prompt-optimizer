@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { MAX_SESSION_SNAPSHOT_BYTES } from '../preference/service'
 import { getVideoModelSpec, MINIMAX_INTL_VIDEO_BASE_URL, videoUsageCost } from '../video-model/catalog'
 import { defaultVideoConfig, legacyVideoModelId } from '../video-model/manager'
+import { isVideoTaskId } from './http'
 import { inferVideoCapabilityMode } from './params'
 import { MAX_STORED_VIDEO_REFERENCES, VIDEO_CAPABILITY_MODES, VIDEO_PROVIDER_IDS, VIDEO_ROLES, VIDEO_STATUSES } from './types'
 
@@ -56,7 +57,7 @@ const job = z.object({
   providerId: providerId.optional(), modelId: z.string().optional(), capabilityMode: capabilityMode.optional(),
   cost: cost.nullable().optional(), usage: usage.optional(),
   cnyPerMillionTokens: z.number().nonnegative().nullable().optional(),
-  id: z.string().regex(/^[\w.-]+$/).optional(), status: z.enum([...VIDEO_STATUSES, 'submitting', 'unknown', 'untracked'] as const),
+  id: z.string().refine(isVideoTaskId).optional(), status: z.enum([...VIDEO_STATUSES, 'submitting', 'unknown', 'untracked'] as const),
   configId: z.string().min(1).optional(), configModelId: z.string().min(1).optional(), baseURL: z.string().url().optional(),
   prompt: z.string(), submittedPrompt: z.string().optional(), model: z.string(), params, images: z.array(storedImage).max(MAX_STORED_VIDEO_REFERENCES), submittedAt: z.number(),
   videoUrl: address.optional(), coverUrl: address.optional(), expiresAt: z.number().optional(),

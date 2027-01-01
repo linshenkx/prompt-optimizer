@@ -103,7 +103,9 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
   const activeFor = (id: VideoVariantId) => activeRuns.value.find(run => videoRunVariant(run) === id)
   const canAcknowledge = (run: VideoRun) => !isQuerying(run) && (displayStatus(run) === 'unknown' ||
     (['queued', 'running'].includes(run.status) && (pollErrors.value.has(videoRunKey(run)) || isVideoExtension())))
-  const snapshotContent = () => ({ ...state.value, runs: pruneVideoRuns(state.value.runs) })
+  const sanitizeRunForSnapshot = (run: VideoRun): VideoRun =>
+    run.videoUrl?.startsWith('data:') ? { ...run, videoUrl: undefined } : run
+  const snapshotContent = () => ({ ...state.value, runs: pruneVideoRuns(state.value.runs).map(sanitizeRunForSnapshot) })
   const writer = createSessionSnapshotWriter(snapshotContent)
   const imageLeases = new Set<() => void>()
   const invalidSnapshot = ref(false)

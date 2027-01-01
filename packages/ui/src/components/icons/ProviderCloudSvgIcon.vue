@@ -132,6 +132,18 @@
   </svg>
 
   <svg
+    v-else-if="familyId === 'fal'"
+    viewBox="0 0 24 24"
+    :width="size"
+    :height="size"
+    fill="currentColor"
+    fill-rule="evenodd"
+    aria-hidden="true"
+  >
+    <path d="M15.17 1.5h3.58c.42 0 .75.34.75.75v3.58c0 .42-.33.75-.75.75h-3.58a.75.75 0 01-.75-.75V2.25c0-.41.33-.75.75-.75zM1.5 12a10.5 10.5 0 1121 0 10.5 10.5 0 01-21 0zm10.5-5.75a5.75 5.75 0 100 11.5 5.75 5.75 0 000-11.5z" />
+  </svg>
+
+  <svg
     v-else-if="familyId === 'openrouter'"
     viewBox="0 0 24 24"
     :width="size"
