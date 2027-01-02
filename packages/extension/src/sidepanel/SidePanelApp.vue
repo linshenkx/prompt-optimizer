@@ -465,8 +465,20 @@ watch(
   { immediate: true },
 )
 
+const pendingSyncKeys = new Set<SidePanelSessionKey>()
+
+const flushPendingSyncKeys = () => {
+  if (!isReady.value || pendingSyncKeys.size === 0) return
+  const keys = Array.from(pendingSyncKeys)
+  pendingSyncKeys.clear()
+  for (const key of keys) {
+    void sessionManager.syncSubModeSessionFromOtherWindow(key, false)
+  }
+}
+
 watch(isReady, async (ready) => {
   if (!ready) return
+  flushPendingSyncKeys()
   if (queuedAction) {
     const next = queuedAction
     queuedAction = null
@@ -478,17 +490,15 @@ watch(isReady, async (ready) => {
 }, { immediate: true })
 
 onMounted(async () => {
-  onboardingDismissed.value = await readSidePanelOnboardingDismissed()
-  if (isChromeExtensionRuntime()) {
-    actionDefaultTarget.value = await readExtensionActionDefaultTarget()
-    stopTarget = subscribeExtensionActionDefaultTarget((target) => {
-      actionDefaultTarget.value = target
-    })
-  }
+  // Subscribe synchronously before awaiting storage reads so broadcasts arriving
+  // right after initial render are never missed.
   stopPending = subscribePendingExtensionActions((action) => enqueueOrApply(action))
   stopSync = subscribeCrossWindowSync((message) => {
     if (message.type === 'session-saved' && isSidePanelSessionKey(message.key)) {
-      if (!isReady.value) return
+      if (!isReady.value) {
+        pendingSyncKeys.add(message.key)
+        return
+      }
       void sessionManager.syncSubModeSessionFromOtherWindow(message.key, false)
     } else if (message.type === 'favorites-updated') {
       dispatchFavoriteUpdatedEvent(message.favoriteId || 'sync', { localOnly: true })
@@ -498,6 +508,13 @@ onMounted(async () => {
       void optimizeViewRef.value?.refreshTemplates()
     }
   })
+  onboardingDismissed.value = await readSidePanelOnboardingDismissed()
+  if (isChromeExtensionRuntime()) {
+    actionDefaultTarget.value = await readExtensionActionDefaultTarget()
+    stopTarget = subscribeExtensionActionDefaultTarget((target) => {
+      actionDefaultTarget.value = target
+    })
+  }
 })
 
 onBeforeUnmount(() => {

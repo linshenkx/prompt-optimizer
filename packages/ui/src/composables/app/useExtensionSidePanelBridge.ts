@@ -230,10 +230,25 @@ export function useExtensionSidePanelBridge(options: UseExtensionSidePanelBridge
     { immediate: true },
   )
 
+  const pendingSyncKeys = new Set<SubModeKey>()
+
+  const flushPendingSyncKeys = () => {
+    if (!options.isReady.value || pendingSyncKeys.size === 0) return
+    const keys = Array.from(pendingSyncKeys)
+    pendingSyncKeys.clear()
+    for (const key of keys) {
+      void options.sessionManager.syncSubModeSessionFromOtherWindow(
+        key,
+        options.isWorkspaceBusy(),
+      )
+    }
+  }
+
   watch(
     options.isReady,
     async (ready) => {
       if (!ready) return
+      flushPendingSyncKeys()
       if (queuedAction) {
         const next = queuedAction
         queuedAction = null
@@ -250,18 +265,16 @@ export function useExtensionSidePanelBridge(options: UseExtensionSidePanelBridge
 
   onMounted(async () => {
     isSidePanelSurface.value = isExtensionSidePanelSurface()
-    if (isChromeExtensionRuntime()) {
-      extensionActionTarget.value = await readExtensionActionDefaultTarget()
-      stopTargetChanges = subscribeExtensionActionDefaultTarget((target) => {
-        extensionActionTarget.value = target
-      })
-    }
+    // Subscribe synchronously before awaiting storage reads so early broadcasts are not dropped.
     stopPendingActions = subscribePendingExtensionActions((action) => {
       enqueueOrApplyAction(action)
     })
     stopCrossWindowSync = subscribeCrossWindowSync((message) => {
       if (message.type === 'session-saved') {
-        if (!options.isReady.value) return
+        if (!options.isReady.value) {
+          pendingSyncKeys.add(message.key)
+          return
+        }
         void options.sessionManager.syncSubModeSessionFromOtherWindow(
           message.key,
           options.isWorkspaceBusy(),
@@ -292,6 +305,12 @@ export function useExtensionSidePanelBridge(options: UseExtensionSidePanelBridge
         }
       }
     })
+    if (isChromeExtensionRuntime()) {
+      extensionActionTarget.value = await readExtensionActionDefaultTarget()
+      stopTargetChanges = subscribeExtensionActionDefaultTarget((target) => {
+        extensionActionTarget.value = target
+      })
+    }
   })
 
   onBeforeUnmount(() => {
