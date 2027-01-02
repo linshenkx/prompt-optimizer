@@ -1,28 +1,30 @@
 <template>
   <span v-if="isPromptGardenEnabled && !compact" class="workspace-garden-menu">
     <ThemedTooltip :label="t('common.promptGarden.title')" placement="top">
-      <NDropdown
-        trigger="click"
-        :options="gardenMenuOptions"
-        placement="bottom-end"
-        @select="handleGardenSelect"
-      >
-        <NButton
-          type="tertiary"
-          size="small"
-          ghost
-          round
-          class="workspace-garden-menu__trigger"
-          :disabled="disabled"
-          :data-testid="testId"
-          :aria-label="t('common.promptGarden.title')"
+      <span class="workspace-garden-menu__tooltip-trigger">
+        <NDropdown
+          trigger="click"
+          :options="gardenMenuOptions"
+          placement="bottom-end"
+          @select="handleGardenSelect"
         >
-          <template #icon>
-            <NIcon :size="16"><Plant2 /></NIcon>
-          </template>
-          {{ label || t('common.promptGarden.inspirationTrigger') }}
-        </NButton>
-      </NDropdown>
+          <NButton
+            type="tertiary"
+            size="small"
+            ghost
+            round
+            class="workspace-garden-menu__trigger"
+            :disabled="disabled"
+            :data-testid="testId"
+            :aria-label="t('common.promptGarden.title')"
+          >
+            <template #icon>
+              <NIcon :size="16"><Plant2 /></NIcon>
+            </template>
+            {{ label || t('common.promptGarden.inspirationTrigger') }}
+          </NButton>
+        </NDropdown>
+      </span>
     </ThemedTooltip>
 
     <PromptGardenImportDialog
@@ -67,7 +69,8 @@ const {
 </script>
 
 <style scoped>
-.workspace-garden-menu {
+.workspace-garden-menu,
+.workspace-garden-menu__tooltip-trigger {
   display: inline-flex;
   align-items: center;
 }
