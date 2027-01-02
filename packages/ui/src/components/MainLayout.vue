@@ -212,15 +212,7 @@ const openBrandWebsite = async () => {
 }
 
 /* Collapse labels only when the right-hand container is genuinely tight. */
-@container header-actions (max-width: 440px) {
-  .nav-header-enhanced .nav-actions:lang(en) .nav-config-action {
-    --nav-label-display: none;
-    --nav-icon-margin: 0px;
-    --nav-action-width: 32px;
-  }
-}
-
-@container header-actions (max-width: 365px) {
+@container header-actions (max-width: 470px) {
   .nav-header-enhanced .nav-actions .nav-config-action {
     --nav-label-display: none;
     --nav-icon-margin: 0px;
@@ -228,15 +220,23 @@ const openBrandWebsite = async () => {
   }
 }
 
-@container header-actions (max-width: 325px) {
+@container header-actions (max-width: 420px) {
   .nav-header-enhanced .nav-actions .modal-action-group .action-button {
     --nav-label-display: none;
     --nav-icon-margin: 0px;
     --nav-action-width: 30px;
   }
+
+  .nav-header-enhanced .nav-actions .header-tools-label {
+    display: none;
+  }
+
+  .nav-header-enhanced .nav-actions .header-tools-trigger .n-button__icon {
+    margin-right: 0;
+  }
 }
 
-@container header-actions (max-width: 270px) {
+@container header-actions (max-width: 315px) {
   .nav-header-enhanced .nav-actions .page-destination-group {
     --nav-label-display: none;
     --nav-icon-margin: 0px;

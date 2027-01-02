@@ -250,6 +250,20 @@ const handleConfirmClear = () => {
   white-space: nowrap;
 }
 
+@media (max-width: 1420px) {
+  .workspace-clear-button {
+    padding: 0 6px;
+  }
+
+  .workspace-clear-button__label {
+    display: none;
+  }
+
+  .workspace-clear-button :deep(.n-button__icon) {
+    margin-right: 0;
+  }
+}
+
 .workspace-utility-button,
 :deep(.workspace-utility-button) {
   color: var(--n-text-color-3);
