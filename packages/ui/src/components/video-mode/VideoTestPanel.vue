@@ -13,7 +13,7 @@
           <Teleport defer to="#compact-workspace-tools" :disabled="!compact"><slot name="utility" /></Teleport>
         </div>
       </NAlert>
-      <div v-else class="video-input-stack">
+      <template v-else>
         <TemporaryVariablesPanel
           :compact="compact"
           :manager="temporaryVariablePanelManager"
@@ -31,7 +31,7 @@
           </div>
           <NText v-if="notice" class="notice" depth="2">{{ notice }}</NText>
         </NCard>
-      </div>
+      </template>
     </template>
     <template v-if="!extension" #global-controls>
       <TestWorkspaceToolbar :count="visibleIds.length" :compact="compact" :embedded="compact" :can-use-four-columns="canUseFour"
@@ -536,7 +536,6 @@ const acknowledge = async (run: VideoRun) => {
 .extension-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-2); }
 .column-note, .column-picker { grid-column: 1 / -1; min-width: 0; }
 .column-var-override { grid-column: 1 / -1; min-width: 0; justify-self: start; }
-.video-input-stack { display: grid; gap: 8px; }
 .column-note { font-size: var(--ui-text-xs); font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
 .model-parameters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .parameters .n-text, .notice { font-size: 12px; }

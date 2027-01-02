@@ -38,15 +38,18 @@
   </section>
 </template>
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { provide, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import type { WorkspaceScrollHandle } from '../../types/workspacePresentation'
+import { TEST_VARIABLES_TOOLBAR_TARGET_KEY } from '../../composables/variable/testVariablesToolbarContext'
 const props = withDefaults(defineProps<{ compact: boolean; configExpanded: boolean; running?: boolean; hasResults?: boolean }>(), { running: false, hasResults: false })
 const emit = defineEmits<{
   'update:configExpanded': [value: boolean]
   scroll: [event: Event]
 }>()
+const variablesToolbarTarget = ref<HTMLElement | null>(null)
+provide(TEST_VARIABLES_TOOLBAR_TARGET_KEY, variablesToolbarTarget)
 // Keep editors mounted so drafts and selections survive folding.
 const layoutRoot = ref<HTMLElement>()
 const configRoot = ref<HTMLElement>()

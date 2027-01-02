@@ -151,7 +151,11 @@ const messages = {
       "deleteSuccess": "Variable {name} deleted",
       "clearSuccess": "All temporary variables cleared",
       "delete": "Delete this variable",
-      "fullscreenEdit": "Edit value in fullscreen"
+      "fullscreenEdit": "Edit value in fullscreen",
+      "countBadge": "Variables ({count})",
+      "pinnedBadge": "Variables ({count}) · Pinned",
+      "pin": "Pin",
+      "unpin": "Unpin"
     },
     "variableValueGeneration": {
       "generateButton": "Smart Fill Variable Values",

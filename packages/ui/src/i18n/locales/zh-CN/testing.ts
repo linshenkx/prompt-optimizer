@@ -151,7 +151,11 @@ const messages = {
       "deleteSuccess": "变量 {name} 已删除",
       "clearSuccess": "已清空所有临时变量",
       "delete": "删除此变量",
-      "fullscreenEdit": "全屏编辑变量值"
+      "fullscreenEdit": "全屏编辑变量值",
+      "countBadge": "变量 ({count})",
+      "pinnedBadge": "变量 ({count}) · 已钉住",
+      "pin": "钉住",
+      "unpin": "取消钉住"
     },
     "variableValueGeneration": {
       "generateButton": "智能填充变量值",
