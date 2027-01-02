@@ -1,7 +1,7 @@
 import OpenAI from 'openai'
 import { AbstractTextProviderAdapter } from './abstract-adapter'
 import { APIError } from '../errors'
-import { toModelMessage } from '../messages'
+import { toChatCompletionMessage } from '../messages'
 import { normalizeChatCompletionUsage, normalizeResponsesUsage } from '../usage'
 import { normalizeCustomRequestHeaders } from '../../../utils/custom-request-headers'
 import type {
@@ -421,7 +421,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
     const { timeout: _timeout, model: _model, messages: _messages, stream: _stream, ...parameters } = config.paramOverrides ?? {}
     return {
       model: config.modelMeta.id,
-      messages: messages.map(toModelMessage),
+      messages: messages.map(toChatCompletionMessage),
       stream: true as const,
       ...(this.shouldIncludeStreamUsage(config, parameters)
         ? { stream_options: { include_usage: true } }
@@ -1061,7 +1061,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
     const completionConfig: any = {
       model: config.modelMeta.id,
-      messages: messages.map(toModelMessage),
+      messages: messages.map(toChatCompletionMessage),
       ...restParams // 展开其他参数
     }
 
@@ -1613,7 +1613,7 @@ export class OpenAIAdapter extends AbstractTextProviderAdapter {
 
       const completionConfig: any = {
         model: config.modelMeta.id,
-        messages: messages.map(toModelMessage),
+        messages: messages.map(toChatCompletionMessage),
         tools: tools,
         tool_choice: 'auto',
         stream: true,

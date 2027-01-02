@@ -93,6 +93,8 @@ export type TextModelConfig = ModelTextModelConfig
  */
 export interface ToolCall {
   id: string;
+  /** Opaque Gemini metadata for replay on the original function-call part. */
+  geminiThoughtSignature?: string;
   type: 'function';
   function: {
     name: string;

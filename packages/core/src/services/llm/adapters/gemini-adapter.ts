@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai'
+import { formatGeminiMessages, toGeminiToolCalls } from './gemini-messages'
 import { AbstractTextProviderAdapter } from './abstract-adapter'
 import { normalizeGeminiUsage } from '../usage'
 import type {
@@ -21,7 +22,6 @@ type Content = any
 type GenerateContentConfig = any
 type FunctionDeclaration = any
 type Tool = any
-type FunctionCall = any
 
 interface ModelOverride {
   id: string
@@ -473,55 +473,6 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
     return [{ functionDeclarations }]
   }
 
-  /**
-   * 转换 Gemini 的 FunctionCall 为标准的 ToolCall 格式
-   *
-   * @param functionCalls Gemini 返回的函数调用数组
-   * @returns 标准格式的工具调用数组
-   */
-  private convertGeminiFunctionCallsToToolCalls(functionCalls: FunctionCall[]): ToolCall[] {
-    if (!functionCalls || functionCalls.length === 0) {
-      return []
-    }
-
-    return functionCalls.map((fc) => ({
-      id: fc.id || `call_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      type: 'function' as const,
-      function: {
-        name: fc.name || '',
-        arguments: JSON.stringify(fc.args || {})
-      }
-    }))
-  }
-
-  /**
-   * 格式化消息为新版 SDK 的 Content 格式
-   * 新版 SDK 使用标准的 Content[] 格式，不再需要区分 history 和 last message
-   *
-   * @param messages 消息数组
-   * @returns Content[] 格式的消息
-   */
-  private formatMessages(messages: Message[]): Content[] {
-    const formattedContents: Content[] = []
-
-    for (const msg of messages) {
-      if (msg.role === 'user') {
-        formattedContents.push({
-          role: 'user',
-          parts: [{ text: msg.content }]
-        })
-      } else if (msg.role === 'assistant') {
-        formattedContents.push({
-          role: 'model', // Gemini 使用 'model' 而非 'assistant'
-          parts: [{ text: msg.content }]
-        })
-      }
-      // 跳过 system 消息，它们会在 systemInstruction 中处理
-    }
-
-    return formattedContents
-  }
-
   // ===== 核心方法实现 =====
 
   /**
@@ -563,7 +514,7 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
       )
 
       // 格式化消息
-      const contents = this.formatMessages(conversationMessages)
+      const contents = formatGeminiMessages(conversationMessages)
 
       // 调用新版 API
       const response = await client.models.generateContent({
@@ -835,7 +786,7 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
       )
 
       // 格式化消息
-      const contents = this.formatMessages(conversationMessages)
+      const contents = formatGeminiMessages(conversationMessages)
 
       // 调用新版流式 API
       const responseStream = await client.models.generateContentStream({
@@ -915,7 +866,7 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
       }
 
       // 格式化消息
-      const contents = this.formatMessages(conversationMessages)
+      const contents = formatGeminiMessages(conversationMessages)
 
       // 调用新版流式 API
       const responseStream = await client.models.generateContentStream({
@@ -940,7 +891,9 @@ export class GeminiAdapter extends AbstractTextProviderAdapter {
 
         // 检查是否有函数调用
         if (chunk.functionCalls && chunk.functionCalls.length > 0) {
-          const convertedCalls = this.convertGeminiFunctionCallsToToolCalls(chunk.functionCalls)
+          const convertedCalls = toGeminiToolCalls(
+            chunk.functionCalls, chunk.candidates?.[0]?.content?.parts
+          )
           toolCalls.push(...convertedCalls)
 
           // 通知每个工具调用
