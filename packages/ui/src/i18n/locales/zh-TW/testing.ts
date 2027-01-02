@@ -46,7 +46,7 @@ const messages = {
       "actionAria": "覆寫 {column} 欄變數",
       "badgeAria": "{column} 欄已覆寫 {count} 個變數",
       "title": "{column} 欄變數覆寫",
-      "hint": "僅對目前欄生效，留空則自動繼承上方共用變數。",
+      "hint": "僅對目前欄生效，留空則繼承共用變數。",
       "reset": "恢復共用",
       "inherited": "繼承",
       "overridden": "已覆寫",
