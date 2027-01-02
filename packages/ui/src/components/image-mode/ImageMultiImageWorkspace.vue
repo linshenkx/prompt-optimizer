@@ -23,34 +23,14 @@
           >
             <NSpace class="input-panel-stack" vertical :size="16">
               <NFlex class="input-panel-heading" justify="space-between" align="center" :wrap="false">
-                <NText class="input-panel-title ui-panel-title" :depth="1">
-                  {{ t('imageWorkspace.input.originalPrompt') }}
-                </NText>
+                <NFlex align="center" :size="6" :wrap="false" style="min-width: 0;">
+                  <NText class="input-panel-title ui-panel-title" :depth="1">{{ t('imageWorkspace.input.originalPrompt') }}</NText>
+                  <SourceAssetBadge v-if="resolveSourceAssetRef(session.origin, session.assetBinding)" :source="resolveSourceAssetRef(session.origin, session.assetBinding)!" />
+                </NFlex>
                 <NFlex class="input-panel-heading-group" align="center" :size="8">
-                  <NButton
-                    quaternary
-                    size="small"
-                    :title="t('common.expand')"
-                    @click="openFullscreen"
-                  >
-                    <template #icon>
-                      <NIcon :size="16">
-                        <UiMaximize2 />
-                      </NIcon>
-                    </template>
-                  </NButton>
-                  <NButton
-                    quaternary
-                    size="small"
-                    :title="t('common.collapse')"
-                    @click="isInputPanelCollapsed = true"
-                  >
-                    <template #icon>
-                      <NIcon :size="16">
-                        <UiChevronUp />
-                      </NIcon>
-                    </template>
-                  </NButton>
+                  <WorkspaceGardenMenu :compact="isCompact" :disabled="optimizing || isIterating || isAnyVariantRunning" />
+                  <NButton quaternary size="small" :title="t('common.expand')" @click="openFullscreen"><template #icon><NIcon :size="16"><UiMaximize2 /></NIcon></template></NButton>
+                  <NButton quaternary size="small" :title="t('common.collapse')" @click="isInputPanelCollapsed = true"><template #icon><NIcon :size="16"><UiChevronUp /></NIcon></template></NButton>
                 </NFlex>
               </NFlex>
 
@@ -571,6 +551,8 @@ import ReferenceImagePicker, { type ReferenceImageItem } from '../media/Referenc
 import { VariableAwareInput } from '../variable-extraction'
 import TemporaryVariablesPanel from '../variable/TemporaryVariablesPanel.vue'
 import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
+import WorkspaceGardenMenu from '../common/WorkspaceGardenMenu.vue'
+import SourceAssetBadge from '../source/SourceAssetBadge.vue'
 import VariableValuePreviewDialog from '../variable/VariableValuePreviewDialog.vue'
 import TestPanelVersionSelect from '../TestPanelVersionSelect.vue'
 import ImageTokenUsage from './ImageTokenUsage.vue'

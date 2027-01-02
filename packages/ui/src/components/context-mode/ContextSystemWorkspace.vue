@@ -53,7 +53,10 @@
                             @optimize-message="handleOptimizeClick"
                             @variable-extracted="handleVariableExtracted"
                             @add-missing-variable="handleAddMissingVariable"
-                        />
+                        >
+                            <template #title-extra><SourceAssetBadge v-if="resolveSourceAssetRef(proMultiSession.origin, proMultiSession.assetBinding)" :source="resolveSourceAssetRef(proMultiSession.origin, proMultiSession.assetBinding)!" /></template>
+                            <template #header-actions><WorkspaceGardenMenu :compact="isCompact" :disabled="displayAdapter.displayedIsOptimizing.value || isIterating || isAnyVariantRunning" /></template>
+                        </ConversationManager>
                         <footer class="multi-optimize-controls">
                             <OptimizationControls :compact="isCompact">
                                 <template #model>
@@ -509,6 +512,8 @@ import {
 } from '../evaluation'
 import { buildCompareToolbarStatus } from '../evaluation/compare-ui'
 import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
+import WorkspaceGardenMenu from '../common/WorkspaceGardenMenu.vue'
+import SourceAssetBadge from '../source/SourceAssetBadge.vue'
 import { resolveSourceAssetRef } from '../../utils/source-asset'
 import { useConversationOptimization } from '../../composables/prompt/useConversationOptimization'
 import { usePromptDisplayAdapter } from '../../composables/prompt/usePromptDisplayAdapter'

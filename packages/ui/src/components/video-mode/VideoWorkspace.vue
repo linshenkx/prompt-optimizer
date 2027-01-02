@@ -35,6 +35,7 @@
                 @add-missing-variable="handleAddMissingVariable"
                 @submit="writePrompt()">
                 <template #header-actions>
+                  <WorkspaceGardenMenu v-if="!inputCollapsed" :compact="isCompact" :disabled="workspaceBusy" />
                   <VideoReverseAction v-if="!inputCollapsed" :disabled="workspaceBusy" :compact="isCompact" />
                 </template>
                 <template #header-extra>
@@ -109,6 +110,14 @@
                   @iterate="payload => writePrompt(payload)" @open-template-manager="openTemplates"
                   @open-preview="openPromptPreview"
                   @switch-version="selectVersion" @switch-to-v0="selectOriginal" @save-local-edit="saveLocalEdit" @save-favorite="favorite" />
+                <div v-if="state.optimizedPrompt.trim()" class="video-eval-strip">
+                  <NButton size="tiny" secondary :loading="evaluating" :disabled="!selectedTextModelKey || workspaceBusy" @click="evaluate">
+                    {{ t('video.evaluate') }}
+                  </NButton>
+                  <NButton v-if="currentEvaluation" size="tiny" quaternary @click="showEvaluation = true">
+                    {{ t('video.viewEvaluation') }}
+                  </NButton>
+                </div>
                 <NText v-if="imageListOnly" depth="2" class="video-note" role="status">{{ t('video.warning.imageListOnly') }}</NText>
               </div>
             </TestSourceLinkedCard>
@@ -120,7 +129,7 @@
           :edit-source="editTestSource" :input-pending="!!uploading" @scroll="rememberTestScroll">
           <template #utility>
             <WorkspaceUtilityMenu docked :compact="isCompact" test-id="video-workspace-utility-menu"
-              :disabled="workspaceBusy || !!session.activeRun" :actions="evaluationActions" @action="handleUtilityAction" @clear="clearWorkspace" />
+              :disabled="workspaceBusy || !!session.activeRun" @clear="clearWorkspace" />
           </template>
         </VideoTestPanel>
       </template>
@@ -163,6 +172,7 @@ import { useTemporaryVariables } from '../../composables/variable/useTemporaryVa
 import { useVariableAwareInputBridge } from '../../composables/variable/useVariableAwareInputBridge'
 import type { VariableManagerHooks } from '../../composables/prompt/useVariableManager'
 import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
+import WorkspaceGardenMenu from '../common/WorkspaceGardenMenu.vue'
 import WorkspaceRegionSwitch from '../common/WorkspaceRegionSwitch.vue'
 import OptimizeWorkspaceLayout from '../common/OptimizeWorkspaceLayout.vue'
 import TestSourcePreview from '../common/TestSourcePreview.vue'
@@ -256,14 +266,6 @@ const currentEvaluation = computed(() => {
   const { evaluation, optimizedPrompt } = state.value
   return evaluation?.prompt === optimizedPrompt ? evaluation : null
 })
-const evaluationActions = computed(() => state.value.optimizedPrompt.trim() ? [
-  { key: 'evaluate-prompt', label: t('video.evaluate'), disabled: !selectedTextModelKey.value },
-  ...(currentEvaluation.value ? [{ key: 'view-evaluation', label: t('video.viewEvaluation') }] : []),
-] : [])
-const handleUtilityAction = (key: string) => {
-  if (key === 'view-evaluation') showEvaluation.value = true
-  if (key === 'evaluate-prompt') void evaluate()
-}
 const uploading = ref<VideoReferenceRole>()
 const imageInputBusy = computed(() => !!uploading.value || session.optimizing || session.iterating)
 const thumbnails = ref<Record<string,string>>({})
@@ -545,6 +547,7 @@ defineExpose({ isUpdateBusy: () => workspaceBusy.value })
   .video-frame-grid :deep(.image-upload-card--empty) { min-height: 60px; }
 }
 .video-note { font-size: var(--ui-text-xs); }
+.video-eval-strip { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--ui-divider); }
 .video-editor-card { flex: 1; min-height: 200px; overflow: hidden; }
 .video-editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 </style>

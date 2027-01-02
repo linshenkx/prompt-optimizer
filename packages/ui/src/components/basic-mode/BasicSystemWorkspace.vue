@@ -88,21 +88,9 @@
                             />
                         </template>
 
-                        <!-- 标题栏折叠按钮 -->
-                        <template #header-extra>
-                            <NButton
-                                quaternary
-                                size="small"
-                                @click="isInputPanelCollapsed = true"
-                                :title="t('common.collapse')"
-                            >
-                                <template #icon>
-                                    <NIcon :size="16">
-                                        <UiChevronUp />
-                                    </NIcon>
-                                </template>
-                            </NButton>
-                        </template>
+                        <template #title-extra><SourceAssetBadge v-if="resolveSourceAssetRef(session.origin, session.assetBinding)" :source="resolveSourceAssetRef(session.origin, session.assetBinding)!" /></template>
+                        <template #header-actions><WorkspaceGardenMenu :compact="isCompact" :disabled="unwrappedLogicProps.isOptimizing || unwrappedLogicProps.isIterating || isAnyVariantRunning" /></template>
+                        <template #header-extra><NButton quaternary size="small" @click="isInputPanelCollapsed = true" :title="t('common.collapse')"><template #icon><NIcon :size="16"><UiChevronUp /></NIcon></template></NButton></template>
                     </InputPanelUI>
                 </CollapsibleSourceCard>
 
@@ -511,6 +499,8 @@ import { NButton, NCard, NIcon, NText } from 'naive-ui'
 import InputPanelUI from '../InputPanel.vue'
 import PromptPanelUI from '../PromptPanel.vue'
 import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
+import WorkspaceGardenMenu from '../common/WorkspaceGardenMenu.vue'
+import SourceAssetBadge from '../source/SourceAssetBadge.vue'
 import { resolveSourceAssetRef } from '../../utils/source-asset'
 import { beginOutputStream } from '../../utils/output-document'
 import { setOutputTokenUsage } from '../../utils/token-usage'

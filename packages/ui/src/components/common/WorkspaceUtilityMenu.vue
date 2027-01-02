@@ -1,63 +1,82 @@
 <template>
-  <div
-    class="workspace-utility-button-column"
-    :class="{ 'workspace-utility-button-column--docked': docked }"
-    :style="docked ? undefined : triggerStyle"
+  <Teleport
+    v-if="!compact"
+    defer
+    to="#desktop-workspace-tools"
+    :disabled="!canTeleportDesktop"
   >
+    <div class="workspace-utility-desktop-group">
+      <ThemedTooltip :label="t('common.clearContent')" placement="bottom">
+        <NButton
+          class="workspace-clear-button"
+          size="small"
+          quaternary
+          :disabled="disabled"
+          :data-testid="testId"
+          :aria-label="t('common.clearContent')"
+          title=""
+          @click="showClearConfirm = true"
+        >
+          <template #icon>
+            <NIcon :size="15">
+              <Eraser />
+            </NIcon>
+          </template>
+          <span class="workspace-clear-button__label">{{ t('common.clearShort') }}</span>
+        </NButton>
+      </ThemedTooltip>
+
+      <ThemedTooltip v-if="extraActions.length > 0" :label="t('common.workspaceTools')" placement="bottom">
+        <span class="workspace-utility-menu-trigger">
+          <NDropdown
+            trigger="click"
+            :options="extraActions"
+            placement="bottom-end"
+            @select="handleExtraSelect"
+          >
+            <NButton
+              class="workspace-utility-button"
+              size="small"
+              quaternary
+              circle
+              :disabled="disabled"
+              :aria-label="t('common.workspaceTools')"
+              title=""
+            >
+              <template #icon>
+                <NIcon :size="16">
+                  <DotsVertical />
+                </NIcon>
+              </template>
+            </NButton>
+          </NDropdown>
+        </span>
+      </ThemedTooltip>
+    </div>
+  </Teleport>
+
+  <div v-else class="workspace-utility-button-column workspace-utility-button-column--docked">
     <SourceAssetBadge
       v-if="source"
       :source="source"
       button-size="small"
-      button-variant="secondary"
+      button-variant="quaternary"
       button-class="workspace-utility-button"
     />
-
-    <ThemedTooltip
-      v-if="isPromptGardenEnabled && !compact"
-      :label="t('common.promptGarden.title')"
-      placement="left"
-    >
-      <span class="workspace-utility-menu-trigger">
-        <NDropdown
-          trigger="click"
-          :options="gardenMenuOptions"
-          placement="bottom-end"
-          @select="handleGardenSelect"
-        >
-          <NButton
-            class="workspace-utility-button workspace-utility-button--garden"
-            size="small"
-            secondary
-            circle
-            :disabled="disabled"
-            data-testid="workspace-prompt-garden-menu"
-            :aria-label="t('common.promptGarden.title')"
-            title=""
-          >
-            <template #icon>
-              <NIcon :size="16">
-                <Plant2 />
-              </NIcon>
-            </template>
-          </NButton>
-        </NDropdown>
-      </span>
-    </ThemedTooltip>
 
     <ThemedTooltip :label="t('common.workspaceTools')" placement="left">
       <span class="workspace-utility-menu-trigger">
         <NDropdown
           v-model:show="mobileMenuVisible"
           trigger="click"
-          :options="menuOptions"
+          :options="compactMenuOptions"
           placement="bottom-end"
-          @select="handleSelect"
+          @select="handleCompactSelect"
         >
           <NButton
             class="workspace-utility-button"
             size="small"
-            :secondary="!compact"
-            :quaternary="compact"
+            quaternary
             circle
             :disabled="disabled"
             :data-testid="testId"
@@ -99,6 +118,7 @@
   </NModal>
 
   <PromptGardenImportDialog
+    v-if="compact"
     v-model:show="showPromptGardenImport"
     :title="promptGardenImportDialogTitle"
     :hint="promptGardenImportDialogHint"
@@ -107,17 +127,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, inject, nextTick, onMounted, onUnmounted, ref, type CSSProperties } from 'vue'
-import { routerKey, type LocationQueryRaw } from 'vue-router'
+import { computed, h, onMounted, ref } from 'vue'
 import { NButton, NDropdown, NIcon, NModal, type DropdownOption } from 'naive-ui'
-import { Bookmark, ListX as ClearAll, EllipsisVertical as DotsVertical, ExternalLink, Sprout as Plant2, FileInput as FileImport } from '@lucide/vue'
+import { Eraser, EllipsisVertical as DotsVertical } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import { getEnvVar } from '@prompt-optimizer/core'
+import { usePromptGardenMenu } from '../../composables/common/usePromptGardenMenu'
 import SourceAssetBadge from '../source/SourceAssetBadge.vue'
 import PromptGardenImportDialog from './PromptGardenImportDialog.vue'
 import ThemedTooltip from './ThemedTooltip.vue'
-import { openExternalUrl } from '../../utils/open-external-url'
-import type { PromptGardenImportRequest } from '../../utils/prompt-garden-import'
 import type { SourceAssetRef } from '../../utils/source-asset'
 
 const props = withDefaults(defineProps<{
@@ -129,9 +146,11 @@ const props = withDefaults(defineProps<{
   actions?: DropdownOption[]
 }>(), {
   compact: false,
+  docked: true,
   disabled: false,
   testId: undefined,
   source: null,
+  actions: undefined,
 })
 
 const emit = defineEmits<{
@@ -140,70 +159,35 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const router = inject(routerKey, null)
 const showClearConfirm = ref(false)
 const mobileMenuVisible = ref(false)
-const showPromptGardenImport = ref(false)
-const promptGardenImportIntent = ref<'use' | 'favorite'>('use')
-const triggerStyle = ref<CSSProperties>({})
-let placementResizeObserver: ResizeObserver | null = null
+const canTeleportDesktop = ref(false)
 
-const isPromptGardenEnabled = computed(() => {
-  const value = getEnvVar('VITE_ENABLE_PROMPT_GARDEN_IMPORT').trim().toLowerCase()
-  return value === '1' || value === 'true'
-})
-
-const promptGardenBaseUrl = computed(() => {
-  return getEnvVar('VITE_PROMPT_GARDEN_BASE_URL').trim().replace(/\/$/, '')
-})
-
-const updateTriggerPlacement = () => {
-  if (typeof window === 'undefined') return
-
-  const wrapper = document.querySelector('.main-content-wrapper')
-  if (!(wrapper instanceof HTMLElement)) {
-    triggerStyle.value = {}
-    return
-  }
-
-  const rect = wrapper.getBoundingClientRect()
-  const viewportRightGap = Math.max(0, window.innerWidth - rect.right)
-  const buttonSize = 28
-  const right = Math.max(0, Math.round((viewportRightGap - buttonSize) / 2))
-
-  triggerStyle.value = {
-    top: `${Math.round(rect.top + 2)}px`,
-    right: `${right}px`,
-  }
-}
+const {
+  isPromptGardenEnabled,
+  gardenMenuOptions,
+  showPromptGardenImport,
+  promptGardenImportDialogTitle,
+  promptGardenImportDialogHint,
+  handleGardenSelect,
+  handleConfirmPromptGardenImport,
+} = usePromptGardenMenu()
 
 onMounted(() => {
-  if (props.docked) return
-  void nextTick(updateTriggerPlacement)
-  window.addEventListener('resize', updateTriggerPlacement)
-
-  const wrapper = document.querySelector('.main-content-wrapper')
-  if (typeof ResizeObserver !== 'undefined' && wrapper instanceof HTMLElement) {
-    placementResizeObserver = new ResizeObserver(updateTriggerPlacement)
-    placementResizeObserver.observe(wrapper)
-  }
+  canTeleportDesktop.value = typeof document !== 'undefined' && Boolean(document.querySelector('#desktop-workspace-tools'))
 })
 
-onUnmounted(() => {
-  window.removeEventListener('resize', updateTriggerPlacement)
-  placementResizeObserver?.disconnect()
-  placementResizeObserver = null
-})
+const extraActions = computed<DropdownOption[]>(() => props.actions ?? [])
 
-const menuOptions = computed<DropdownOption[]>(() => [
-  ...(props.compact && isPromptGardenEnabled.value
+const compactMenuOptions = computed<DropdownOption[]>(() => [
+  ...(isPromptGardenEnabled.value
     ? [...gardenMenuOptions.value, { type: 'divider' as const, key: 'garden-divider' }]
     : []),
-  ...(props.actions ?? []),
+  ...extraActions.value,
   {
     key: 'clear-content',
     label: t('common.clearContent'),
-    icon: () => h(NIcon, null, { default: () => h(ClearAll) }),
+    icon: () => h(NIcon, null, { default: () => h(Eraser) }),
     renderLabel: () => h(
       'span',
       { style: { color: 'var(--n-color-error)' } },
@@ -212,111 +196,38 @@ const menuOptions = computed<DropdownOption[]>(() => [
   },
 ])
 
-const gardenMenuOptions = computed<DropdownOption[]>(() => [
-  {
-    key: 'discover',
-    label: t('common.promptGarden.discover'),
-    icon: () => h(NIcon, null, { default: () => h(ExternalLink) }),
-  },
-  {
-    key: 'import-code',
-    label: t('common.promptGarden.importPrompt'),
-    icon: () => h(NIcon, null, { default: () => h(FileImport) }),
-  },
-  {
-    key: 'import-favorite',
-    label: t('common.promptGarden.importFavorite'),
-    icon: () => h(NIcon, null, { default: () => h(Bookmark) }),
-  },
-])
-
-const promptGardenImportDialogTitle = computed(() =>
-  promptGardenImportIntent.value === 'favorite'
-    ? t('common.promptGarden.importFavoriteTitle')
-    : t('common.promptGarden.importTitle'),
-)
-
-const promptGardenImportDialogHint = computed(() =>
-  promptGardenImportIntent.value === 'favorite'
-    ? t('common.promptGarden.importFavoriteHint')
-    : t('common.promptGarden.importHint'),
-)
-
-const handleSelect = (key: string) => {
-  if (key === 'clear-content') {
-    showClearConfirm.value = true
-  } else if (props.actions?.some(action => action.key === key)) {
+const handleExtraSelect = (key: string) => {
+  if (extraActions.value.some(action => action.key === key)) {
     emit('action', key)
-  } else if (props.compact) {
-    handleGardenSelect(key)
   }
 }
 
-const handleGardenSelect = (key: string) => {
-  if (key === 'discover') {
-    void openExternalUrl(promptGardenBaseUrl.value, { logPrefix: 'PromptGarden' })
-    return
-  }
-
-  if (key === 'import-code') {
-    promptGardenImportIntent.value = 'use'
-    showPromptGardenImport.value = true
-  }
-
-  if (key === 'import-favorite') {
-    promptGardenImportIntent.value = 'favorite'
-    showPromptGardenImport.value = true
+const handleCompactSelect = (key: string) => {
+  if (key === 'clear-content') {
+    showClearConfirm.value = true
+  } else if (extraActions.value.some(action => action.key === key)) {
+    emit('action', key)
+  } else {
+    handleGardenSelect(key)
   }
 }
 
 const handleConfirmClear = () => {
   emit('clear')
 }
-
-const handleConfirmPromptGardenImport = async (request: PromptGardenImportRequest) => {
-  if (!request.importCode || !router) return false
-
-  const currentRoute = router.currentRoute.value
-  const query: LocationQueryRaw = {
-    ...currentRoute.query,
-    importCode: request.importCode,
-  }
-
-  if (promptGardenImportIntent.value === 'favorite') {
-    query.saveToFavorites = 'confirm'
-    delete query.exampleId
-  } else {
-    delete query.saveToFavorites
-    if (request.exampleId) {
-      query.exampleId = request.exampleId
-    } else {
-      delete query.exampleId
-    }
-  }
-
-  if (request.subModeKey) {
-    query.subModeKey = request.subModeKey
-  } else {
-    delete query.subModeKey
-  }
-
-  await router.push({
-    path: currentRoute.path,
-    query,
-  })
-
-  showPromptGardenImport.value = false
-  return true
-}
 </script>
 
 <style scoped>
+.workspace-utility-desktop-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+}
+
 .workspace-utility-button-column {
   display: flex;
-  position: fixed;
-  z-index: 20;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
+  gap: var(--ui-space-1);
   align-items: center;
 }
 
@@ -324,10 +235,19 @@ const handleConfirmPromptGardenImport = async (request: PromptGardenImportReques
   display: inline-flex;
 }
 
-.workspace-utility-button-column--docked {
-  position: static;
-  flex-direction: row;
-  gap: var(--ui-space-1);
+.workspace-clear-button {
+  color: var(--ui-text-2);
+  font-size: var(--ui-text-xs);
+  padding: 0 8px;
+}
+
+.workspace-clear-button:hover:not(:disabled) {
+  color: var(--ui-error);
+  background: var(--ui-error-soft);
+}
+
+.workspace-clear-button__label {
+  white-space: nowrap;
 }
 
 .workspace-utility-button,
@@ -343,11 +263,6 @@ const handleConfirmPromptGardenImport = async (request: PromptGardenImportReques
   color: var(--n-primary-color);
   border-color: color-mix(in srgb, var(--n-primary-color) 24%, transparent);
   background: color-mix(in srgb, var(--n-primary-color) 8%, transparent);
-}
-
-.workspace-utility-button--garden,
-:deep(.workspace-utility-button--garden) {
-  color: color-mix(in srgb, var(--n-success-color) 82%, var(--n-text-color-3));
 }
 
 .workspace-clear-content-confirm {
@@ -372,5 +287,4 @@ const handleConfirmPromptGardenImport = async (request: PromptGardenImportReques
 .workspace-clear-content-confirm-row span {
   color: var(--n-text-color-2);
 }
-
 </style>

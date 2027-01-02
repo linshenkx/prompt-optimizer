@@ -34,12 +34,10 @@
                 <NSpace class="input-panel-stack" vertical :size="16">
                     <!-- 标题区域 -->
                     <NFlex class="input-panel-heading" justify="space-between" align="center" :wrap="false">
-                        <NText class="input-panel-title ui-panel-title"
-                            :depth="1"
-                            >{{
-                                t("imageWorkspace.input.originalPrompt")
-                            }}</NText
-                        >
+                        <NFlex align="center" :size="6" :wrap="false" style="min-width: 0;">
+                            <NText class="input-panel-title ui-panel-title" :depth="1">{{ t("imageWorkspace.input.originalPrompt") }}</NText>
+                            <SourceAssetBadge v-if="resolveSourceAssetRef(session.origin, session.assetBinding)" :source="resolveSourceAssetRef(session.origin, session.assetBinding)!" />
+                        </NFlex>
                         <NFlex class="input-panel-heading-group" align="center" :size="8">
                             <PromptGardenInspirationPopover
                                 mode="image-image2image"
@@ -618,6 +616,7 @@ import {
 import { useI18n } from "vue-i18n";
 import PromptPanelUI from "../PromptPanel.vue";
 import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
+import SourceAssetBadge from '../source/SourceAssetBadge.vue'
 import PromptGardenInspirationPopover from '../common/PromptGardenInspirationPopover.vue'
 import PromptGardenImportDialog from '../common/PromptGardenImportDialog.vue'
 import PromptPreviewPanel from "../PromptPreviewPanel.vue";

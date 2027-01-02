@@ -5,6 +5,7 @@
         <NFlex class="input-panel-heading" justify="space-between" align="center" :wrap="false" :size="8">
             <NFlex class="input-panel-heading-group" align="center" :wrap="false" :size="6">
                 <span class="input-panel-title ui-panel-title">{{ label }}</span>
+                <slot name="title-extra"></slot>
                 <!-- 🆕 帮助提示图标 -->
                 <NPopover
                     v-if="helpText"

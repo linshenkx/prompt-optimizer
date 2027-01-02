@@ -101,21 +101,9 @@
                         />
                     </template>
 
-                    <!-- 标题栏折叠按钮 -->
-                    <template #header-extra>
-                        <NButton
-                            quaternary
-                            size="small"
-                            @click="isInputPanelCollapsed = true"
-                            :title="t('common.collapse')"
-                        >
-                            <template #icon>
-                                <NIcon :size="16">
-                                    <UiChevronUp />
-                                </NIcon>
-                            </template>
-                        </NButton>
-                    </template>
+                    <template #title-extra><SourceAssetBadge v-if="resolveSourceAssetRef(proVariableSession.origin, proVariableSession.assetBinding)" :source="resolveSourceAssetRef(proVariableSession.origin, proVariableSession.assetBinding)!" /></template>
+                    <template #header-actions><WorkspaceGardenMenu :compact="isCompact" :disabled="contextUserOptimization.isOptimizing || contextUserOptimization.isIterating || isAnyVariantRunning" /></template>
+                    <template #header-extra><NButton quaternary size="small" @click="isInputPanelCollapsed = true" :title="t('common.collapse')"><template #icon><NIcon :size="16"><UiChevronUp /></NIcon></template></NButton></template>
                 </InputPanelUI>
             </CollapsibleSourceCard>
 
@@ -536,6 +524,8 @@ import {
 } from '../evaluation'
 import { buildCompareToolbarStatus } from '../evaluation/compare-ui'
 import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
+import WorkspaceGardenMenu from '../common/WorkspaceGardenMenu.vue'
+import SourceAssetBadge from '../source/SourceAssetBadge.vue'
 import { resolveSourceAssetRef } from '../../utils/source-asset'
 import {
     applyPatchOperationsToText,
