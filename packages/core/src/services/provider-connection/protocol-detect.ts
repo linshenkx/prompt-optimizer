@@ -130,6 +130,20 @@ export function applyCustomProtocolToConnection(
   return next
 }
 
+function extractAuthorityHost(authority: string): string {
+  if (authority.startsWith('[')) {
+    const end = authority.indexOf(']')
+    return end !== -1 ? authority.slice(0, end + 1) : authority
+  }
+  return authority.split(':')[0] ?? ''
+}
+
+function hasExplicitScheme(input: string): boolean {
+  // Match explicit URI schemes (ftp://..., ws://..., file:///..., mailto:..., javascript:...)
+  // without mistaking host:port (localhost:4000, relay.example.com:8443/v1) for a scheme.
+  return /^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?#]|$))/i.test(input)
+}
+
 function isLocalOrPrivateHost(hostname: string): boolean {
   const host = hostname.toLowerCase()
   if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
@@ -161,8 +175,9 @@ export function analyzeCustomBaseURL(rawInput: string): CustomEndpointAnalysis {
 
   let candidate = trimmed
   let schemeAdded = false
-  if (!/^https?:\/\//i.test(candidate)) {
-    const hostPart = candidate.split('/')[0]?.split(':')[0] ?? ''
+  if (!hasExplicitScheme(candidate)) {
+    const authority = candidate.split(/[/?#]/, 1)[0] ?? ''
+    const hostPart = extractAuthorityHost(authority)
     const scheme = isLocalOrPrivateHost(hostPart) ? 'http://' : 'https://'
     candidate = `${scheme}${candidate}`
     schemeAdded = true
