@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.20.0-beta.4] - 2027-01-02
+
+- EN: Fourth `v2.20.0` preview carrying the full six-feature multimodal upgrade (F0–F5: provider-centric multi-modal workbench, media handoff & video frame continuation, full-modality Arena with video columns and report exports, Chrome extension Side Panel with live sync, `VideoAdapterRegistry` + SiliconFlow/DashScope/Gemini/`fal.ai` expansion, and variableized visual recipe workflows), while fixing a Vue runtime directive warning in `WorkspaceGardenMenu.vue` so the full CI E2E gate passes cleanly. [Release notes](releases/v2.20.0-beta.4.en.md)
+- 中文：`v2.20.0` 第四个公开预览版，完整承载 F0–F5 六大核心多模态特性（按提供商统一多模态配置、跨工作区媒体接力与视频截帧续拍、含视频列的全模态 Arena 与报告导出、Chrome 扩展 Side Panel 与双窗口实时同步、`VideoAdapterRegistry` 与硅基/百炼/Gemini/`fal.ai` 视频扩展，以及变量化视觉配方与单列抽卡工作流），并修复 `WorkspaceGardenMenu.vue` 的 Vue 运行时指令告警以通过完整 CI E2E 发布门禁。[版本说明](releases/v2.20.0-beta.4.zh-CN.md)
+
 ## [2.20.0-beta.3] - 2027-01-02
 
 - EN: Third `v2.20.0` preview completing the full six-feature multimodal upgrade: adds pluggable `VideoAdapterRegistry`, zero-extra-key video generation on SiliconFlow (Wan), DashScope (Wan), and Google Gemini (Veo), Volcengine Ark text preset, Magpie/custom gateway image support, `fal.ai` unified image/video integration, and Arena video columns with report exports; brings video reference variableization/migration, unified image reference dialog, 2–4 column per-column variable overrides, toolbar variable drawer, and Visual Recipe PNG/HTML cards with sanitized Prompt Garden submission; and fixes a dual-window live-sync startup race. [Release notes](releases/v2.20.0-beta.3.en.md)
