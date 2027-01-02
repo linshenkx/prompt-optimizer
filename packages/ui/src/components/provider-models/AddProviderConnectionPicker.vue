@@ -251,6 +251,7 @@ const baseGroups = computed<Array<{ titleKey: string; subtitleKey?: string; item
   ]
   const aggregators: ProviderFamilyId[] = [
     'openrouter',
+    'fal',
     'siliconflow',
     'modelscope',
     'cloudflare',

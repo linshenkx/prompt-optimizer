@@ -1,11 +1,13 @@
 import type { IPreferenceService } from '../preference/types'
-import { ARK_VIDEO_BASE_URL, getVideoModelSpec, resolveVideoConfigModel, videoWireModel } from '../video-model/catalog'
+import { ARK_VIDEO_BASE_URL, resolveVideoConfigModel, videoWireModel } from '../video-model/catalog'
 import { DEFAULT_VIDEO_CONFIG_ID, VideoModelManager, normalizeVideoBaseURL, summarizeVideoModel, type VideoModelConfig, type VideoModelSummary } from '../video-model/manager'
+import type { IVideoAdapterRegistry } from './adapter'
 import { validateVideoImages } from './http'
-import { MiniMaxVideoAdapter } from './minimax'
 import { checkVideoInputCompatibility, inferVideoCapabilityMode, resolveVideoParams } from './params'
-import { ArkVideoAdapter } from './seedance'
-import type { VideoGenerationInput, VideoProviderId, VideoRunIdentity, VideoTaskResult } from './types'
+import { createVideoAdapterRegistry, VideoAdapterRegistry } from './registry'
+import type { VideoGenerationInput, VideoRunIdentity, VideoTaskResult } from './types'
+
+export { createVideoAdapterRegistry, VideoAdapterRegistry }
 
 export interface VideoService extends Pick<VideoModelManager, 'listModels' | 'getConfig' | 'saveConfig' | 'setEnabled' | 'removeConfig'> {
   model(configId?: string): Promise<VideoModelSummary>
@@ -16,25 +18,13 @@ export interface VideoService extends Pick<VideoModelManager, 'listModels' | 'ge
   cancel(id: string, configId?: string, baseURL?: string, identity?: VideoRunIdentity): Promise<void>
 }
 
-interface VideoAdapter {
-  testConnection(config: VideoModelConfig): Promise<void>
-  create(config: VideoModelConfig, input: VideoGenerationInput): Promise<string>
-  query(config: VideoModelConfig, id: string): Promise<VideoTaskResult>
-  cancel?(config: VideoModelConfig, id: string): Promise<void>
-}
-export class VideoAdapterRegistry {
-  private readonly adapters: Record<VideoProviderId, VideoAdapter>
-  constructor(send: typeof fetch) {
-    const ark = new ArkVideoAdapter(send)
-    const minimax = new MiniMaxVideoAdapter(send)
-    this.adapters = { ark, byteplus: ark, minimax, 'minimax-intl': minimax }
-  }
-  get(provider: VideoProviderId) { return this.adapters[provider] }
-}
-
-export function createVideoService(preferences: IPreferenceService, send: typeof fetch = fetch): VideoService {
+export function createVideoService(
+  preferences: IPreferenceService,
+  send: typeof fetch = fetch,
+  registryOverride?: IVideoAdapterRegistry,
+): VideoService {
   const manager = new VideoModelManager(preferences)
-  const registry = new VideoAdapterRegistry(send)
+  const registry = registryOverride ?? createVideoAdapterRegistry(send)
   const configForRun = async (configId?: string, expectedBaseURL?: string, identity?: Partial<VideoRunIdentity>) => {
     const saved = await manager.getConfig(configId ?? DEFAULT_VIDEO_CONFIG_ID)
     const pinnedURL = expectedBaseURL ?? (configId ? undefined : ARK_VIDEO_BASE_URL)
@@ -60,7 +50,7 @@ export function createVideoService(preferences: IPreferenceService, send: typeof
     },
     async testConnectionDraft(draft) {
       const baseURL = normalizeVideoBaseURL(draft.baseURL)
-      if (!getVideoModelSpec(draft.modelId, draft.providerId)) {
+      if (!registry.resolveModelSpec(draft.providerId, draft.modelId)) {
         throw new Error('video.error.config')
       }
       const normalized: VideoModelConfig = {
@@ -76,7 +66,8 @@ export function createVideoService(preferences: IPreferenceService, send: typeof
       submitSignal?.throwIfAborted()
       if (!config.enabled) throw new Error('video.error.configChanged')
       if (!input.prompt.trim()) throw new Error('video.error.request')
-      const spec = getVideoModelSpec(config.modelId, config.providerId)!
+      const spec = registry.resolveModelSpec(config.providerId, config.modelId)
+      if (!spec) throw new Error('video.error.config')
       const mode = input.capabilityMode ?? inferVideoCapabilityMode(input.references)
       const compatible = checkVideoInputCompatibility(spec, mode, input.references)
       if (!compatible.compatible) throw new Error(compatible.reasonKey)
@@ -91,7 +82,7 @@ export function createVideoService(preferences: IPreferenceService, send: typeof
     async cancel(id, configId, baseURL, identity) {
       const config = await configForRun(configId, baseURL, identity)
       const adapter = registry.get(config.providerId)
-      if (!adapter.cancel || !getVideoModelSpec(config.modelId, config.providerId)?.capabilities.supportsCancel) throw new Error('video.error.noCancel')
+      if (!adapter.cancel || !registry.resolveModelSpec(config.providerId, config.modelId)?.capabilities.supportsCancel) throw new Error('video.error.noCancel')
       await adapter.cancel(config, id)
     },
   }

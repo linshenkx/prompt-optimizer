@@ -164,6 +164,10 @@ const buildColumnMetricChips = (column: ArenaExportColumn): string[] => {
     const tokens = formatTokenSummary(column.tokenUsage)
     if (tokens !== '-') chips.push(`${tokens} tok`)
   }
+  if (column.kind === 'video' && column.video) {
+    if (column.video.specsSummary) chips.push(column.video.specsSummary)
+    if (column.video.costLabel) chips.push(column.video.costLabel)
+  }
   return chips
 }
 
@@ -247,6 +251,8 @@ interface MeasuredCard {
   bodyLines: string[]
   truncated: boolean
   images: HTMLImageElement[]
+  videoCover: HTMLImageElement | null
+  videoPlaceholder: boolean
   svgPreview: HTMLImageElement | null
   htmlArtifact: HtmlArtifactBox | null
   height: number
@@ -286,6 +292,14 @@ export const createArenaComparisonPng = async (
     ),
   )
 
+  const columnVideoCovers = await Promise.all(
+    data.columns.map(async (col) => {
+      const cover = col.kind === 'video' ? col.video?.coverImage : ''
+      if (!cover || !cover.startsWith('data:image/')) return null
+      return loadCanvasImage(cover)
+    }),
+  )
+
   const columnSvgPreviews = await Promise.all(
     data.columns.map(async (col) => {
       if (!col.htmlCandidate || !isSvgDocument(col.htmlCandidate)) return null
@@ -307,6 +321,8 @@ export const createArenaComparisonPng = async (
       : []
     const chips = buildColumnMetricChips(column)
     const images = columnImagesList[index] || []
+    const videoCover = columnVideoCovers[index] || null
+    const videoPlaceholder = Boolean(column.kind === 'video' && column.video && !videoCover && !column.errorText)
     const svgPreview = columnSvgPreviews[index] || null
     const isHtmlArtifact = Boolean(column.htmlCandidate && !svgPreview && !column.errorText)
     const htmlArtifact: HtmlArtifactBox | null = isHtmlArtifact
@@ -321,7 +337,7 @@ export const createArenaComparisonPng = async (
       ? `${labels.errorPrefix}: ${column.errorText}`
       : (svgPreview || htmlArtifact)
         ? extractProseOutsideCodeFence(column.resultText)
-        : (column.resultText || (column.images.length ? '' : labels.emptyOutput))
+        : (column.resultText || (column.images.length || videoCover || videoPlaceholder ? '' : labels.emptyOutput))
     ctx.font = `400 15px ${FONT_STACK}`
     const bodyMaxLines = svgPreview || htmlArtifact ? 8 : 18
     const bodyMeasured = rawBody ? wrapCanvasText(ctx, rawBody, cardInnerW, bodyMaxLines) : { lines: [], truncated: false }
@@ -331,6 +347,8 @@ export const createArenaComparisonPng = async (
     if (paramLines.length > 0) height += 6 + paramLines.length * 18
     if (chips.length > 0) height += 36
     height += 14
+    if (videoCover) height += 248 + 10
+    else if (videoPlaceholder) height += 120 + 10
     if (images.length > 0) height += images.length * 240 + (images.length - 1) * 10 + 10
     if (svgPreview) height += 248 + 10
     if (htmlArtifact) height += htmlArtifact.height + 10
@@ -346,6 +364,8 @@ export const createArenaComparisonPng = async (
       bodyLines: bodyMeasured.lines,
       truncated: bodyMeasured.truncated,
       images,
+      videoCover,
+      videoPlaceholder,
       svgPreview,
       htmlArtifact,
       height,
@@ -501,6 +521,54 @@ export const createArenaComparisonPng = async (
       ctx.lineTo(cx + cardWidth - cardPad, ty)
       ctx.stroke()
       ty += 14
+
+      if (card.videoCover) {
+        drawRoundedRect(ctx, cx + cardPad, ty, cardInnerW, 248, 8)
+        ctx.fillStyle = '#111622'
+        ctx.fill()
+        drawImageContain(ctx, card.videoCover, cx + cardPad + 4, ty + 4, cardInnerW - 8, 240)
+        const vBadge = labels.videoPreviewBadge || 'VIDEO'
+        ctx.font = `700 11px ${MONO_STACK}`
+        const vBadgeW = ctx.measureText(vBadge).width + 14
+        drawRoundedRect(ctx, cx + cardPad + 10, ty + 10, vBadgeW, 20, 10)
+        ctx.fillStyle = 'rgba(29, 35, 49, 0.78)'
+        ctx.fill()
+        ctx.fillStyle = '#ffffff'
+        ctx.fillText(vBadge, cx + cardPad + 17, ty + 24)
+        const playCx = cx + cardPad + cardInnerW / 2
+        const playCy = ty + 124
+        ctx.beginPath()
+        ctx.arc(playCx, playCy, 22, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(29, 35, 49, 0.68)'
+        ctx.fill()
+        ctx.beginPath()
+        ctx.moveTo(playCx - 6, playCy - 9)
+        ctx.lineTo(playCx + 10, playCy)
+        ctx.lineTo(playCx - 6, playCy + 9)
+        ctx.closePath()
+        ctx.fillStyle = '#ffffff'
+        ctx.fill()
+        ty += 258
+      } else if (card.videoPlaceholder) {
+        drawRoundedRect(ctx, cx + cardPad, ty, cardInnerW, 120, 8)
+        ctx.fillStyle = PALETTE.surfaceElevated
+        ctx.fill()
+        ctx.strokeStyle = PALETTE.border
+        ctx.stroke()
+        const vBadge = labels.videoPreviewBadge || 'VIDEO'
+        ctx.font = `700 12px ${MONO_STACK}`
+        ctx.fillStyle = PALETTE.primary
+        ctx.fillText(vBadge, cx + cardPad + 14, ty + 30)
+        ctx.font = `500 13px ${FONT_STACK}`
+        ctx.fillStyle = PALETTE.ink
+        ctx.fillText(card.column.video?.specsSummary || labels.statusSuccess, cx + cardPad + 14, ty + 58)
+        if (card.column.video?.costLabel) {
+          ctx.font = `500 12px ${MONO_STACK}`
+          ctx.fillStyle = PALETTE.muted
+          ctx.fillText(card.column.video.costLabel, cx + cardPad + 14, ty + 84)
+        }
+        ty += 130
+      }
 
       for (const image of card.images) {
         drawRoundedRect(ctx, cx + cardPad, ty, cardInnerW, 240, 8)

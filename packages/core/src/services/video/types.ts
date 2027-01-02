@@ -36,8 +36,24 @@ export interface VideoUsage {
   totalTokens?: number
   outputSeconds?: number
 }
-export const VIDEO_PROVIDER_IDS = ['ark', 'byteplus', 'minimax', 'minimax-intl'] as const
+export const VIDEO_PROVIDER_IDS = ['ark', 'byteplus', 'minimax', 'minimax-intl', 'siliconflow', 'dashscope', 'gemini', 'fal'] as const
 export type VideoProviderId = typeof VIDEO_PROVIDER_IDS[number]
+
+export interface VideoProviderSpec {
+  id: VideoProviderId
+  name: string
+  labelKey: string
+  defaultBaseURL: string
+  acceptedOfficialBaseURLs?: readonly string[]
+  currency: VideoCostEstimate['currency']
+  apiKeyUrl: string
+  envKeys: readonly string[]
+  defaultModelId: string
+  supportsDynamicModels: boolean
+  supportsCustomModels?: boolean
+  corsRestricted?: boolean
+}
+
 export interface VideoModelSpec {
   id: string
   providerId: VideoProviderId

@@ -5,6 +5,7 @@ import {
   type ArenaResult,
   type ArenaResultMetrics,
   type ArenaState,
+  type ArenaVideoOutput,
   type IImageStorageService,
   type ImageInputRef,
   type LLMTokenUsage,
@@ -42,6 +43,10 @@ const SAFE_PARAMETER_KEYS = [
   'aspectRatio',
   'imageSize',
   'quality',
+  'duration',
+  'resolution',
+  'ratio',
+  'audio',
 ] as const
 const MAX_BENCHMARK_IMAGES = 24
 const MAX_BENCHMARK_TEXT_LENGTH = 200_000
@@ -71,6 +76,9 @@ export interface ArenaExportLabels {
   htmlArtifactHint: string
   htmlArtifactLines: (count: number) => string
   svgPreviewBadge: string
+  videoPreviewBadge?: string
+  videoOpenLink?: string
+  videoExpiredNote?: string
   statusSuccess: string
   statusError: string
   statusCancelled: string
@@ -89,18 +97,28 @@ export interface ArenaExportLabels {
   modelLabel: (letter: string) => string
 }
 
+export interface ArenaExportVideoInfo {
+  coverImage: string
+  videoUrl: string
+  specsSummary: string
+  costLabel: string
+  status: string
+  expired: boolean
+}
+
 export interface ArenaExportColumn {
   id: string
   letter: string
   displayName: string
   providerName: string
-  kind: 'text' | 'image'
+  kind: 'text' | 'image' | 'video'
   parameterSummary: string
   status: 'idle' | ArenaResult['status']
   resultText: string
   reasoningText: string
   errorText: string
   images: string[]
+  video?: ArenaExportVideoInfo
   htmlCandidate: string
   metrics: ArenaResultMetrics | null
   tokenUsage: LLMTokenUsage | null
@@ -184,6 +202,24 @@ export const formatTokenSummary = (usage: LLMTokenUsage | null | undefined): str
   return '-'
 }
 
+export const formatVideoSpecsSummary = (video: ArenaVideoOutput | undefined): string => {
+  if (!video?.params) return ''
+  const parts: string[] = []
+  if (video.params.resolution !== undefined) parts.push(String(video.params.resolution))
+  if (video.params.ratio !== undefined) parts.push(String(video.params.ratio))
+  if (typeof video.params.duration === 'number') parts.push(`${video.params.duration}s`)
+  if (video.params.audio === true) parts.push('Audio')
+  return parts.join(' · ')
+}
+
+export const formatVideoCostSummary = (video: ArenaVideoOutput | undefined): string => {
+  const cost = video?.cost
+  if (!cost || !Number.isFinite(cost.amount)) return ''
+  const symbol = cost.currency === 'USD' ? '$' : '¥'
+  const rounded = cost.amount < 0.01 && cost.amount > 0 ? cost.amount.toFixed(4) : cost.amount.toFixed(2)
+  return `${cost.estimated ? '~' : ''}${symbol}${rounded}`
+}
+
 export const sanitizeParameterSummary = (
   effective?: ArenaEffectiveConfig,
   model?: ArenaContestant,
@@ -252,6 +288,21 @@ export const buildArenaExportData = async (
       const images = result?.images.length
         ? await resolveAssetDataUrls(result.images, imageStorageService)
         : []
+      let videoInfo: ArenaExportVideoInfo | undefined
+      if (model.kind === 'video' && result?.video) {
+        const coverImage = result.video.coverImage?.id
+          ? (await resolveAssetDataUrl(result.video.coverImage.id, imageStorageService)) || ''
+          : ''
+        const expired = Boolean(result.video.expiresAt && result.video.expiresAt <= Date.now())
+        videoInfo = {
+          coverImage,
+          videoUrl: result.video.videoUrl || '',
+          specsSummary: formatVideoSpecsSummary(result.video),
+          costLabel: formatVideoCostSummary(result.video),
+          status: result.video.status,
+          expired,
+        }
+      }
       const resultText = result?.output.result || ''
       const reasoningText = result?.output.reasoning || ''
       const tokenUsage = sanitizeTokenUsage(result?.output.tokenUsage)
@@ -284,6 +335,7 @@ export const buildArenaExportData = async (
         reasoningText,
         errorText: result?.error || '',
         images,
+        ...(videoInfo ? { video: videoInfo } : {}),
         htmlCandidate,
         metrics,
         tokenUsage,
@@ -434,10 +486,15 @@ export const buildArenaMarkdownSummary = (
     const ttft = col.metrics?.ttftMs !== null && col.metrics?.ttftMs !== undefined ? formatDurationMs(col.metrics.ttftMs) : '-'
     const duration = col.metrics?.totalDurationMs !== null && col.metrics?.totalDurationMs !== undefined ? formatDurationMs(col.metrics.totalDurationMs) : '-'
     const speed = col.metrics?.tokensPerSecond !== null && col.metrics?.tokensPerSecond !== undefined ? `${formatTokensPerSecond(col.metrics.tokensPerSecond)} tok/s` : '-'
-    const tokens = formatTokenSummary(col.tokenUsage)
+    const tokens = col.kind === 'video' && col.video?.costLabel
+      ? col.video.costLabel
+      : formatTokenSummary(col.tokenUsage)
+    const videoSummary = col.kind === 'video' && col.video
+      ? `[Video${col.video.specsSummary ? ` · ${col.video.specsSummary}` : ''}${col.video.costLabel ? ` · ${col.video.costLabel}` : ''}]`
+      : ''
     const rawExcerpt = col.errorText
       ? `${labels.errorPrefix}: ${col.errorText}`
-      : (col.resultText || (col.images.length ? `[${col.images.length} image(s)]` : '-'))
+      : (col.resultText || videoSummary || (col.images.length ? `[${col.images.length} image(s)]` : '-'))
     const excerpt = rawExcerpt.length > 100 ? `${rawExcerpt.slice(0, 100)}…` : rawExcerpt
     const cells = data.anonymous
       ? [

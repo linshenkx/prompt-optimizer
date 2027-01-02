@@ -17,7 +17,7 @@ import {
   type VideoModelConfig,
   type VideoModelSummary,
 } from '../video-model/manager'
-import { getVideoModelSpec } from '../video-model/catalog'
+import { resolveVideoModelSpec } from '../video-model/catalog'
 import {
   compileImageModelConfig,
   compileTextModelConfig,
@@ -538,7 +538,7 @@ export class ProviderBackedVideoModelManager {
 
   async saveConfig(value: VideoModelConfig, previous: VideoModelConfig | null): Promise<void> {
     const normalizedBaseURL = normalizeVideoBaseURL(value.baseURL)
-    if (!getVideoModelSpec(value.modelId, value.providerId)) {
+    if (!resolveVideoModelSpec(value.providerId, value.modelId)) {
       throw new Error('video.error.config')
     }
     const existing = (await this.currentConfigs()).find((item) => item.id === value.id) ?? null

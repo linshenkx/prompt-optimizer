@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { VIDEO_CREATE_SESSION_KEY } from '../../constants/storage-keys'
 import type { IImportExportable } from '../../interfaces/import-export'
-import { getEnvVar } from '../../utils/environment'
 import type { IPreferenceService } from '../preference/types'
 import type { VideoRun } from '../video/session'
 
-import { ARK_VIDEO_BASE_URL, getVideoModelSpec, isOfficialVideoBaseURL, MINIMAX_INTL_VIDEO_BASE_URL,
-  SEEDANCE_MODEL, VIDEO_PROVIDERS, videoWireModel } from './catalog'
+import { resolveVideoApiKeyWithSpec } from '../video/http'
+import { getDefaultVideoAdapterRegistry } from '../video/registry'
+import { ARK_VIDEO_BASE_URL, getVideoModelSpec, MINIMAX_INTL_VIDEO_BASE_URL,
+  resolveVideoModelSpec, SEEDANCE_MODEL, videoWireModel } from './catalog'
 import { VIDEO_PROVIDER_IDS } from '../video/types'
 
 export function legacyVideoModelId(wireModel: string) {
@@ -64,7 +65,7 @@ function parseConfig(value: unknown): VideoModelConfig {
   const providerId = result.data.providerId === 'minimax' && baseURL === MINIMAX_INTL_VIDEO_BASE_URL
     ? 'minimax-intl' : result.data.providerId
   const config = { ...result.data, providerId, baseURL }
-  if (!getVideoModelSpec(config.modelId, config.providerId)) throw new Error('video.error.config')
+  if (!resolveVideoModelSpec(config.providerId, config.modelId)) throw new Error('video.error.config')
   return config
 }
 
@@ -102,9 +103,8 @@ function sameTaskEndpoint(a: VideoModelConfig, b: VideoModelConfig) {
 }
 
 export function resolveVideoApiKey(config: VideoModelConfig): string {
-  if (config.apiKey) return config.apiKey
-  if (!isOfficialVideoBaseURL(config.providerId, config.baseURL)) return ''
-  return VIDEO_PROVIDERS[config.providerId].envKeys.map(getEnvVar).find(Boolean) ?? ''
+  const spec = getDefaultVideoAdapterRegistry().getProvider(config.providerId)
+  return resolveVideoApiKeyWithSpec(config, spec)
 }
 
 export function summarizeVideoModel(config: VideoModelConfig): VideoModelSummary {

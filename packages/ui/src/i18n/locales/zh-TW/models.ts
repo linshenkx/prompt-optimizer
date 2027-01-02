@@ -458,6 +458,7 @@ const messages = {
     "selector": {
       "textGeneration": "文字生成",
       "imageGeneration": "圖像生成",
+      "videoGeneration": "影片生成",
       "clear": "清除選擇",
       "useCustom": "使用「{model}」",
       "followDefault": "跟隨預設最佳化模型",

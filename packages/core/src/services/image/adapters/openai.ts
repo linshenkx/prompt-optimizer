@@ -83,12 +83,14 @@ export class OpenAIImageAdapter extends AbstractImageProviderAdapter {
   public async getModelsAsync(connectionConfig: Record<string, any>): Promise<ImageModel[]> {
     const baseURL = connectionConfig?.baseURL || this.getProvider().defaultBaseURL
     const url = `${this.normalizeBaseUrl(baseURL)}/models`
-    const apiKey = connectionConfig?.apiKey
+    const apiKey = typeof connectionConfig?.apiKey === 'string' ? connectionConfig.apiKey.trim() : ''
+    const customHeaders = this.extractCustomHeaders(connectionConfig)
 
     try {
       const response = await fetch(url, {
         method: 'GET',
         headers: {
+          ...customHeaders,
           'Content-Type': 'application/json',
           ...(apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {})
         }
@@ -231,7 +233,7 @@ export class OpenAIImageAdapter extends AbstractImageProviderAdapter {
       id,
       name,
       description,
-      providerId: 'openai',
+      providerId: this.getProvider().id,
       capabilities: knownModel?.capabilities ?? {
         inferred: true,
         text2image: true,
@@ -269,10 +271,14 @@ export class OpenAIImageAdapter extends AbstractImageProviderAdapter {
     }
     const payload = { ...merged, n: 1 }
 
+    const apiKey = typeof config.connectionConfig?.apiKey === 'string' ? config.connectionConfig.apiKey.trim() : ''
+    const customHeaders = this.extractCustomHeaders(config.connectionConfig)
+
     const response = await this.apiCall(config, '/images/generations', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${config.connectionConfig?.apiKey}`,
+        ...customHeaders,
+        ...(apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {}),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)
@@ -313,10 +319,14 @@ export class OpenAIImageAdapter extends AbstractImageProviderAdapter {
       formData.append(imageFieldName, imageBlob, `input-${index + 1}.${this.getFileExtension(mimeType)}`)
     })
 
+    const apiKey = typeof config.connectionConfig?.apiKey === 'string' ? config.connectionConfig.apiKey.trim() : ''
+    const customHeaders = this.extractCustomHeaders(config.connectionConfig)
+
     const response = await this.apiCall(config, '/images/edits', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${config.connectionConfig?.apiKey}`
+        ...customHeaders,
+        ...(apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {})
         // 不设置Content-Type，让浏览器自动设置multipart/form-data边界
       },
       body: formData
@@ -409,7 +419,7 @@ export class OpenAIImageAdapter extends AbstractImageProviderAdapter {
       images,
       text: response.data[0]?.revised_prompt, // GPT Image 可能提供修订后的提示词
       metadata: {
-        providerId: 'openai',
+        providerId: this.getProvider().id,
         modelId: config.modelId,
         configId: config.id,
         usage: response.usage
@@ -437,6 +447,18 @@ export class OpenAIImageAdapter extends AbstractImageProviderAdapter {
     } else {
       throw new ImageError(IMAGE_ERROR_CODES.BASE64_DECODING_NOT_SUPPORTED)
     }
+  }
+
+  protected extractCustomHeaders(connectionConfig?: Record<string, any>): Record<string, string> {
+    const raw = connectionConfig?.customHeaders
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+    const result: Record<string, string> = {}
+    for (const [key, value] of Object.entries(raw)) {
+      if (typeof value === 'string' && key.trim()) {
+        result[key] = value
+      }
+    }
+    return result
   }
 
   private async apiCall(config: ImageModelConfig, endpoint: string, options: any) {

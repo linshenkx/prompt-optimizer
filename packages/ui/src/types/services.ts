@@ -27,6 +27,7 @@ import type {
   ModalityProbeStatus,
   ModelModality,
   ProviderConnection,
+  VideoService,
 } from '@prompt-optimizer/core'
 
 export interface ConnectionProbeClient {
@@ -71,4 +72,6 @@ export interface AppServices {
   // Unified provider connection manager & draft probe service
   providerConnectionManager?: IProviderConnectionManager;
   connectionProbeService?: ConnectionProbeClient;
+  // Optional video service override (e.g., tests or injected desktop/web client)
+  videoService?: VideoService;
 }

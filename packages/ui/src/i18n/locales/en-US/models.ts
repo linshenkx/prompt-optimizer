@@ -458,6 +458,7 @@ const messages = {
     "selector": {
       "textGeneration": "Text generation",
       "imageGeneration": "Image generation",
+      "videoGeneration": "Video generation",
       "clear": "Clear selection",
       "useCustom": "Use \"{model}\"",
       "followDefault": "Follow default optimization model",

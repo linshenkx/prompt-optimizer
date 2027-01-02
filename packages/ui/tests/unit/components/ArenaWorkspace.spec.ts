@@ -20,7 +20,7 @@ vi.mock('../../../src/composables/variable/useTemporaryVariables', () => ({
 vi.mock('../../../src/components/arena-mode/useArenaModels', () => ({
   useArenaModels: () => ({
     textOptions: ref([]), selection: () => '', select: vi.fn(), compatible: () => true,
-    imageGroups: () => [], loadImages: async () => [],
+    imageGroups: () => [], videoGroups: () => [], loadImages: async () => [],
   }),
 }))
 vi.mock('vue-i18n', async importOriginal => ({
@@ -69,7 +69,7 @@ describe('Arena shared workspace presentation', () => {
     state.prompt = 'Local task'
     state.contestants.forEach(column => { column.configKey = 'local'; column.modelId = 'local-model' })
     current.store = reactive({
-      state, configurations: { image: [], text: [] }, saveError: '',
+      state, configurations: { image: [], text: [], video: [] }, saveError: '',
       get running() { return Object.values(state.results).some(result => result.status === 'running') },
       busy: (id: string) => state.results[id]?.status === 'running',
       cancellable: (id: string) => state.results[id]?.model.kind === 'text',

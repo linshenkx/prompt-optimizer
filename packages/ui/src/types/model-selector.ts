@@ -1,5 +1,5 @@
 /** Presentation data only: callers retain selection identity and persistence. */
-export type ModelSelectorKind = 'text' | 'image'
+export type ModelSelectorKind = 'text' | 'image' | 'video'
 
 export interface ModelSelectorChoice {
   value: string

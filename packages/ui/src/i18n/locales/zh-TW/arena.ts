@@ -16,6 +16,7 @@ export default {
     "saveFailed": "工作階段儲存失敗",
     "invalidSession": "競技場工作階段資料損壞，未覆蓋原資料。",
     "interrupted": "上次請求因頁面重新整理或關閉而中斷，請重新執行。",
+    "videoInterrupted": "影片輪詢因頁面重新整理或關閉而中斷，可點擊「查詢任務」繼續取得結果。",
     "missingImage": "圖片無法使用，請重新新增或執行。",
     "incomplete": "請填寫提示詞、連線設定和實際模型。",
     "unavailable": "模型設定或服務無法使用，請檢查設定。",
@@ -34,7 +35,10 @@ export default {
       "cached": "快取命中",
       "output": "輸出",
       "total": "總計",
-      "imageDurationLabel": "圖像生成耗時"
+      "imageDurationLabel": "圖像生成耗時",
+      "videoDurationLabel": "影片生成耗時",
+      "videoSpecsLabel": "影片規格",
+      "videoCostLabel": "影片費用"
     },
     "blind": {
       "toggle": "盲測模式",
@@ -94,6 +98,9 @@ export default {
         "htmlArtifactHint": "完整渲染與互動試玩請匯出 HTML 報告",
         "htmlArtifactLines": "{count} 行原始碼",
         "svgPreviewBadge": "SVG 向量渲染",
+        "videoPreviewBadge": "影片",
+        "videoOpenLink": "開啟影片",
+        "videoExpiredNote": "影片連結已過期（已保留封面幀）",
         "statusSuccess": "完成",
         "statusError": "失敗",
         "statusCancelled": "已取消",

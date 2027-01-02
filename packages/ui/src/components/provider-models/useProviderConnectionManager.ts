@@ -1,16 +1,16 @@
 import { computed, ref, type Ref } from 'vue'
 import {
-  VIDEO_PROVIDERS,
   applyCustomProtocolToConnection,
   detectCustomProtocolDraft,
   discoverLocalServices,
   fetchLocalServiceModels,
   getAdapterIdForFamily,
+  getDefaultVideoAdapterRegistry,
   getProviderFamilySpec,
-  getVideoModelSpec,
   listVideoModelPresets,
   resolveEffectiveEndpoint,
   resolveTextModelParameterDefinitions,
+  resolveVideoModelSpec,
   type ConnectionProbeResult,
   type CustomProtocolKind,
   type EnabledModelEntry,
@@ -23,6 +23,7 @@ import {
   type ProtocolDetectionResult,
   type ProviderConnection,
   type ProviderFamilyId,
+  type VideoProviderId,
 } from '@prompt-optimizer/core'
 import type { AppServices } from '../../types/services'
 import { isVideoExtension } from '../../stores/session/useVideoCreateSession'
@@ -186,7 +187,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
         // Dynamic-only provider
       }
     } else if (modality === 'video') {
-      const videoProvider = VIDEO_PROVIDERS[adapterId as keyof typeof VIDEO_PROVIDERS]
+      const videoProvider = getDefaultVideoAdapterRegistry().getProvider(adapterId)
       if (videoProvider) {
         defaultModelId = videoProvider.defaultModelId
         models.push({
@@ -237,7 +238,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
     for (const modality of spec.supportedModalities) {
       if (modality === 'video' && isExtension) continue
       if (
-        (familyId === 'openai-compatible' || familyId === 'local-gateway') &&
+        (familyId === 'openai-compatible' || familyId === 'local-gateway' || familyId === 'magpie') &&
         modality === 'image' &&
         options?.preferredModality !== 'image'
       ) {
@@ -532,7 +533,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
         // ignore
       }
     } else if (modality === 'video') {
-      const spec = getVideoModelSpec(entry.modelId, adapterId as keyof typeof VIDEO_PROVIDERS)
+      const spec = resolveVideoModelSpec(adapterId as VideoProviderId, entry.modelId)
       if (spec) {
         const caps = spec.capabilities
         if (caps.text2video) badges.push({ label: t('video.textMode'), type: 'default' })
@@ -566,7 +567,10 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
       }
     }
     if (modality === 'video') {
-      return listVideoModelPresets(adapterId as keyof typeof VIDEO_PROVIDERS).map((p) => ({ value: p.id, label: p.name }))
+      const videoRegistry = getDefaultVideoAdapterRegistry()
+      return videoRegistry.hasProvider(adapterId)
+        ? listVideoModelPresets(adapterId as VideoProviderId).map((p) => ({ value: p.id, label: p.name }))
+        : []
     }
     return []
   }
@@ -627,8 +631,23 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
           apiKey: endpoint.apiKey,
           baseURL: endpoint.baseURL,
           ...(endpoint.accountId ? { accountId: endpoint.accountId } : {}),
+          ...(endpoint.customHeaders ? { customHeaders: endpoint.customHeaders } : {}),
         })
         options = list.map((m) => ({ value: m.id, label: m.name || m.id }))
+      } else if (modality === 'video') {
+        const videoRegistry = getDefaultVideoAdapterRegistry()
+        if (videoRegistry.supportsDynamicModels(cap.adapterId)) {
+          const list = await videoRegistry.getDynamicModels(cap.adapterId, {
+            id: `draft_${cap.adapterId}`,
+            providerId: cap.adapterId as VideoProviderId,
+            name: snapshot.name,
+            modelId: cap.defaultModelId || cap.models[0]?.modelId || '',
+            baseURL: endpoint.baseURL,
+            apiKey: endpoint.apiKey,
+            enabled: true,
+          })
+          options = list.map((m) => ({ value: m.id, label: m.name || m.id }))
+        }
       }
 
       runtime.setFetchedModels(targetId, modality, options)

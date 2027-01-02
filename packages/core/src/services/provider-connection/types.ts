@@ -21,6 +21,7 @@ export const PROVIDER_FAMILY_IDS = [
   'dashscope',
   'siliconflow',
   'openrouter',
+  'fal',
   'cloudflare',
   'modelscope',
   'volcengine-ark',

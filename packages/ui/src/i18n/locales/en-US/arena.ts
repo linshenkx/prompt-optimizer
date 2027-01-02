@@ -16,6 +16,7 @@ export default {
     "saveFailed": "Could not save session",
     "invalidSession": "Invalid arena session; the stored data was not overwritten.",
     "interrupted": "The previous request was interrupted by a reload or close. Run it again.",
+    "videoInterrupted": "Polling was interrupted by a reload or close. Click Check task to resume tracking.",
     "missingImage": "Image unavailable. Add it or run again.",
     "incomplete": "Enter a prompt, connection configuration and actual model.",
     "unavailable": "Model configuration or service is unavailable. Check settings.",
@@ -34,7 +35,10 @@ export default {
       "cached": "Cached",
       "output": "Output",
       "total": "Total",
-      "imageDurationLabel": "Image generation time"
+      "imageDurationLabel": "Image generation time",
+      "videoDurationLabel": "Video generation time",
+      "videoSpecsLabel": "Video specs",
+      "videoCostLabel": "Video cost"
     },
     "blind": {
       "toggle": "Blind Mode",
@@ -94,6 +98,9 @@ export default {
         "htmlArtifactHint": "Export HTML report for live interactive preview",
         "htmlArtifactLines": "{count} lines of HTML",
         "svgPreviewBadge": "SVG Rendered",
+        "videoPreviewBadge": "VIDEO",
+        "videoOpenLink": "Open video",
+        "videoExpiredNote": "Video link expired (cover frame preserved)",
         "statusSuccess": "Done",
         "statusError": "Error",
         "statusCancelled": "Cancelled",

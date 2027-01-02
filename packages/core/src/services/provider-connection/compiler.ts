@@ -2,9 +2,9 @@ import { resolveTextModelMetadata } from '../model/metadata-resolver'
 import type { StoredTextModelConfig, TextModel, TextProvider } from '../model/types'
 import type { ITextAdapterRegistry } from '../llm/types'
 import type { IImageAdapterRegistry, ImageModel, ImageModelConfig, ImageProvider } from '../image/types'
-import { getVideoModelSpec, VIDEO_PROVIDERS } from '../video-model/catalog'
+import type { IVideoAdapterRegistry } from '../video/adapter'
+import { getDefaultVideoAdapterRegistry } from '../video/registry'
 import { normalizeVideoBaseURL, type VideoModelConfig } from '../video-model/manager'
-import type { VideoProviderId } from '../video/types'
 import {
   getAdapterIdForFamily,
   getProviderFamilySpec,
@@ -232,6 +232,9 @@ export function compileImageModelConfig(
   if (endpoint.accountId !== undefined) {
     connectionConfig.accountId = endpoint.accountId
   }
+  if (endpoint.customHeaders && Object.keys(endpoint.customHeaders).length > 0) {
+    connectionConfig.customHeaders = { ...endpoint.customHeaders }
+  }
 
   const activationState = entry.activationState?.userConfigured !== undefined
     ? { userConfigured: entry.activationState.userConfigured }
@@ -264,13 +267,15 @@ export function compileVideoModelConfig(
   connection: ProviderConnection,
   capability: ModalityCapability<'video'>,
   entry: EnabledModelEntry,
+  videoRegistry: IVideoAdapterRegistry = getDefaultVideoAdapterRegistry(),
 ): VideoModelConfig {
   const rawAdapterId = capability.adapterId || getAdapterIdForFamily(connection.familyId, connection.region, 'video') || 'ark'
-  const providerId = (rawAdapterId in VIDEO_PROVIDERS ? rawAdapterId : 'ark') as VideoProviderId
+  const providerSpec = videoRegistry.getProvider(rawAdapterId) ?? videoRegistry.getProvider('ark')!
+  const providerId = providerSpec.id
   const endpoint = resolveEffectiveEndpoint(connection, 'video')
-  const baseURL = normalizeVideoBaseURL(endpoint.baseURL || VIDEO_PROVIDERS[providerId].defaultBaseURL)
-  const spec = getVideoModelSpec(entry.modelId, providerId)
-  const modelId = spec ? entry.modelId : VIDEO_PROVIDERS[providerId].defaultModelId
+  const baseURL = normalizeVideoBaseURL(endpoint.baseURL || providerSpec.defaultBaseURL)
+  const spec = videoRegistry.resolveModelSpec(providerId, entry.modelId)
+  const modelId = spec ? entry.modelId : providerSpec.defaultModelId
 
   const resolvedName =
     entry.displayName && entry.displayName !== entry.modelId && entry.displayName !== spec?.name
@@ -280,7 +285,7 @@ export function compileVideoModelConfig(
   return {
     id: entry.legacyConfigId,
     providerId,
-    name: resolvedName.trim() || VIDEO_PROVIDERS[providerId].id,
+    name: resolvedName.trim() || providerSpec.id,
     modelId,
     ...(entry.customModel?.trim() ? { customModel: entry.customModel.trim() } : {}),
     baseURL,
@@ -299,6 +304,7 @@ export function compileStoreProjections(
   store: ProviderConnectionsStoreV1,
   textRegistry?: ITextAdapterRegistry,
   imageRegistry?: IImageAdapterRegistry,
+  videoRegistry?: IVideoAdapterRegistry,
 ): CompiledLegacyProjections {
   const textModels: Record<string, StoredTextModelConfig | null> = {}
   const imageModels: Record<string, ImageModelConfig | null> = {}
@@ -341,7 +347,7 @@ export function compileStoreProjections(
       for (const entry of connection.capabilities.video.models) {
         if (seenVideoIds.has(entry.legacyConfigId)) continue
         seenVideoIds.add(entry.legacyConfigId)
-        videoModels.push(compileVideoModelConfig(connection, connection.capabilities.video, entry))
+        videoModels.push(compileVideoModelConfig(connection, connection.capabilities.video, entry, videoRegistry))
       }
     }
   }

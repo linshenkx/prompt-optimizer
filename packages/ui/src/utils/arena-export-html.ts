@@ -38,6 +38,14 @@ const renderMetricChips = (column: ArenaExportColumn, labels: ArenaExportLabels)
       chips.push(`<span class="chip chip--token" title="${escapeHtml(breakdown)}">${escapeHtml(tokens)} tokens</span>`)
     }
   }
+  if (column.kind === 'video' && column.video) {
+    if (column.video.specsSummary) {
+      chips.push(`<span class="chip chip--metric">${escapeHtml(column.video.specsSummary)}</span>`)
+    }
+    if (column.video.costLabel) {
+      chips.push(`<span class="chip chip--token">${escapeHtml(column.video.costLabel)}</span>`)
+    }
+  }
   const statusMap: Record<ArenaExportColumn['status'], string> = {
     success: labels.statusSuccess,
     error: labels.statusError,
@@ -76,6 +84,36 @@ const renderColumnHtml = (
         .join('')}</div>`
     : ''
 
+  const videoBlock = column.kind === 'video' && column.video
+    ? (() => {
+        const badge = escapeHtml(labels.videoPreviewBadge || 'VIDEO')
+        if (column.video.videoUrl && !column.video.expired) {
+          const posterAttr = column.video.coverImage ? ` poster="${escapeHtml(column.video.coverImage)}"` : ''
+          return `<div class="col-video">
+            <video class="col-video-player" controls playsinline preload="metadata"${posterAttr} src="${escapeHtml(column.video.videoUrl)}"></video>
+            <div class="col-video-bar">
+              <span class="chip chip--metric">${badge}</span>
+              ${column.video.specsSummary ? `<span class="col-video-meta">${escapeHtml(column.video.specsSummary)}</span>` : ''}
+              <a class="col-video-link" href="${escapeHtml(column.video.videoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(labels.videoOpenLink || 'Open video')}</a>
+            </div>
+          </div>`
+        }
+        if (column.video.coverImage) {
+          return `<div class="col-video">
+            <img class="col-video-poster" src="${escapeHtml(column.video.coverImage)}" alt="${escapeHtml(column.displayName)}" data-zoom-src="${escapeHtml(column.video.coverImage)}" />
+            <div class="col-video-bar">
+              <span class="chip chip--metric">${badge}</span>
+              ${column.video.specsSummary ? `<span class="col-video-meta">${escapeHtml(column.video.specsSummary)}</span>` : ''}
+              ${column.video.expired ? `<span class="col-video-meta">${escapeHtml(labels.videoExpiredNote || 'Link expired')}</span>` : ''}
+            </div>
+          </div>`
+        }
+        return column.video.specsSummary
+          ? `<div class="col-video"><div class="col-video-bar"><span class="chip chip--metric">${badge}</span><span class="col-video-meta">${escapeHtml(column.video.specsSummary)}</span></div></div>`
+          : ''
+      })()
+    : ''
+
   const errorBlock = column.errorText
     ? `<div class="col-error" role="alert">${escapeHtml(labels.errorPrefix)}: ${escapeHtml(column.errorText)}</div>`
     : ''
@@ -99,7 +137,7 @@ const renderColumnHtml = (
           <button type="button" class="copy-btn copy-btn--floating" data-copy-button>${escapeHtml(labels.copyButton)}</button>
           <pre class="output-pre" data-copy-source>${escapeHtml(column.resultText)}</pre>
         </div>`
-      : (!column.images.length && !column.errorText
+      : (!column.images.length && !videoBlock && !column.errorText
           ? `<div class="empty">${escapeHtml(labels.emptyOutput)}</div>`
           : '')
 
@@ -118,6 +156,7 @@ const renderColumnHtml = (
     <div class="column-body">
       ${errorBlock}
       ${reasoningBlock}
+      ${videoBlock}
       ${imagesBlock}
       ${outputBlock}
     </div>
@@ -205,6 +244,13 @@ export const createArenaHtmlReport = (
     .reasoning-pre { padding: 0 12px 12px; color: var(--muted); max-height: 320px; overflow: auto; font-size: 12.5px; }
     .col-images { display: grid; gap: 10px; }
     .col-images img { width: 100%; max-height: 520px; object-fit: contain; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; cursor: zoom-in; }
+    .col-video { display: flex; flex-direction: column; gap: 8px; }
+    .col-video-player, .col-video-poster { width: 100%; max-height: 420px; border-radius: 8px; background: #000; object-fit: contain; border: 1px solid var(--border); }
+    .col-video-poster { cursor: zoom-in; }
+    .col-video-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .col-video-meta { font-family: var(--mono); font-size: 11.5px; }
+    .col-video-link { margin-left: auto; color: var(--primary); text-decoration: none; font-weight: 600; }
+    .col-video-link:hover { text-decoration: underline; }
     .col-error { padding: 10px 12px; border-radius: 8px; border: 1px solid #fecdca; background: var(--error-bg); color: var(--error); font-size: 13px; }
     .copyable-block { position: relative; }
     .copy-btn { border: 1px solid rgba(84,91,184,.24); background: var(--primary-soft); color: var(--primary); font: inherit; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 6px; cursor: pointer; }

@@ -278,8 +278,9 @@ describe('ProviderConnectionsWorkbench', () => {
     await wrapper.find('[data-testid="fetch-models-text"]').trigger('click')
     await flushPromises()
 
-    // Single-modality Magpie hides redundant per-modality endpoint override
-    expect(wrapper.find('[data-testid="toggle-override-text"]').exists()).toBe(false)
+    // Magpie supports optional image modality alongside text, exposing modality tabs & per-modality override
+    expect(wrapper.find('[data-testid="modality-tab-image"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="toggle-override-text"]').exists()).toBe(true)
 
     // Count badge appears and NSelect receives valid non-blank options
     expect(wrapper.find('[data-testid="fetch-models-text"]').text()).toContain('(2)')
