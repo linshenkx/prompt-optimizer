@@ -27,6 +27,7 @@ export interface CustomRequestHeaderValidationResult {
 }
 
 const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+const INVALID_HEADER_VALUE_PATTERN = /[\r\n\0]/
 
 const FORBIDDEN_CUSTOM_REQUEST_HEADERS = new Set([
   'authorization',
@@ -56,6 +57,10 @@ const FORBIDDEN_CUSTOM_REQUEST_HEADER_PREFIXES = [
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isHeaderValuePrimitive(value: unknown): value is string | number | boolean {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
 }
 
 function isForbiddenHeaderName(name: string): boolean {
@@ -94,9 +99,9 @@ export function validateCustomRequestHeaders(
   const errors: CustomRequestHeaderValidationError[] = []
 
   for (const { key, value } of toHeaderEntries(input)) {
-    const stringValue = typeof value === 'string' ? value.trim() : value
-    const isCompletelyBlank = !key && (stringValue === undefined || stringValue === null || stringValue === '')
-    if (isCompletelyBlank) {
+    const isBlankValue =
+      value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+    if (!key && isBlankValue) {
       continue
     }
 
@@ -110,13 +115,24 @@ export function validateCustomRequestHeaders(
       continue
     }
 
-    if (value === undefined || value === null || String(value).trim() === '') {
+    if (value === undefined || value === null) {
       errors.push({ key, reason: 'missing-value' })
       continue
     }
 
-    if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+    if (!isHeaderValuePrimitive(value)) {
       errors.push({ key, reason: 'invalid-value' })
+      continue
+    }
+
+    const rawValue = String(value)
+    if (INVALID_HEADER_VALUE_PATTERN.test(rawValue)) {
+      errors.push({ key, reason: 'invalid-value' })
+      continue
+    }
+
+    if (rawValue.trim() === '') {
+      errors.push({ key, reason: 'missing-value' })
     }
   }
 
@@ -130,18 +146,37 @@ export function normalizeCustomRequestHeaders(
   input: CustomRequestHeaderInput
 ): CustomRequestHeaders | undefined {
   const headers: CustomRequestHeaders = {}
+  const seenKeys = new Map<string, string>()
 
   for (const { key, value } of toHeaderEntries(input)) {
-    const stringValue = value === undefined || value === null ? '' : String(value).trim()
-
-    if (!key && !stringValue) {
+    if (!key && (value === undefined || value === null || (typeof value === 'string' && value.trim() === ''))) {
       continue
     }
 
-    if (!key || !HEADER_NAME_PATTERN.test(key) || isForbiddenHeaderName(key) || !stringValue) {
+    if (!key || !HEADER_NAME_PATTERN.test(key) || isForbiddenHeaderName(key)) {
       continue
     }
 
+    if (!isHeaderValuePrimitive(value)) {
+      continue
+    }
+
+    const rawValue = String(value)
+    if (INVALID_HEADER_VALUE_PATTERN.test(rawValue)) {
+      continue
+    }
+
+    const stringValue = rawValue.trim()
+    if (!stringValue) {
+      continue
+    }
+
+    const lowerKey = key.toLowerCase()
+    const existingKey = seenKeys.get(lowerKey)
+    if (existingKey && existingKey !== key) {
+      delete headers[existingKey]
+    }
+    seenKeys.set(lowerKey, key)
     headers[key] = stringValue
   }
 
