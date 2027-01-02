@@ -23,7 +23,7 @@
    - 配置项目（**注意**：此处虽然可以设置根目录，但对多模块项目无效，仍需后续手动修复）
    - 点击"Deploy"开始部署
 
-   ![导入项目到Vercel](../images/vercel/import.png)
+   ![导入项目到Vercel](../../../images/vercel/import.png)
 
 3. **确认根目录设置（建议）**
    - 通过导入部署时，建议确认 Vercel 项目根目录保持为仓库根目录
@@ -37,7 +37,7 @@
    
    d. 点击"Save"保存设置
    
-   ![清空根目录设置](../images/vercel/setting.png)
+   ![清空根目录设置](../../../images/vercel/setting.png)
 
 4. **配置环境变量（可选）**
    - 部署完成后，进入项目设置
@@ -55,7 +55,7 @@
    - 在最新的部署记录右侧，点击"..."按钮
    - 选择"Redeploy"选项触发重新部署
    
-   ![重新部署项目](../images/vercel/redeploy.png)
+   ![重新部署项目](../../../images/vercel/redeploy.png)
 
 6. **同步上游更新**
    - 在GitHub上打开你fork的项目

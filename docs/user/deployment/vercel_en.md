@@ -23,7 +23,7 @@ This method allows you to track project updates, making it easier to sync the la
    - Configure the project (**Note**: Although you can set the root directory here, it is ineffective for multi-module projects and will still require manual fixing later)
    - Click "Deploy" to start deployment
 
-   ![Import project to Vercel](../images/vercel/import.png)
+   ![Import project to Vercel](../../../images/vercel/import.png)
 
 3. **Check the root directory setting (Recommended)**
    - When deploying through import, make sure the Vercel project root remains the repository root
@@ -37,7 +37,7 @@ This method allows you to track project updates, making it easier to sync the la
    
    d. Click "Save" to save the settings
    
-   ![Clear root directory setting](../images/vercel/setting.png)
+   ![Clear root directory setting](../../../images/vercel/setting.png)
 
 4. **Configure environment variables (Optional)**
    - After deployment is complete, go to project settings
@@ -55,7 +55,7 @@ This method allows you to track project updates, making it easier to sync the la
    - On the right side of the latest deployment record, click the "..." button
    - Select the "Redeploy" option to trigger redeployment
    
-   ![Redeploy the project](../images/vercel/redeploy.png)
+   ![Redeploy the project](../../../images/vercel/redeploy.png)
 
 6. **Sync upstream updates**
    - Open your forked project on GitHub
