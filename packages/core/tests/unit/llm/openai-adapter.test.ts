@@ -1109,6 +1109,68 @@ describe('OpenAIAdapter', () => {
     // 删除"should call onError with preserved stack" - 这是过度测试错误堆栈保留的内部实现细节
   });
 
+  describe('reasoning fields', () => {
+    // Ollama, OpenRouter and vLLM send "reasoning"; DeepSeek and SiliconFlow send "reasoning_content".
+    const cases = [
+      { name: 'reasoning', fields: { reasoning: 'Thinking' } },
+      { name: 'reasoning_content', fields: { reasoning_content: 'Thinking' } },
+      { name: 'both fields', fields: { reasoning: 'Thinking', reasoning_content: 'Thinking' } }
+    ];
+    const createChunks = (fields: Record<string, string>) => [
+      { choices: [{ index: 0, delta: { role: 'assistant', content: '', ...fields } }] },
+      { choices: [{ index: 0, delta: { content: 'Answer' } }] },
+      { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }
+    ];
+    const createStream = (fields: Record<string, string>) => ({
+      async *[Symbol.asyncIterator]() {
+        yield* createChunks(fields);
+      }
+    });
+
+    describe.each(cases)('$name', ({ fields }) => {
+      it.each(['chat', 'tools', 'image'])('should stream reasoning (%s)', async (mode) => {
+        mockOpenAIInstance.chat.completions.create.mockResolvedValue(createStream(fields));
+        const callbacks = {
+          onToken: vi.fn(),
+          onReasoningToken: vi.fn(),
+          onComplete: vi.fn(),
+          onError: vi.fn()
+        };
+
+        if (mode === 'image') {
+          await adapter.sendImageUnderstandingStream(
+            { userPrompt: 'hi', images: [{ b64: 'aGk=', mimeType: 'image/png' }] },
+            mockConfig,
+            callbacks
+          );
+        } else if (mode === 'tools') {
+          await adapter.sendMessageStreamWithTools(mockMessages, mockConfig, [], callbacks);
+        } else {
+          await adapter.sendMessageStream(mockMessages, mockConfig, callbacks);
+        }
+
+        expect(callbacks.onReasoningToken.mock.calls).toEqual([['Thinking']]);
+        expect(callbacks.onToken.mock.calls).toEqual([['Answer']]);
+        expect(callbacks.onComplete).toHaveBeenCalledWith(
+          expect.objectContaining({ content: 'Answer', reasoning: 'Thinking' })
+        );
+      });
+
+      it.each([
+        ['a message', () => ({ choices: [{ message: { content: 'Answer', ...fields }, finish_reason: 'stop' }] })],
+        ['a forced stream', () => createStream(fields)],
+        ['raw SSE text', () => createChunks(fields).map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('')],
+        ['raw JSON text', () => JSON.stringify({ choices: [{ message: { content: 'Answer', ...fields } }] })]
+      ])('should return reasoning from %s', async (_name, createResponse) => {
+        mockOpenAIInstance.chat.completions.create.mockResolvedValue(createResponse());
+
+        const response = await adapter.sendMessage(mockMessages, mockConfig);
+
+        expect(response).toMatchObject({ content: 'Answer', reasoning: 'Thinking' });
+      });
+    });
+  });
+
   describe('image understanding request styles', () => {
     it('should send Chat Completions image_url payloads for non-streaming requests', async () => {
       mockOpenAIInstance.chat.completions.create.mockResolvedValue({
