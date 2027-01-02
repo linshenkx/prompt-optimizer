@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.20.0-beta.5] - 2027-01-02
+
+- EN: Fifth `v2.20.0` release-candidate preview carrying the complete F0–F5 multimodal studio stack with Windows 1280px integrated-titlebar header overlap fix, override badge & Default Models i18n polish, zero-warning lint, cross-window hydration sync race fix, and seven community fixes: Gemini parallel tool-call history replay (#433), Ollama/OpenRouter `reasoning` extraction (#434), multi-message tool history preservation (#435), concurrent `VariableManager` write safety (#436), Vercel doc screenshot links (#437), single-pass evaluation HTML entity unescaping (#438), and custom request header validation/normalization hardening (#439). [Release notes](releases/v2.20.0-beta.5.en.md)
+- 中文：`v2.20.0` 第五个公开预览版（正式版前候选），在完整搭载 F0–F5 多模态工作台基础上，新增 Windows 桌面端 1280px 顶栏防重叠修复、单列覆写徽章与三语「默认模型」打磨、全仓零 warning 清理、跨窗口初始化同步竞态根治，并集中合入 7 项社区修复：Gemini 并行工具调用历史回放（#433）、Ollama/OpenRouter 思考内容提取（#434）、多消息工具历史保留（#435）、多窗口变量并发写入防覆盖（#436）、Vercel 文档截图断链修复（#437）、评估补丁单遍实体反转义（#438）与自定义请求头安全加固（#439）。[版本说明](releases/v2.20.0-beta.5.zh-CN.md)
+
 ## [2.20.0-beta.4] - 2027-01-02
 
 - EN: Fourth `v2.20.0` preview carrying the full six-feature multimodal upgrade (F0–F5: provider-centric multi-modal workbench, media handoff & video frame continuation, full-modality Arena with video columns and report exports, Chrome extension Side Panel with live sync, `VideoAdapterRegistry` + SiliconFlow/DashScope/Gemini/`fal.ai` expansion, and variableized visual recipe workflows), while fixing a Vue runtime directive warning in `WorkspaceGardenMenu.vue` so the full CI E2E gate passes cleanly. [Release notes](releases/v2.20.0-beta.4.en.md)
