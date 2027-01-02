@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.20.0] - 2027-01-02
+
+- EN: Major multimodal creation, Arena, and visual recipe studio release: introduces the provider-centric multi-modal model workbench with lossless legacy migration, cross-workspace media handoff & video frame shot continuation, full-modality Arena (Text + Image + Video) with telemetry, Blind Mode, and PNG/HTML/Markdown report export + PNG replay import, native Chrome Extension Side Panel with context menus and live dual-window sync, pluggable `VideoAdapterRegistry` lighting up SiliconFlow (Wan), DashScope (Wan), Gemini (Veo), and `fal.ai` plus Volcengine Ark text & gateway image support, variableized visual recipe workflows with 2–4 column per-column variable overrides, toolbar variable drawer, and Visual Recipe cards, alongside Windows 1280px desktop header polish and community fixes (#433–#439). [Release notes](releases/v2.20.0.en.md)
+- 中文：年度多模态创作、全模态竞技场与视觉配方工作台大版本：推出按提供商统一多模态模型配置与旧配置无损归并、跨工作区媒体接力与视频截帧续拍、含遥测/盲测/报告导出与考题图复现的文本+图像+视频全模态 Arena、零 Host 权限的 Chrome 扩展原生 Side Panel 与双窗口实时同步、可插拔 `VideoAdapterRegistry` 零新增 Key 点亮硅基/百炼/Gemini Veo 并接入 `fal.ai` 与火山方舟文本/网关生图、视频与图像参考复刻变量化、2–4 列单列变量覆写抽卡、工具栏变量抽屉与 Visual Recipe 配方卡，并包含 Windows 桌面端 1280px 顶栏优化与 7 项社区修复（#433–#439）。[版本说明](releases/v2.20.0.zh-CN.md)
+
 ## [2.20.0-beta.5] - 2027-01-02
 
 - EN: Fifth `v2.20.0` release-candidate preview carrying the complete F0–F5 multimodal studio stack with Windows 1280px integrated-titlebar header overlap fix, override badge & Default Models i18n polish, zero-warning lint, cross-window hydration sync race fix, and seven community fixes: Gemini parallel tool-call history replay (#433), Ollama/OpenRouter `reasoning` extraction (#434), multi-message tool history preservation (#435), concurrent `VariableManager` write safety (#436), Vercel doc screenshot links (#437), single-pass evaluation HTML entity unescaping (#438), and custom request header validation/normalization hardening (#439). [Release notes](releases/v2.20.0-beta.5.en.md)
