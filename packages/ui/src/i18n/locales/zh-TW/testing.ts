@@ -41,6 +41,18 @@ const messages = {
       "evaluationLabel": "測試圖片"
     },
     "model": "測試模型",
+    "columnOverrides": {
+      "action": "單欄覆寫",
+      "actionAria": "覆寫 {column} 欄變數",
+      "badgeAria": "{column} 欄已覆寫 {count} 個變數",
+      "title": "{column} 欄變數覆寫",
+      "hint": "僅對目前欄生效，留空則繼承共用變數。",
+      "reset": "恢復共用",
+      "inherited": "繼承",
+      "overridden": "已覆寫",
+      "inheritPlaceholder": "繼承：{value}",
+      "emptyPlaceholder": "輸入本欄專用值"
+    },
     "startTest": "測試",
     "startCompare": "測試",
     "testing": "測試中...",
@@ -139,7 +151,11 @@ const messages = {
       "deleteSuccess": "變數 {name} 已刪除",
       "clearSuccess": "已清空所有臨時變數",
       "delete": "刪除此變數",
-      "fullscreenEdit": "全螢幕編輯變數值"
+      "fullscreenEdit": "全螢幕編輯變數值",
+      "countBadge": "變數 ({count})",
+      "pinnedBadge": "變數 ({count}) · 已釘住",
+      "pin": "釘住",
+      "unpin": "取消釘住"
     },
     "variableValueGeneration": {
       "generateButton": "智慧填充變數值",

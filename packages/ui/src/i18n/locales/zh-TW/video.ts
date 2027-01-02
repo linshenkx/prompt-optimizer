@@ -43,7 +43,15 @@ export default {
       "webcodecsUnavailable": "目前瀏覽器不支援本機影片解碼（WebCodecs），請改用現代瀏覽器或切換為原生影片模式。",
       "changed": "產生期間創作要求已變更。你可以複製下方結果，或將它填入目前的創作要求。",
       "apply": "填入創作要求",
-      "applied": "已將提示詞填入創作要求"
+      "applied": "已將提示詞填入創作要求",
+      "appliedWithVars": "已將提示詞填入創作要求，並寫入 {count} 個變數預設值",
+      "subjectBriefLabel": "替換主體 / 融入你的想法（可選）",
+      "subjectBriefPlaceholder": "留空則直接複刻原片；填入新主體或產品則保留原片運鏡並自然融入，例如：換成霧面玻璃香水瓶",
+      "useCurrentBrief": "帶入目前創作要求",
+      "extractVariables": "自動擷取 1–3 個可替換變數",
+      "recipeReady": "提示詞預覽",
+      "extractedVarsTitle": "擷取的變數",
+      "defaultValuePlaceholder": "輸入預設值"
     },
     "title": "影片",
     "promptLabel": "創作要求",

@@ -14,6 +14,8 @@ describe('reference image workspace theme guards', () => {
     const sharedButton = readFileSync(resolve(process.cwd(), 'src/components/media/ReferenceActionButton.vue'), 'utf8')
     const video = readFileSync(resolve(process.cwd(), 'src/components/video-mode/VideoReverseAction.vue'), 'utf8')
 
+    const dialogSource = readFileSync(resolve(process.cwd(), 'src/components/image-mode/ImageReferenceDialog.vue'), 'utf8')
+
     expect(source).toMatch(/referenceActionButtons/)
     expect(source).toContain('<ReferenceActionButton')
     expect(video).toContain('<ReferenceActionButton')
@@ -23,12 +25,11 @@ describe('reference image workspace theme guards', () => {
     expect(source).toMatch(/reference-action-\$\{button\.kind\}-button/)
     expect(source).toMatch(/triggerReferenceAction\(button\.kind\)/)
     expect(source).toMatch(/imageWorkspace\.referenceImage\.replicateAction/)
-    expect(source).toMatch(/imageWorkspace\.referenceImage\.styleLearnAction/)
-    expect(source).toMatch(/imageWorkspace\.referenceImage\.styleLearnDisabledHint/)
+    expect(dialogSource).toContain('imageWorkspace.referenceImage.subjectBriefLabel')
+    expect(dialogSource).toContain('imageWorkspace.referenceImage.extractVariables')
     expect(source).toMatch(/reference-action-thumbnail/)
     expect(source).toMatch(/reference-action-status/)
     expect(source).toMatch(/referenceAction\.status/)
-    expect(source).toMatch(/referenceAction\.canTriggerStyleLearning/)
     expect(source).toMatch(/referenceAction\.sourceImagePreviewUrl/)
     expect(source).toMatch(/referenceAction\.applyToCurrentPrompt\(\)/)
     expect(source).toMatch(/setResultPreview/)

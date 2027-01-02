@@ -186,8 +186,9 @@ vi.mock('../../../src/components/source/SourceAssetBadge.vue', () => ({
 }))
 
 import WorkspaceUtilityMenu from '../../../src/components/common/WorkspaceUtilityMenu.vue'
+import WorkspaceGardenMenu from '../../../src/components/common/WorkspaceGardenMenu.vue'
 
-const mountComponent = (props: { compact?: boolean } = {}) =>
+const mountComponent = (props: { compact?: boolean; testId?: string } = {}) =>
   mount(WorkspaceUtilityMenu, {
     props,
     global: {
@@ -198,7 +199,18 @@ const mountComponent = (props: { compact?: boolean } = {}) =>
     },
   })
 
-describe('WorkspaceUtilityMenu Prompt Garden actions', () => {
+const mountGardenMenu = (props: { compact?: boolean } = {}) =>
+  mount(WorkspaceGardenMenu, {
+    props,
+    global: {
+      renderStubDefaultSlot: true,
+      provide: {
+        [routerKeyMock]: routerMock,
+      },
+    },
+  })
+
+describe('WorkspaceUtilityMenu and WorkspaceGardenMenu actions', () => {
   beforeEach(() => {
     pushMock.mockClear()
     currentRoute.value = {
@@ -209,8 +221,22 @@ describe('WorkspaceUtilityMenu Prompt Garden actions', () => {
     window.electronAPI = undefined
   })
 
-  it('shows a compact Garden menu and opens discovery externally', async () => {
-    const wrapper = mountComponent()
+  it('renders a direct Clear button on desktop without a single-item dropdown and emits clear after confirm', async () => {
+    const wrapper = mountComponent({ testId: 'workspace-clear-btn' })
+
+    expect(wrapper.find('[data-testid="workspace-prompt-garden-menu"]').exists()).toBe(false)
+    expect(wrapper.findAll('.n-dropdown-trigger')).toHaveLength(0)
+
+    await wrapper.get('[data-testid="workspace-clear-btn"]').trigger('click')
+    expect(wrapper.text()).toContain('Clears:')
+    expect(wrapper.emitted('clear')).toBeUndefined()
+
+    await wrapper.get('[data-testid="modal-positive"]').trigger('click')
+    expect(wrapper.emitted('clear')).toHaveLength(1)
+  })
+
+  it('shows a unified WorkspaceGardenMenu on desktop and opens discovery externally', async () => {
+    const wrapper = mountGardenMenu()
 
     expect(wrapper.find('[data-testid="workspace-prompt-garden-menu"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Discover Garden Prompts')
@@ -223,7 +249,7 @@ describe('WorkspaceUtilityMenu Prompt Garden actions', () => {
   })
 
   it('applies pasted Garden import links through the current route query', async () => {
-    const wrapper = mountComponent()
+    const wrapper = mountGardenMenu()
 
     await wrapper.find('[data-dropdown-key="import-code"]').trigger('click')
     await wrapper.find('[data-testid="workspace-prompt-garden-import-code"]').setValue(
@@ -243,7 +269,7 @@ describe('WorkspaceUtilityMenu Prompt Garden actions', () => {
   })
 
   it('can import a pasted Garden link as a favorite through the route query', async () => {
-    const wrapper = mountComponent()
+    const wrapper = mountGardenMenu()
 
     await wrapper.find('[data-dropdown-key="import-favorite"]').trigger('click')
     expect(wrapper.text()).toContain('Import Prompt Garden Favorite')

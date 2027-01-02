@@ -4,12 +4,16 @@
         <template #header>
             <NSpace class="conversation-heading" item-class="conversation-heading-item" justify="space-between" align="center">
                 <!-- 左侧：标题 -->
-                <NText class="conversation-manager-title ui-panel-title">
-                    {{ title || t("conversation.management.title") }}
-                </NText>
+                <NSpace :size="6" align="center">
+                    <NText class="conversation-manager-title ui-panel-title">
+                        {{ title || t("conversation.management.title") }}
+                    </NText>
+                    <slot name="title-extra" />
+                </NSpace>
 
                 <!-- 右侧：统计信息和操作按钮 -->
                 <NSpace :size="8" align="center">
+                    <slot name="header-actions" />
                     <!-- 消息数量 -->
                     <NText v-if="messages.length > 0" :depth="3" class="conversation-stat">
                         <UiMessageSquare :size="14" aria-hidden="true" /> {{ t("conversation.stats.messages") }}: {{ messages.length }}

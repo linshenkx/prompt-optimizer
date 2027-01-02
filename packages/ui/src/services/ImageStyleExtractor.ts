@@ -28,6 +28,7 @@ interface ResolveReferencePromptPreviewOptions {
   mode: ReferenceApplicationMode
   originalPrompt: string
   referenceMode?: ImagePromptExtractionMode
+  extractVariables?: boolean
   modelConfig?: TextModelConfig
   imageB64?: string
   mimeType?: string
@@ -47,6 +48,7 @@ export async function resolveReferencePromptPreview(
     mode,
     originalPrompt,
     referenceMode = 'text2image',
+    extractVariables = true,
     modelConfig,
     imageB64,
     mimeType,
@@ -68,6 +70,7 @@ export async function resolveReferencePromptPreview(
   const prompts = await buildReferencePromptPrompts(templateManager, templateId, {
     originalPrompt: effectiveOriginalPrompt,
     referenceMode,
+    extractVariables,
   })
 
   onStageChange?.('generating-preview')
@@ -92,7 +95,7 @@ export async function resolveReferencePromptPreview(
     throw new Error('Model did not return a valid structured prompt')
   }
 
-  return normalizeReferencePromptPreview(rawText)
+  return normalizeReferencePromptPreview(rawText, extractVariables)
 }
 
 async function buildReferencePromptPrompts(
@@ -101,6 +104,7 @@ async function buildReferencePromptPrompts(
   context: {
     originalPrompt: string
     referenceMode: ImagePromptExtractionMode
+    extractVariables: boolean
   },
 ): Promise<ExtractionPrompts> {
   if (!templateManager) {
@@ -126,7 +130,10 @@ async function buildReferencePromptPrompts(
   }
 }
 
-function normalizeReferencePromptPreview(rawText: string): ReferencePromptPreview {
+function normalizeReferencePromptPreview(
+  rawText: string,
+  extractVariables = true,
+): ReferencePromptPreview {
   const parsed = parseModelJsonObject(rawText)
   const variableDefaults = normalizeVariableDefaults(
     isRecord(parsed.defaults)
@@ -139,11 +146,21 @@ function normalizeReferencePromptPreview(rawText: string): ReferencePromptPrevie
     resolvePromptObject(parsed.prompt ?? parsed.promptJson ?? parsed),
     Object.keys(variableDefaults),
   )
-  const constrainedPromptObject = constrainPromptVariables(promptObject, variableDefaults)
+  const constrainedPromptObject = extractVariables
+    ? constrainPromptVariables(promptObject, variableDefaults)
+    : (replacePlaceholdersInValue(promptObject, new Set(), variableDefaults, true) as Record<string, unknown>)
   const formattedPrompt = JSON.stringify(constrainedPromptObject, null, 2)
 
   if (!formattedPrompt || formattedPrompt === 'null') {
     throw new Error('Model response is not a valid JSON prompt object')
+  }
+
+  if (!extractVariables) {
+    return {
+      prompt: formattedPrompt,
+      variableDefaults: {},
+      rawText,
+    }
   }
 
   const variableNames = scanVariablesFromValue(constrainedPromptObject)
@@ -273,6 +290,7 @@ function replacePlaceholdersInValue(
   value: unknown,
   keptNames: Set<string>,
   defaults: Record<string, string>,
+  stripUnmatched = false,
 ): unknown {
   if (typeof value === 'string') {
     VARIABLE_VALIDATION.VARIABLE_SCAN_PATTERN.lastIndex = 0
@@ -290,20 +308,20 @@ function replacePlaceholdersInValue(
           return `{{${variableName}}}`
         }
 
-        return defaults[variableName] ?? match
+        return defaults[variableName] ?? (stripUnmatched ? variableName : match)
       },
     )
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => replacePlaceholdersInValue(item, keptNames, defaults))
+    return value.map((item) => replacePlaceholdersInValue(item, keptNames, defaults, stripUnmatched))
   }
 
   if (isRecord(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([key, child]) => [
         key,
-        replacePlaceholdersInValue(child, keptNames, defaults),
+        replacePlaceholdersInValue(child, keptNames, defaults, stripUnmatched),
       ]),
     )
   }
@@ -329,11 +347,20 @@ function createReferencePromptTemplateContext(
   context: {
     originalPrompt: string
     referenceMode: ImagePromptExtractionMode
+    extractVariables: boolean
   },
   template: Template,
 ): Record<string, string> {
   const isEnglish = template.metadata.language === 'en'
   const trimmedOriginalPrompt = context.originalPrompt.trim()
+  const baseRequirement = trimmedOriginalPrompt
+    ? trimmedOriginalPrompt
+    : isEnglish
+      ? 'No original prompt is provided. Infer a reusable structured image prompt directly from the reference image.'
+      : '当前没有原始提示词，请直接根据参考图反推一份可复用的结构化生图提示词。'
+  const noVariablesNote = isEnglish
+    ? 'Do NOT extract or include any {{variable}} placeholders in prompt; write concrete values directly and return "defaults": {}.'
+    : '本次不要提取任何 {{变量}} 占位符，请直接写出具体内容，并将 "defaults" 设为 {}。'
 
   return {
     referenceMode: context.referenceMode,
@@ -346,11 +373,9 @@ function createReferencePromptTemplateContext(
         : isEnglish
           ? 'text-to-image reference generation'
           : '文生图参考生成',
-    promptRequirement: trimmedOriginalPrompt
-      ? trimmedOriginalPrompt
-      : isEnglish
-        ? 'No original prompt is provided. Infer a reusable structured image prompt directly from the reference image.'
-        : '当前没有原始提示词，请直接根据参考图反推一份可复用的结构化生图提示词。',
+    promptRequirement: context.extractVariables
+      ? baseRequirement
+      : `${baseRequirement}\n- ${noVariablesNote}`,
   }
 }
 

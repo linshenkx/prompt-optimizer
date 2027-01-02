@@ -76,6 +76,7 @@ const messages = {
       "importingStatus": "Importing prompt and image resources from Prompt Garden..."
     },
     "clearContent": "Clear Content",
+    "clearShort": "Clear",
     "clearContentWillLabel": "Clears:",
     "clearContentWill": "prompts, derived results, test outputs, temporary variables",
     "clearContentKeepLabel": "Keeps:",

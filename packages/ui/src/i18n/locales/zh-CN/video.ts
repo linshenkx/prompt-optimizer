@@ -43,7 +43,15 @@ export default {
       "webcodecsUnavailable": "当前浏览器不支持本地视频解码（WebCodecs），请改用现代浏览器或切换为原生视频模式。",
       "changed": "生成期间创作要求已更改。你可以复制下方结果，或将它填入当前创作要求。",
       "apply": "填入创作要求",
-      "applied": "提示词已填入创作要求"
+      "applied": "提示词已填入创作要求",
+      "appliedWithVars": "提示词已填入创作要求，并写入 {count} 个变量默认值",
+      "subjectBriefLabel": "替换主体 / 融入你的想法（可选）",
+      "subjectBriefPlaceholder": "留空则直接复刻原片；填入新主体或产品则保留原片运镜并自然融入，例如：换成磨砂玻璃香水瓶",
+      "useCurrentBrief": "带入当前创作要求",
+      "extractVariables": "自动提取 1–3 个可替换变量",
+      "recipeReady": "提示词预览",
+      "extractedVarsTitle": "提取的变量",
+      "defaultValuePlaceholder": "输入默认值"
     },
     "title": "视频",
     "promptLabel": "创作要求",

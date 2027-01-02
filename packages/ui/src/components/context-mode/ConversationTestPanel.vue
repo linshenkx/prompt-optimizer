@@ -1,5 +1,10 @@
 <template>
-    <NFlex vertical :style="{ height: mode === 'full' ? '100%' : 'auto', gap: '12px' }">
+    <TemporaryVariablesPanel
+        v-if="mode === 'variables-only'"
+        :compact="compact"
+        :manager="variableManager"
+    />
+    <NFlex v-else vertical :style="{ height: '100%', gap: '12px' }">
         <TemporaryVariablesPanel
             :compact="compact"
             :manager="variableManager"

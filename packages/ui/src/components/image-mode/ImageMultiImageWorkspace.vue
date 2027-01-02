@@ -23,34 +23,14 @@
           >
             <NSpace class="input-panel-stack" vertical :size="16">
               <NFlex class="input-panel-heading" justify="space-between" align="center" :wrap="false">
-                <NText class="input-panel-title ui-panel-title" :depth="1">
-                  {{ t('imageWorkspace.input.originalPrompt') }}
-                </NText>
+                <NFlex align="center" :size="6" :wrap="false" style="min-width: 0;">
+                  <NText class="input-panel-title ui-panel-title" :depth="1">{{ t('imageWorkspace.input.originalPrompt') }}</NText>
+                  <SourceAssetBadge v-if="resolveSourceAssetRef(session.origin, session.assetBinding)" :source="resolveSourceAssetRef(session.origin, session.assetBinding)!" />
+                </NFlex>
                 <NFlex class="input-panel-heading-group" align="center" :size="8">
-                  <NButton
-                    quaternary
-                    size="small"
-                    :title="t('common.expand')"
-                    @click="openFullscreen"
-                  >
-                    <template #icon>
-                      <NIcon :size="16">
-                        <UiMaximize2 />
-                      </NIcon>
-                    </template>
-                  </NButton>
-                  <NButton
-                    quaternary
-                    size="small"
-                    :title="t('common.collapse')"
-                    @click="isInputPanelCollapsed = true"
-                  >
-                    <template #icon>
-                      <NIcon :size="16">
-                        <UiChevronUp />
-                      </NIcon>
-                    </template>
-                  </NButton>
+                  <WorkspaceGardenMenu :compact="isCompact" :disabled="optimizing || isIterating || isAnyVariantRunning" />
+                  <NButton quaternary size="small" :title="t('common.expand')" @click="openFullscreen"><template #icon><NIcon :size="16"><UiMaximize2 /></NIcon></template></NButton>
+                  <NButton quaternary size="small" :title="t('common.collapse')" @click="isInputPanelCollapsed = true"><template #icon><NIcon :size="16"><UiChevronUp /></NIcon></template></NButton>
                 </NFlex>
               </NFlex>
 
@@ -270,6 +250,7 @@
                         @config="() => appOpenModelManager && appOpenModelManager('image')"
                         style="min-width: 0; width: 100%;"
                       />
+                      <ColumnVariableOverrideControl :column-label="getVariantLabel(id)" :variable-names="colOverrides.getVariableNames(id)" :shared-variables="mergedGenerationVariables" :overrides="colOverrides.getOverrides(id)" :disabled="variantRunning[id]" :test-id="`image-multi-col-var-${id}`" @update="(n, v) => colOverrides.setOverride(id, n, v)" @reset="colOverrides.resetOverrides(id)" />
                       <NText
                         v-if="shouldShowVariantModelWarning(id)"
                         class="variant-cell__support"
@@ -320,6 +301,7 @@
                         @config="() => appOpenModelManager && appOpenModelManager('image')"
                         style="min-width: 0; width: 100%;"
                       />
+                      <ColumnVariableOverrideControl :column-label="getVariantLabel(id)" :variable-names="colOverrides.getVariableNames(id)" :shared-variables="mergedGenerationVariables" :overrides="colOverrides.getOverrides(id)" :disabled="variantRunning[id]" :test-id="`image-multi-col-var-${id}`" @update="(n, v) => colOverrides.setOverride(id, n, v)" @reset="colOverrides.resetOverrides(id)" />
                       <NText
                         v-if="shouldShowVariantModelWarning(id)"
                         class="variant-cell__support"
@@ -500,6 +482,8 @@ import WorkspaceSplitShell from '../common/WorkspaceSplitShell.vue'
 import CollapsibleSourceCard from '../common/CollapsibleSourceCard.vue'
 import { useImageWorkspaceHistory } from '../../composables/workspaces/useImageWorkspaceHistory'
 import { useTestVariantBindings } from '../../composables/workspaces/useTestVariantBindings'
+import { createColumnOverrideBindings } from '../../composables/workspaces/useColumnVariableOverrides'
+import ColumnVariableOverrideControl from '../variable/ColumnVariableOverrideControl.vue'
 import { useTestSourcePreview } from '../../composables/workspaces/useTestSourcePreview'
 
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watch, toRef, type Ref } from 'vue'
@@ -567,6 +551,8 @@ import ReferenceImagePicker, { type ReferenceImageItem } from '../media/Referenc
 import { VariableAwareInput } from '../variable-extraction'
 import TemporaryVariablesPanel from '../variable/TemporaryVariablesPanel.vue'
 import WorkspaceUtilityMenu from '../common/WorkspaceUtilityMenu.vue'
+import WorkspaceGardenMenu from '../common/WorkspaceGardenMenu.vue'
+import SourceAssetBadge from '../source/SourceAssetBadge.vue'
 import VariableValuePreviewDialog from '../variable/VariableValuePreviewDialog.vue'
 import TestPanelVersionSelect from '../TestPanelVersionSelect.vue'
 import ImageTokenUsage from './ImageTokenUsage.vue'
@@ -1550,7 +1536,7 @@ const getVariantRequest = (id: TestVariantId) => {
     return null
   }
   const varsForRequest = {
-    ...mergedGenerationVariables.value,
+    ...colOverrides.getEffectiveVariables(id),
     ...buildRuntimePredefinedVariables(resolved),
   }
   const ctx = buildPromptExecutionContext(resolved.text, varsForRequest)
@@ -1579,6 +1565,12 @@ const getVariantRequest = (id: TestVariantId) => {
   }
 }
 
+const colOverrides = createColumnOverrideBindings<TestVariantId>({
+  getVariants: () => session.testVariants,
+  setOverrides: (id, variableOverrides) => { session.updateTestVariant(id, { variableOverrides }); queueSessionSave() },
+  getSharedVariables: () => mergedGenerationVariables.value,
+  getPromptText: (id) => resolvePromptForSelection(variantVersionModels[id].value).text || '',
+})
 const getVariantFingerprint = (id: TestVariantId) =>
   buildMultiImageVariantFingerprint({
     selection: variantVersionModels[id].value,
@@ -1586,7 +1578,7 @@ const getVariantFingerprint = (id: TestVariantId) =>
     modelKey: (variantModelKeyModels[id].value || '').trim(),
     prompt: resolvePromptForSelection(variantVersionModels[id].value).text || '',
     variables: {
-      ...mergedGenerationVariables.value,
+      ...colOverrides.getEffectiveVariables(id),
       ...buildRuntimePredefinedVariables(resolvePromptForSelection(variantVersionModels[id].value)),
     },
     inputImages: session.inputImages.map(({ b64, mimeType }) => ({ b64, mimeType })),
@@ -1606,7 +1598,7 @@ const runVariant = async (
     const runFingerprint = getVariantFingerprint(id)
     const runVersion = variantVersionModels[id].value
     const resolvedPromptText = resolvePromptForSelection(runVersion).text
-    const usedParameters = pickUsedVariables([resolvedPromptText], mergedGenerationVariables.value)
+    const usedParameters = pickUsedVariables([resolvedPromptText], colOverrides.getEffectiveVariables(id))
     const runInputImageRefs = session.inputImages
       .map((image) => image.assetId?.trim())
       .filter((assetId): assetId is string => Boolean(assetId))

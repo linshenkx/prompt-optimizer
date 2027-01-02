@@ -4,7 +4,14 @@ import type {
   PromptContent,
   PromptExample,
 } from '@prompt-optimizer/core'
-import { strFromU8, strToU8, unzlibSync, zlibSync } from 'fflate'
+import {
+  insertPngInternationalTextChunk,
+  insertPngTextChunk,
+  isPng,
+  readPngTextChunk,
+} from './png-text-chunks'
+
+export { insertPngInternationalTextChunk, insertPngTextChunk, readPngTextChunk }
 
 import {
   createFavoriteResourcePackageFromJson,
@@ -16,6 +23,13 @@ import {
   getEmbeddedFavoritePromptAsset,
   promptContentToEditableText,
 } from './favorite-prompt-versions'
+import {
+  buildVisualRecipeCardCss,
+  drawRecipePngBadgeRow,
+  extractVisualRecipeSummary,
+  renderVisualRecipeHeaderStripHtml,
+  renderVisualRecipeVariablesHtml,
+} from './visual-recipe-card'
 
 export const FAVORITE_SHARE_SCHEMA_VERSION = 'prompt-optimizer/favorite-share/v1' as const
 export const FAVORITE_SHARE_HTML_SCRIPT_ID = 'prompt-optimizer-favorite-share'
@@ -69,6 +83,12 @@ export type FavoriteShareLabels = {
   parameterSummary: (count: number) => string
   outputImageSummary: (count: number) => string
   inputImageSummary: (count: number) => string
+  recipeBadge?: string
+  referenceInputLabel?: string
+  outputPreviewLabel?: string
+  videoCoverLabel?: string
+  modelSpecTitle?: string
+  requiredLabel?: string
 }
 
 export type FavoriteSharePayload = {
@@ -106,8 +126,6 @@ type PngShareOptions = FavoriteShareBuildOptions & {
   canvasFactory?: () => HTMLCanvasElement
 }
 
-const PNG_SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-
 const DEFAULT_FAVORITE_SHARE_LABELS: FavoriteShareLabels = {
   htmlLang: 'en',
   documentTitleSuffix: 'Prompt Optimizer Favorite',
@@ -139,6 +157,12 @@ const DEFAULT_FAVORITE_SHARE_LABELS: FavoriteShareLabels = {
   parameterSummary: (count) => `${count} parameter${count > 1 ? 's' : ''}`,
   outputImageSummary: (count) => `${count} output image${count > 1 ? 's' : ''}`,
   inputImageSummary: (count) => `${count} input image${count > 1 ? 's' : ''}`,
+  recipeBadge: 'Visual Recipe',
+  referenceInputLabel: 'Reference Input',
+  outputPreviewLabel: 'Output Preview',
+  videoCoverLabel: 'Video Cover',
+  modelSpecTitle: 'Model & Specs',
+  requiredLabel: 'Required',
 }
 
 const resolveFavoriteShareLabels = (labels?: Partial<FavoriteShareLabels>): FavoriteShareLabels => ({
@@ -655,13 +679,12 @@ const renderShareHtmlBody = (
     blocks.push(sectionHtml(labels.modeTitle, `<div class="tags tags--mode">${metaChips.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>`))
   }
   if (sections.variables && reproducibility.variables.length > 0) {
-    blocks.push(sectionHtml(labels.variablesTitle, `
-      <ul>
-        ${reproducibility.variables.map((variable) => `<li><strong>${escapeHtml(variable.name)}</strong>${variable.description ? ` - ${escapeHtml(variable.description)}` : ''}${variable.defaultValue ? ` <em>${escapeHtml(variable.defaultValue)}</em>` : ''}</li>`).join('')}
-      </ul>
-    `))
+    blocks.push(sectionHtml(labels.variablesTitle, renderVisualRecipeVariablesHtml(reproducibility.variables, labels.requiredLabel || 'Required')))
   }
   if (sections.examples && reproducibility.examples.length > 0) {
+    const recipeMeta = extractVisualRecipeSummary(favorite)
+    const outLabel = recipeMeta.hasVideoCover ? (labels.videoCoverLabel || 'Video Cover') : (labels.outputPreviewLabel || 'Output Preview')
+    const refLabel = labels.referenceInputLabel || 'Reference Input'
     blocks.push(sectionHtml(labels.examplesTitle, `
       ${reproducibility.examples.map((example, index) => `
         <div class="example">
@@ -669,8 +692,10 @@ const renderShareHtmlBody = (
           ${example.text ? `<p>${escapeHtml(example.text)}</p>` : ''}
           ${example.description ? `<p class="muted">${escapeHtml(example.description)}</p>` : ''}
           ${example.outputText ? `<p><strong>${escapeHtml(labels.outputTitle)}</strong><br>${escapeHtml(example.outputText)}</p>` : ''}
+          ${(exampleMedia[index]?.outputSources || []).length > 0 ? `<span class="recipe-media-label">${escapeHtml(outLabel)}</span>` : ''}
           ${imageGridHtml(exampleMedia[index]?.outputSources || [], labels.exampleOutputAlt(index + 1), 'example-images example-images--output')}
           ${Object.keys(example.parameters).length > 0 ? `<h4>${escapeHtml(labels.inputTitle)}</h4>${copyablePreHtml(JSON.stringify(example.parameters, null, 2), labels.copyButton)}` : ''}
+          ${(exampleMedia[index]?.inputSources || []).length > 0 ? `<span class="recipe-media-label">${escapeHtml(refLabel)}</span>` : ''}
           ${imageGridHtml(exampleMedia[index]?.inputSources || [], labels.exampleInputAlt(index + 1), 'example-images example-images--input')}
         </div>
       `).join('')}
@@ -864,6 +889,7 @@ export const createFavoriteShareHtml = async (
       header, .section { padding: 18px; }
       .hero-media { grid-template-columns: 1fr; }
     }
+    ${buildVisualRecipeCardCss()}
   </style>
 </head>
 <body>
@@ -872,6 +898,15 @@ export const createFavoriteShareHtml = async (
       <div class="eyebrow">${escapeHtml(labels.eyebrow)}</div>
       <h1>${escapeHtml(result.favorite.title)}</h1>
       <div class="meta">${escapeHtml(labels.metaPrefix)} · ${escapeHtml(new Date(result.payload.createdAt).toLocaleString(labels.htmlLang))}</div>
+      ${renderVisualRecipeHeaderStripHtml(extractVisualRecipeSummary(result.favorite), {
+        recipeBadge: labels.recipeBadge || 'Visual Recipe',
+        referenceInputLabel: labels.referenceInputLabel || 'Reference Input',
+        outputPreviewLabel: labels.outputPreviewLabel || 'Output Preview',
+        videoCoverLabel: labels.videoCoverLabel || 'Video Cover',
+        modelSpecTitle: labels.modelSpecTitle || 'Model & Specs',
+        requiredLabel: labels.requiredLabel || 'Required',
+        variablesTitle: labels.variablesTitle,
+      }, result.payload.sections.examples)}
       <div class="import-note">${escapeHtml(labels.headerImportNote)}</div>
     </header>
     ${renderShareHtmlBody(result, labels)}
@@ -1045,11 +1080,19 @@ export const createFavoriteSharePng = async (
     : []
   const examplePreviewImages = sections.media && sections.examples
     ? await Promise.all(
-        result.exampleMedia
-          .slice(0, 4)
-          .map((media) => loadDataUrlCanvasImages(media.outputSources, 3)),
+        result.exampleMedia.slice(0, 4).map(async (media) => ({
+          inputs: await loadDataUrlCanvasImages(media.inputSources, 2),
+          outputs: await loadDataUrlCanvasImages(media.outputSources, 2),
+        })),
       )
     : []
+  const recipeSummary = extractVisualRecipeSummary(result.favorite)
+  const pngBadges = [
+    recipeSummary.isRecipe ? (labels.recipeBadge || 'Visual Recipe') : '',
+    recipeSummary.modeLabel,
+    recipeSummary.variables.length > 0 ? `{{}} × ${recipeSummary.variables.length}` : '',
+    ...(sections.examples ? recipeSummary.modelSpecs.slice(0, 2) : []),
+  ].filter(Boolean)
   const reproducibility = parseFavoriteReproducibility(result.favorite)
   const promptAsset = getEmbeddedFavoritePromptAsset(result.favorite)
   const currentVersion = promptAsset?.versions.find((version) => version.id === promptAsset.currentVersionId)
@@ -1106,7 +1149,7 @@ export const createFavoriteSharePng = async (
       blocks.push({
         label: labels.exampleTitle(index + 1),
         text: [summary, description].filter(Boolean).join('\n'),
-        images: examplePreviewImages[index] || [],
+        images: [...(examplePreviewImages[index]?.inputs || []), ...(examplePreviewImages[index]?.outputs || [])],
       })
     })
   }
@@ -1136,7 +1179,8 @@ export const createFavoriteSharePng = async (
     height: number
   }> = []
   const mediaHeight = previewImages.length > 0 ? 236 : 0
-  let height = padding + 36 + titleLines.length * 72 + 32 + mediaHeight
+  const badgeRowsHeight = pngBadges.length > 0 ? 60 : 0
+  let height = padding + 36 + titleLines.length * 72 + badgeRowsHeight + 32 + mediaHeight
   for (const block of blocks) {
     context.font = '400 25px sans-serif'
     const lines = wrapCanvasText(context, block.text, maxWidth - 48)
@@ -1181,6 +1225,9 @@ export const createFavoriteSharePng = async (
   for (const line of titleLines) {
     context.fillText(line, padding, y)
     y += 72
+  }
+  if (pngBadges.length > 0) {
+    y = drawRecipePngBadgeRow(context, pngBadges, padding, y - 16, maxWidth)
   }
   y += 20
 
@@ -1240,195 +1287,6 @@ export const createFavoriteSharePng = async (
   return {
     blob: new Blob([uint8ArrayToArrayBuffer(withMetadata)], { type: 'image/png' }),
     result,
-  }
-}
-
-const readUint32 = (bytes: Uint8Array, offset: number): number =>
-  ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0
-
-const writeUint32 = (target: Uint8Array, offset: number, value: number) => {
-  target[offset] = (value >>> 24) & 0xff
-  target[offset + 1] = (value >>> 16) & 0xff
-  target[offset + 2] = (value >>> 8) & 0xff
-  target[offset + 3] = value & 0xff
-}
-
-let crcTable: Uint32Array | null = null
-
-const getCrcTable = (): Uint32Array => {
-  if (crcTable) return crcTable
-  const table = new Uint32Array(256)
-  for (let index = 0; index < 256; index += 1) {
-    let value = index
-    for (let bit = 0; bit < 8; bit += 1) {
-      value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
-    }
-    table[index] = value >>> 0
-  }
-  crcTable = table
-  return table
-}
-
-const crc32 = (bytes: Uint8Array): number => {
-  const table = getCrcTable()
-  let crc = 0xffffffff
-  for (const byte of bytes) {
-    crc = table[(crc ^ byte) & 0xff] ^ (crc >>> 8)
-  }
-  return (crc ^ 0xffffffff) >>> 0
-}
-
-const isPng = (bytes: Uint8Array): boolean =>
-  PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)
-
-export const insertPngTextChunk = (
-  pngBytes: Uint8Array,
-  keyword: string,
-  text: string,
-): Uint8Array => {
-  if (!isPng(pngBytes)) throw new Error('Not a PNG file')
-  const encoder = new TextEncoder()
-  const type = encoder.encode('tEXt')
-  const data = encoder.encode(`${keyword}\u0000${text}`)
-  const chunk = createPngChunk(type, data)
-
-  return insertPngChunkAfterIhdr(pngBytes, chunk)
-}
-
-export const insertPngInternationalTextChunk = (
-  pngBytes: Uint8Array,
-  keyword: string,
-  text: string,
-  options: {
-    compressed?: boolean
-    languageTag?: string
-    translatedKeyword?: string
-  } = {},
-): Uint8Array => {
-  if (!isPng(pngBytes)) throw new Error('Not a PNG file')
-  const encoder = new TextEncoder()
-  const type = encoder.encode('iTXt')
-  const keywordBytes = encoder.encode(keyword)
-  const languageBytes = encoder.encode(options.languageTag || '')
-  const translatedKeywordBytes = encoder.encode(options.translatedKeyword || '')
-  const textBytes = strToU8(text)
-  const compressed = options.compressed !== false
-  const encodedTextBytes = compressed ? zlibSync(textBytes) : textBytes
-  const data = new Uint8Array(
-    keywordBytes.length +
-      1 +
-      1 +
-      1 +
-      languageBytes.length +
-      1 +
-      translatedKeywordBytes.length +
-      1 +
-      encodedTextBytes.length,
-  )
-  let offset = 0
-  data.set(keywordBytes, offset)
-  offset += keywordBytes.length
-  data[offset++] = 0
-  data[offset++] = compressed ? 1 : 0
-  data[offset++] = 0
-  data.set(languageBytes, offset)
-  offset += languageBytes.length
-  data[offset++] = 0
-  data.set(translatedKeywordBytes, offset)
-  offset += translatedKeywordBytes.length
-  data[offset++] = 0
-  data.set(encodedTextBytes, offset)
-
-  const chunk = createPngChunk(type, data)
-  return insertPngChunkAfterIhdr(pngBytes, chunk)
-}
-
-const createPngChunk = (type: Uint8Array, data: Uint8Array): Uint8Array => {
-  const chunk = new Uint8Array(12 + data.length)
-  writeUint32(chunk, 0, data.length)
-  chunk.set(type, 4)
-  chunk.set(data, 8)
-  const crcInput = new Uint8Array(type.length + data.length)
-  crcInput.set(type, 0)
-  crcInput.set(data, type.length)
-  writeUint32(chunk, 8 + data.length, crc32(crcInput))
-  return chunk
-}
-
-const insertPngChunkAfterIhdr = (pngBytes: Uint8Array, chunk: Uint8Array): Uint8Array => {
-  const ihdrLength = readUint32(pngBytes, 8)
-  const insertOffset = 8 + 12 + ihdrLength
-  const output = new Uint8Array(pngBytes.length + chunk.length)
-  output.set(pngBytes.slice(0, insertOffset), 0)
-  output.set(chunk, insertOffset)
-  output.set(pngBytes.slice(insertOffset), insertOffset + chunk.length)
-  return output
-}
-
-export const readPngTextChunk = (
-  pngBytes: Uint8Array,
-  keyword: string,
-): string | null => {
-  if (!isPng(pngBytes)) return null
-  const decoder = new TextDecoder()
-  let offset = 8
-  while (offset + 12 <= pngBytes.length) {
-    const length = readUint32(pngBytes, offset)
-    const type = decoder.decode(pngBytes.slice(offset + 4, offset + 8))
-    const dataStart = offset + 8
-    const dataEnd = dataStart + length
-    if (dataEnd + 4 > pngBytes.length) return null
-
-    if (type === 'tEXt') {
-      const data = pngBytes.slice(dataStart, dataEnd)
-      const separator = data.indexOf(0)
-      if (separator > 0) {
-        const currentKeyword = decoder.decode(data.slice(0, separator))
-        if (currentKeyword === keyword) {
-          return decoder.decode(data.slice(separator + 1))
-        }
-      }
-    }
-    if (type === 'iTXt') {
-      const text = readPngInternationalTextData(pngBytes.slice(dataStart, dataEnd), keyword)
-      if (text !== null) return text
-    }
-    offset = dataEnd + 4
-  }
-  return null
-}
-
-const readPngInternationalTextData = (
-  data: Uint8Array,
-  expectedKeyword: string,
-): string | null => {
-  const decoder = new TextDecoder()
-  const keywordEnd = data.indexOf(0)
-  if (keywordEnd <= 0 || keywordEnd + 5 > data.length) return null
-
-  const keyword = decoder.decode(data.slice(0, keywordEnd))
-  if (keyword !== expectedKeyword) return null
-
-  const compressionFlag = data[keywordEnd + 1]
-  const compressionMethod = data[keywordEnd + 2]
-  if (compressionFlag !== 0 && compressionFlag !== 1) return null
-  if (compressionMethod !== 0) return null
-
-  let offset = keywordEnd + 3
-  const languageEnd = data.indexOf(0, offset)
-  if (languageEnd < 0) return null
-  offset = languageEnd + 1
-  const translatedKeywordEnd = data.indexOf(0, offset)
-  if (translatedKeywordEnd < 0) return null
-  offset = translatedKeywordEnd + 1
-
-  const textBytes = data.slice(offset)
-  try {
-    return compressionFlag === 1
-      ? strFromU8(unzlibSync(textBytes))
-      : strFromU8(textBytes)
-  } catch {
-    return null
   }
 }
 

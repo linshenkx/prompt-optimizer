@@ -13,15 +13,25 @@
           <Teleport defer to="#compact-workspace-tools" :disabled="!compact"><slot name="utility" /></Teleport>
         </div>
       </NAlert>
-      <NCard v-else-if="partition.shared.length || notice" size="small">
-        <NText v-if="partition.shared.length" strong>{{ t('video.test') }}</NText>
-        <div v-if="partition.shared.length" class="parameters">
-          <VideoParamControl v-for="def in partition.shared" :key="def.key" :definition="def"
-            :value="sharedValue(def.key)" :test-id="'video-param-shared-' + def.key" :disabled="confirming"
-            action="split" @change="setParam(visibleIds, def.key, $event)" @action="split(def.key)" />
-        </div>
-        <NText v-if="notice" class="notice" depth="2">{{ notice }}</NText>
-      </NCard>
+      <template v-else>
+        <TemporaryVariablesPanel
+          :compact="compact"
+          :manager="temporaryVariablePanelManager"
+          :disabled="confirming"
+          :show-generate-values="true"
+          :is-generating="isGenerating"
+          @generate-values="handleGenerateValues"
+        />
+        <NCard v-if="partition.shared.length || notice" size="small">
+          <NText v-if="partition.shared.length" strong>{{ t('video.test') }}</NText>
+          <div v-if="partition.shared.length" class="parameters">
+            <VideoParamControl v-for="def in partition.shared" :key="def.key" :definition="def"
+              :value="sharedValue(def.key)" :test-id="'video-param-shared-' + def.key" :disabled="confirming"
+              action="split" @change="setParam(visibleIds, def.key, $event)" @action="split(def.key)" />
+          </div>
+          <NText v-if="notice" class="notice" depth="2">{{ notice }}</NText>
+        </NCard>
+      </template>
     </template>
     <template v-if="!extension" #global-controls>
       <TestWorkspaceToolbar :count="visibleIds.length" :compact="compact" :embedded="compact" :can-use-four-columns="canUseFour"
@@ -73,6 +83,18 @@
                 </ModelSelector>
                 <NText v-if="modelUnavailable(id)" depth="2" class="notice">{{ t('video.selectedModelUnavailable') }}</NText>
               </div>
+              <div v-if="columnTemplateVars(id).length > 0" class="column-var-override">
+                <ColumnVariableOverrideControl
+                  :column-label="id.toUpperCase()"
+                  :variable-names="columnTemplateVars(id)"
+                  :shared-variables="sharedTemplateVariables"
+                  :overrides="state.columns[id].variableOverrides"
+                  :disabled="confirming"
+                  :test-id="'video-col-var-' + id"
+                  @update="(name, val) => session.setColumnVariableOverride(id, name, val)"
+                  @reset="session.clearColumnVariableOverrides(id)"
+                />
+              </div>
               <NText v-if="compatibilityReason(modelFor(id))" type="warning" class="column-note" role="status"
                 :data-testid="'video-incompatible-' + id">{{ compatibilityReason(modelFor(id)) }}</NText>
             </div>
@@ -83,6 +105,11 @@
   </TestWorkspaceLayout>
   <TestSourcePreview v-model:show="showPreview" :title="t('workspace.viewPrompt')" :content="previewContent"
     :editable="previewEditable" @edit="editPreview" />
+  <VariableValuePreviewDialog
+    v-model:show="showValuePreviewDialog"
+    :result="generationResult"
+    @confirm="confirmBatchApply"
+  />
 </template>
 
 <script setup lang="ts">
@@ -112,8 +139,19 @@ import TestWorkspaceLayout from '../common/TestWorkspaceLayout.vue'
 import TestSourcePreview from '../common/TestSourcePreview.vue'
 import VideoResultCard from './VideoResultCard.vue'
 import VideoParamControl from './VideoParamControl.vue'
+import TemporaryVariablesPanel from '../variable/TemporaryVariablesPanel.vue'
+import VariableValuePreviewDialog from '../variable/VariableValuePreviewDialog.vue'
+import ColumnVariableOverrideControl from '../variable/ColumnVariableOverrideControl.vue'
 import { useVideoSettings } from './useVideoSettings'
 import { useTemporaryVariables } from '../../composables/variable/useTemporaryVariables'
+import { useTestVariableManager } from '../../composables/variable/useTestVariableManager'
+import { useSmartVariableValueGeneration } from '../../composables/variable/useSmartVariableValueGeneration'
+import {
+  extractTemplateVariablesFromPrompts,
+  formatOverrideEntriesSummary,
+  getActiveOverrideEntries,
+  mergeColumnVariables,
+} from '../../composables/workspaces/useColumnVariableOverrides'
 import type { VariableManagerHooks } from '../../composables/prompt/useVariableManager'
 import { groupLegacyItemsByConnection, useConnectionGrouping } from '../../composables/model/useConnectionGrouping'
 import type { AppServices } from '../../types/services'
@@ -130,8 +168,52 @@ const session = useVideoCreateSession()
 const sessionManager = useSessionManager()
 const state = computed(() => session.state)
 const { t } = useI18n()
-const variableManager = inject<VariableManagerHooks>('variableManager')
-const { temporaryVariables } = useTemporaryVariables()
+const variableManager = inject<VariableManagerHooks | null>('variableManager', null)
+const services = inject<Ref<AppServices | null>>('services', ref(null))
+const tempVarsManager = useTemporaryVariables()
+const { temporaryVariables } = tempVarsManager
+const sharedTemplateVariables = computed<Record<string, string>>(() => ({
+  ...(variableManager?.customVariables.value || {}),
+  ...(temporaryVariables.value || {}),
+}))
+const predefinedTemplateVariables = computed<Record<string, string>>(() => {
+  const all = variableManager?.allVariables.value || {}
+  const custom = variableManager?.customVariables.value || {}
+  const result: Record<string, string> = {}
+  for (const [key, value] of Object.entries(all)) {
+    if (!(key in custom)) result[key] = value
+  }
+  return result
+})
+const temporaryVariablePanelManager = useTestVariableManager({
+  globalVariables: computed(() => variableManager?.customVariables.value || {}),
+  predefinedVariables: predefinedTemplateVariables,
+  temporaryVariables: computed(() => temporaryVariables.value || {}),
+  onVariableChange: (name, value) => tempVarsManager.setVariable(name, value),
+  onVariableRemove: (name) => tempVarsManager.deleteVariable(name),
+  onVariablesClear: () => tempVarsManager.clearAll(),
+  onSaveToGlobal: (name, value) => {
+    if (!variableManager || !variableManager.isReady.value) throw new Error('variable manager not ready')
+    variableManager.addVariable(name, value)
+  },
+})
+const {
+  isGenerating,
+  generationResult,
+  showPreviewDialog: showValuePreviewDialog,
+  handleGenerateValues,
+  confirmBatchApply,
+} = useSmartVariableValueGeneration({
+  services,
+  promptContent: computed(() => state.value.optimizedPrompt || state.value.originalPrompt),
+  variableNames: computed(() => temporaryVariablePanelManager.sortedVariables.value),
+  getVariableValue: (name: string) => temporaryVariablePanelManager.getVariableDisplayValue(name),
+  getVariableSource: (name: string) => temporaryVariablePanelManager.getVariableSource(name),
+  applyValue: (name: string, value: string) => {
+    temporaryVariablePanelManager.handleVariableValueChange(name, value)
+  },
+})
+const columnTemplateVars = (id: VideoVariantId) => extractTemplateVariablesFromPrompts([promptFor(id)])
 const { describe, formatMoney } = useVideoSettings()
 const dialog = useConfirmDialog()
 const toast = useToast()
@@ -154,7 +236,6 @@ const grid = computed(() => 'repeat(' + visibleIds.value.length + ', minmax(0, 1
 const setCount = (count: 2 | 3 | 4) => { state.value.columnCount = count; void persist() }
 const models = ref<VideoModelSummary[]>([])
 const modelsLoaded = ref(false)
-const services = inject<Ref<AppServices | null>>('services', ref(null))
 const { resolveMeta } = useConnectionGrouping(services, 'video', () => models.value.map(m => m.id).join(','))
 const inputCompatibility = (model?: VideoModelSummary) => {
   const spec = model && getVideoModelSpec(model.modelId, model.providerId)
@@ -320,9 +401,8 @@ const setSource = (id: VideoVariantId, value: string | number) => {
   if (source) { state.value.columns[id].source = source; void persist() }
 }
 const promptFor = (id: VideoVariantId) => resolveSource(state.value.columns[id].source).text
-const renderPrompt = (text: string) => buildPromptExecutionContext(text, {
-  ...variableManager?.customVariables.value,
-  ...temporaryVariables.value,
+const renderPrompt = (id: VideoVariantId, text: string) => buildPromptExecutionContext(text, {
+  ...mergeColumnVariables(sharedTemplateVariables.value, state.value.columns[id].variableOverrides),
   originalPrompt: state.value.originalPrompt.trim(),
   lastOptimizedPrompt: state.value.optimizedPrompt.trim(),
   currentPrompt: text.trim(),
@@ -333,7 +413,13 @@ const { show: showPreview, content: previewContent, editable: previewEditable, r
     mode: 'snapshot',
     readSource: id => {
       const source = state.value.columns[id].source
-      return { content: promptFor(id), editable: source === 'workspace' || source === 'original',
+      const raw = promptFor(id)
+      const vars = columnTemplateVars(id)
+      const rendered = vars.length > 0 ? renderPrompt(id, raw).renderedContent : raw
+      const content = vars.length > 0 && rendered !== raw
+        ? `${rendered}\n\n---\n${raw}`
+        : raw
+      return { content, editable: source === 'workspace' || source === 'original',
         view: source === 'workspace' ? 'workspace' : 'original' }
     },
     onEdit: props.editSource,
@@ -363,7 +449,7 @@ const confirmRuns = async (ids: readonly VideoVariantId[]) => {
       const { model, configModelId } = selectionFor(id)!
       const source = state.value.columns[id].source
       const { text, resolvedVersion } = resolveSource(source)
-      const execution = renderPrompt(text)
+      const execution = renderPrompt(id, text)
       if (execution.forbiddenTemplateSyntax.length) {
         throw new Error(id.toUpperCase() + ' · ' + t('imageWorkspace.generation.forbiddenTemplateSyntax'))
       }
@@ -376,12 +462,21 @@ const confirmRuns = async (ids: readonly VideoVariantId[]) => {
     const total = [...totalVideoCosts(drafts.map(run => run.cost))]
       .map(([currency, amount]) => formatMoney(amount, currency)).join(' + ')
     const unpriced = drafts.some(run => !run.cost)
-    const summaries = drafts.map(run => h('div', [
-      run.variantId!.toUpperCase(), sourceLabel(run.source, run.sourceVersion),
-      run.modelName, ...(run.modelName !== run.model ? [run.model] : []),
-      describe(run.params), t('video.refCount', { n: run.images.length }),
-      run.cost ? formatMoney(run.cost.amount, run.cost.currency) : t('video.billAtProvider'),
-    ].join(' · ')))
+    const summaries = drafts.map(run => {
+      const varOverrides = run.variantId
+        ? formatOverrideEntriesSummary(getActiveOverrideEntries(
+            state.value.columns[run.variantId].variableOverrides,
+            columnTemplateVars(run.variantId),
+          ))
+        : ''
+      return h('div', [
+        run.variantId!.toUpperCase(), sourceLabel(run.source, run.sourceVersion),
+        ...(varOverrides ? [varOverrides] : []),
+        run.modelName, ...(run.modelName !== run.model ? [run.model] : []),
+        describe(run.params), t('video.refCount', { n: run.images.length }),
+        run.cost ? formatMoney(run.cost.amount, run.cost.currency) : t('video.billAtProvider'),
+      ].join(' · '))
+    })
     const accepted = await dialog.warning({
       title: t('video.confirmTitle'),
       content: () => h('div', [
@@ -440,6 +535,7 @@ const acknowledge = async (run: VideoRun) => {
 .parameters { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-top: 8px; }
 .extension-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-2); }
 .column-note, .column-picker { grid-column: 1 / -1; min-width: 0; }
+.column-var-override { grid-column: 1 / -1; min-width: 0; justify-self: start; }
 .column-note { font-size: var(--ui-text-xs); font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
 .model-parameters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .parameters .n-text, .notice { font-size: 12px; }

@@ -484,4 +484,44 @@ describe('VideoReverseAction', () => {
 
     wrapper.unmount()
   })
+
+  it('routes to migration automatically when optional subject brief is filled and persists extracted variables', async () => {
+    const sendVideoUnderstanding = vi.fn(async () => ({
+      content: JSON.stringify({
+        prompt: 'Slow orbit around {{product}} on {{surface}}, soft golden rim light.',
+        defaults: { product: 'frosted glass bottle', surface: 'wet slate', duration: '5' },
+      }),
+    }))
+    const { wrapper, session } = mountComponent({ sendVideoUnderstanding })
+    session.state.originalPrompt = 'frosted glass bottle'
+
+    await wrapper.get('[data-testid="video-reverse-open"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="video-reverse-subject-field"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="video-reverse-use-current-brief"]').trigger('click')
+    await flushPromises()
+
+    const clip = new File([new Uint8Array(64)], 'orbit.mp4', { type: 'video/mp4' })
+    wrapper.get('[data-testid="video-reverse-dropzone"]').element.dispatchEvent(
+      createDragEvent('drop', { files: [clip], types: ['Files'] }),
+    )
+    await flushPromises()
+    await wrapper.get('[data-testid="video-reverse-generate"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="video-reverse-result-preview"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="video-reverse-var-default-product"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="video-reverse-var-default-duration"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="video-reverse-apply"]').trigger('click')
+    await flushPromises()
+    expect(session.state.originalPrompt).toBe('Slow orbit around {{product}} on {{surface}}, soft golden rim light.')
+    expect(session.state.temporaryVariables).toEqual({
+      product: 'frosted glass bottle',
+      surface: 'wet slate',
+    })
+    expect(toastMock.success).toHaveBeenCalledWith('video.reverse.appliedWithVars')
+
+    wrapper.unmount()
+  })
 })

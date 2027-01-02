@@ -380,7 +380,13 @@ const messages = {
         "versionTitleCurrent": "v{version} · {current}",
         "parameterSummary": "{count} 個參數",
         "outputImageSummary": "{count} 張輸出圖",
-        "inputImageSummary": "{count} 張輸入圖"
+        "inputImageSummary": "{count} 張輸入圖",
+        "recipeBadge": "視覺配方",
+        "referenceInputLabel": "參考輸入",
+        "outputPreviewLabel": "輸出預覽",
+        "videoCoverLabel": "影片封面",
+        "modelSpecTitle": "模型與規格",
+        "requiredLabel": "必填"
       }
     },
     "dialog": {

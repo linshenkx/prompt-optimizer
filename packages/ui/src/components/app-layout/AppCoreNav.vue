@@ -34,6 +34,12 @@
         />
 
         <DocHelpButton key="workspace-help" topic="choose-workspace" test-id="workspace-mode-help-button" />
+        <div
+            v-if="!allowWorkspaceReselect"
+            id="desktop-workspace-tools"
+            class="desktop-workspace-tools"
+            data-testid="desktop-workspace-tools"
+        />
     </div>
 </template>
 
@@ -156,6 +162,19 @@ const handleImageSubModeChange = (mode: ImageSubMode) => {
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
+}
+
+.desktop-workspace-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-1);
+    padding-left: var(--ui-space-2);
+    margin-left: 2px;
+    border-left: 1px solid var(--ui-border);
+}
+
+.desktop-workspace-tools:empty {
+    display: none;
 }
 
 .app-core-nav :deep(.nav-mode-selector .n-radio-button) {

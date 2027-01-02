@@ -60,10 +60,16 @@ const messages = {
       "analyzing": "正在识别参考图…",
       "generate": "生成提示词",
       "replicateAction": "复刻",
-      "replicateActionDescription": "根据参考图生成可复用的提示词，并替换当前提示词",
+      "replicateActionDescription": "参考原图复刻提示词，或替换为新主体并保留原图风格",
       "styleLearnAction": "风格学习",
       "styleLearnActionDescription": "保留当前提示词主体，融合参考图的风格、构图和色彩，并更新当前提示词",
       "styleLearnDisabledHint": "请先输入你想画什么",
+      "subjectBriefLabel": "替换主体 / 融入你的想法（可选）",
+      "subjectBriefPlaceholder": "留空则直接复刻参考图；填写新主体或场景要求，则保留参考图风格与构图自然融入",
+      "useCurrentBrief": "带入当前提示词",
+      "extractVariables": "自动提取可替换变量",
+      "recipeReady": "提示词预览",
+      "defaultValuePlaceholder": "输入变量默认值",
       "processingStatus": "处理中",
       "readyStatus": "已生成",
       "errorStatus": "失败",
@@ -73,7 +79,8 @@ const messages = {
       "variablePreview": "提取到的变量",
       "noVariables": "当前还没有提取到变量",
       "applyToPrompt": "应用到当前提示词",
-      "applySuccess": "已更新当前提示词"
+      "applySuccess": "已更新当前提示词",
+      "applySuccessWithVars": "已更新当前提示词，并写入 {count} 个变量默认值"
     },
     "generation": {
       "imageModel": "图像模型",

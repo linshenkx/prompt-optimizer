@@ -10,6 +10,8 @@ import {
 import { getPiniaServices } from '../../plugins/pinia'
 import { persistImagePayloadAsAssetId } from '../../utils/image-asset-storage'
 import { videoModelLabel } from '../../utils/video-model-label'
+import { sanitizeVariableOverrides, setColumnOverrideValue } from '../../composables/workspaces/useColumnVariableOverrides'
+import { isValidVariableName } from '../../types/variable'
 import { pauseImageStorageGc, queueImageStorageMaintenance, scheduleImageStorageGc } from './imageStorageMaintenance'
 import { createSessionSnapshotWriter, hasSessionConflict, readSessionSnapshot, runSessionWrite, type SessionWritePermit } from './sessionPersistence'
 
@@ -87,6 +89,43 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
     column.params = { ...resolveColumn(id, model).params, [key]: value }
     column.params = resolveColumn(id, model).params
   }
+  const temporaryVariables = computed(() => state.value.temporaryVariables ?? {})
+  const setTemporaryVariable = (name: string, value: string) => {
+    if (!isValidVariableName(name)) return
+    state.value.temporaryVariables = { ...(state.value.temporaryVariables ?? {}), [name]: value }
+    void saveSession()
+  }
+  const getTemporaryVariable = (name: string) => {
+    const vars = state.value.temporaryVariables ?? {}
+    return Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : undefined
+  }
+  const deleteTemporaryVariable = (name: string) => {
+    const vars = state.value.temporaryVariables ?? {}
+    if (!Object.prototype.hasOwnProperty.call(vars, name)) return
+    const next = { ...vars }
+    delete next[name]
+    state.value.temporaryVariables = next
+    void saveSession()
+  }
+  const clearTemporaryVariables = () => {
+    state.value.temporaryVariables = {}
+    void saveSession()
+  }
+  const setColumnVariableOverride = (id: VideoVariantId, name: string, value: string) => {
+    const column = state.value.columns[id]
+    const next = setColumnOverrideValue(column.variableOverrides, name, value)
+    if (next) column.variableOverrides = next
+    else delete column.variableOverrides
+    void saveSession()
+  }
+  const clearColumnVariableOverrides = (id: VideoVariantId) => {
+    const column = state.value.columns[id]
+    if (!column.variableOverrides) return
+    delete column.variableOverrides
+    void saveSession()
+  }
+  const getColumnVariableOverrides = (id: VideoVariantId) =>
+    sanitizeVariableOverrides(state.value.columns[id].variableOverrides)
   const submittingKey = ref<string>()
   const submitting = computed(() => !!submittingKey.value)
   const queryingKeys = ref(new Set<string>())
@@ -399,7 +438,10 @@ export const useVideoCreateSession = defineStore('video-create-session', () => {
     Object.assign(state.value, { originalPrompt: brief, optimizedPrompt: prompt, currentVersionId, currentChainId, lastGeneratedPrompt: currentVersionId ? prompt : '',
       evaluation: null, images: [], capabilityMode: 'text2video' })
   }
-  return { state, versions, currentVersion, historyById, historyReady, activeImages, referenceImages, firstFrame, lastFrame, inputContext, resolveColumn, setColumnModel, setColumnParam, refreshHistory, reset, updateTemplate, updateIterateTemplate, applyPrompt, saveSession, restoreSession, addImages, attachAssetImage, resolveImages, prepareRun, submit, refresh, cancel, acknowledge,
+  return { state, versions, currentVersion, historyById, historyReady, activeImages, referenceImages, firstFrame, lastFrame, inputContext, resolveColumn, setColumnModel, setColumnParam,
+    temporaryVariables, setTemporaryVariable, getTemporaryVariable, deleteTemporaryVariable, clearTemporaryVariables,
+    setColumnVariableOverride, clearColumnVariableOverrides, getColumnVariableOverrides,
+    refreshHistory, reset, updateTemplate, updateIterateTemplate, applyPrompt, saveSession, restoreSession, addImages, attachAssetImage, resolveImages, prepareRun, submit, refresh, cancel, acknowledge,
     activeRun, activeRuns, activeFor, displayStatus, canAcknowledge, isQuerying, pollErrors, hasInvalidSnapshot, busy, optimizing, iterating, querying, submitting }
 })
 export type VideoCreateSessionApi = ReturnType<typeof useVideoCreateSession>

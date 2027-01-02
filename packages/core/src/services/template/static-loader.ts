@@ -26,7 +26,8 @@ export type TemplateType =
   | 'evaluation'
   | 'image-prompt-composition'
   | 'video-prompt-composition'
-  | 'image-prompt-migration';
+  | 'image-prompt-migration'
+  | 'video-prompt-migration';
 export type Language = 'zh' | 'en';
 
 export interface StaticTemplateCollection {
@@ -91,7 +92,8 @@ export class StaticLoader {
         'evaluation': { zh: {}, en: {} },
         'image-prompt-composition': { zh: {}, en: {} },
         'video-prompt-composition': { zh: {}, en: {} },
-        'image-prompt-migration': { zh: {}, en: {} }
+        'image-prompt-migration': { zh: {}, en: {} },
+        'video-prompt-migration': { zh: {}, en: {} }
       };
 
       // 处理每个模板
@@ -148,7 +150,8 @@ export class StaticLoader {
             normalizedType = templateType;
             break;
           case 'image-prompt-migration':
-            normalizedType = 'image-prompt-migration';
+          case 'video-prompt-migration':
+            normalizedType = templateType;
             break;
           case 'iterate':
           case 'optimize':
@@ -189,7 +192,8 @@ export class StaticLoader {
         evaluation: Object.keys(byType.evaluation.zh).length + Object.keys(byType.evaluation.en).length,
         'image-prompt-composition': Object.keys(byType['image-prompt-composition'].zh).length + Object.keys(byType['image-prompt-composition'].en).length,
         'video-prompt-composition': Object.keys(byType['video-prompt-composition'].zh).length + Object.keys(byType['video-prompt-composition'].en).length,
-        'image-prompt-migration': Object.keys(byType['image-prompt-migration'].zh).length + Object.keys(byType['image-prompt-migration'].en).length
+        'image-prompt-migration': Object.keys(byType['image-prompt-migration'].zh).length + Object.keys(byType['image-prompt-migration'].en).length,
+        'video-prompt-migration': Object.keys(byType['video-prompt-migration'].zh).length + Object.keys(byType['video-prompt-migration'].en).length
       });
 
       StaticLoader.templateCache = result;

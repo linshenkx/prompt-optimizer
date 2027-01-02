@@ -13,10 +13,15 @@
       </div></slot>
       <div v-if="!compact && $slots.comparison" class="test-comparison-entry"><slot name="comparison" /></div>
       <div v-if="!compact" class="test-global-actions">
-        <NButton type="primary" :secondary="runSecondary" size="small" :loading="running" :disabled="running || runDisabled"
-          :data-testid="runTestId" @click="emit('run')">{{ runText || t('test.layout.runAll') }}</NButton>
+        <div
+          ref="variablesSlotRef"
+          class="test-variables-slot"
+          data-testid="test-variables-toolbar-slot"
+        />
         <slot name="actions" />
         <slot name="evaluation" />
+        <NButton type="primary" :secondary="runSecondary" size="small" :loading="running" :disabled="running || runDisabled"
+          :data-testid="runTestId" @click="emit('run')">{{ runText || t('test.layout.runAll') }}</NButton>
         <DocHelpButton
           v-if="helpTopic !== false"
           :topic="helpTopic"
@@ -32,10 +37,12 @@
 </template>
 
 <script setup lang="ts">
+import { inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NRadioButton, NRadioGroup } from 'naive-ui'
 import DocHelpButton from './common/DocHelpButton.vue'
 import type { DocHelpTopic } from '../docs/site-docs'
+import { TEST_VARIABLES_TOOLBAR_TARGET_KEY } from '../composables/variable/testVariablesToolbarContext'
 withDefaults(defineProps<{
   count?: number
   running?: boolean
@@ -56,6 +63,16 @@ const updateCount = (value: unknown) => {
   if (value === 2 || value === 3 || value === 4) emit('update:count', value)
 }
 const { t } = useI18n()
+const variablesSlotRef = ref<HTMLElement | null>(null)
+const variablesToolbarTarget = inject(TEST_VARIABLES_TOOLBAR_TARGET_KEY, null)
+watch(variablesSlotRef, (el) => {
+  if (variablesToolbarTarget) variablesToolbarTarget.value = el
+}, { immediate: true })
+onBeforeUnmount(() => {
+  if (variablesToolbarTarget && variablesToolbarTarget.value === variablesSlotRef.value) {
+    variablesToolbarTarget.value = null
+  }
+})
 </script>
 
 <style scoped>
@@ -75,4 +92,6 @@ const { t } = useI18n()
 .test-workspace-toolbar:not(.test-workspace-toolbar--compact),
 .test-global-actions { flex-wrap: wrap; }
 .test-global-actions { max-width: 100%; justify-content: flex-end; }
+.test-variables-slot { display: inline-flex; align-items: center; }
+.test-variables-slot:empty { display: none; }
 </style>

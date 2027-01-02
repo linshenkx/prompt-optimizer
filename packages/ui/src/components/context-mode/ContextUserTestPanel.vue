@@ -1,5 +1,19 @@
 <template>
-    <NFlex vertical :style="{ height: mode === 'full' ? '100%' : 'auto', gap: '12px' }">
+    <template v-if="mode === 'variables-only'">
+        <TemporaryVariablesPanel
+            :compact="compact"
+            :manager="variableManager"
+            :show-generate-values="true"
+            :is-generating="isGenerating"
+            @generate-values="handleGenerateValues"
+        />
+        <VariableValuePreviewDialog
+            v-model:show="showPreviewDialog"
+            :result="generationResult"
+            @confirm="confirmBatchApply"
+        />
+    </template>
+    <NFlex v-else vertical :style="{ height: '100%', gap: '12px' }">
         <TemporaryVariablesPanel
             :compact="compact"
             :manager="variableManager"

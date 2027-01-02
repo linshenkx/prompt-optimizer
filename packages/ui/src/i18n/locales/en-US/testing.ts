@@ -41,6 +41,18 @@ const messages = {
       "evaluationLabel": "Test image"
     },
     "model": "Test Model",
+    "columnOverrides": {
+      "action": "Overrides",
+      "actionAria": "Override variables for column {column}",
+      "badgeAria": "Column {column} overrides {count} variable(s)",
+      "title": "Column {column} variable overrides",
+      "hint": "Applies only to this column. Leave empty to inherit the shared value.",
+      "reset": "Reset",
+      "inherited": "Inherited",
+      "overridden": "Overridden",
+      "inheritPlaceholder": "Inherit: {value}",
+      "emptyPlaceholder": "Value for this column"
+    },
     "startTest": "Test",
     "startCompare": "Test",
     "testing": "Testing...",
@@ -139,7 +151,11 @@ const messages = {
       "deleteSuccess": "Variable {name} deleted",
       "clearSuccess": "All temporary variables cleared",
       "delete": "Delete this variable",
-      "fullscreenEdit": "Edit value in fullscreen"
+      "fullscreenEdit": "Edit value in fullscreen",
+      "countBadge": "Variables ({count})",
+      "pinnedBadge": "Variables ({count}) · Pinned",
+      "pin": "Pin",
+      "unpin": "Unpin"
     },
     "variableValueGeneration": {
       "generateButton": "Smart Fill Variable Values",
