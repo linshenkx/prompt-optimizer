@@ -2,6 +2,11 @@
 
 Full release narratives now live in versioned files under `releases/`. This file stays as the index and summary entry point.
 
+## [2.20.0-beta.3] - 2027-01-02
+
+- EN: Third `v2.20.0` preview completing the full six-feature multimodal upgrade: adds pluggable `VideoAdapterRegistry`, zero-extra-key video generation on SiliconFlow (Wan), DashScope (Wan), and Google Gemini (Veo), Volcengine Ark text preset, Magpie/custom gateway image support, `fal.ai` unified image/video integration, and Arena video columns with report exports; brings video reference variableization/migration, unified image reference dialog, 2–4 column per-column variable overrides, toolbar variable drawer, and Visual Recipe PNG/HTML cards with sanitized Prompt Garden submission; and fixes a dual-window live-sync startup race. [Release notes](releases/v2.20.0-beta.3.en.md)
+- 中文：`v2.20.0` 第三个公开预览版，集齐全部六大核心多模态特性：新增可插拔 `VideoAdapterRegistry`、硅基流动/阿里云百炼/Google Gemini Veo 视频零新增 Key 点亮、火山方舟文本预设、网关生图、`fal.ai` 图+视聚合接入与 Arena 视频列及报告导出；上线视频参考复刻变量化与迁移、统一图像参考弹窗、图/视频 2–4 列单列变量抽卡、工具栏变量抽屉及 Visual Recipe 配方卡与 Prompt Garden 脱敏投稿；并根治双窗口实时同步启动竞态。[版本说明](releases/v2.20.0-beta.3.zh-CN.md)
+
 ## [2.20.0-beta.2] - 2027-01-01
 
 - EN: Second `v2.20.0` preview release carrying the full provider-centric multi-modal workbench, multimodal handoff & video frame continuation, Arena telemetry/blind mode/benchmark report export, and Chrome extension Side Panel with live dual-window sync, while updating `cross-window-conflict.spec.ts` to validate both clean live-sync propagation and dirty-draft conflict protection in CI. [Release notes](releases/v2.20.0-beta.2.en.md)
