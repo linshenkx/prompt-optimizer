@@ -1,4 +1,4 @@
-import type { OptimizationMode } from '../prompt/types';
+import type { ConversationMessage, OptimizationMode } from '../prompt/types';
 
 /**
  * 提示词记录类型
@@ -61,6 +61,9 @@ export interface PromptRecord {
       role: string;                       // 消息角色
       content: string;                    // 消息内容
       originalContent?: string;           // 原始内容
+      name?: string;
+      tool_calls?: ConversationMessage['tool_calls'];
+      tool_call_id?: string;
       chainId?: string;                   // 🆕 该消息使用的优化链 ID
       appliedVersion?: number;            // 🆕 应用的版本号 (0=v0原始, 1=v1, 2=v2...)
     }>;
