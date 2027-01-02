@@ -3420,21 +3420,18 @@ export class EvaluationService implements IEvaluationService {
    * 支持：命名实体、十进制实体(&#123;)、十六进制实体(&#x2F;)
    */
   private unescapeHtmlEntities(text: string): string {
-    if (!text) return text;
-    return text
-      // 命名实体
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&apos;/g, "'")
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&sol;/g, '/')
-      // 十六进制实体 &#xHH; 或 &#xHHHH;
-      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-      // 十进制实体 &#DDD;
-      .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
+    const named: Record<string, string> = {
+      lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ', sol: '/',
+    };
+    // 一次性替换，避免 &amp;quot; 这类文本被反转义两次
+    return text.replace(
+      /&(?:(lt|gt|amp|quot|apos|nbsp|sol)|#x([0-9a-fA-F]+)|#(\d+));/g,
+      (entity, name, hex, dec) => {
+        if (name) return named[name];
+        const codePoint = hex ? parseInt(hex, 16) : parseInt(dec, 10);
+        return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : entity;
+      }
+    );
   }
 }
 
