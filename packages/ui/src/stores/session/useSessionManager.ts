@@ -314,8 +314,10 @@ export const useSessionManager = defineStore('sessionManager', () => {
     if (sessionHasConflict(key)) return Promise.resolve(false)
     return needsSessionSave(key) ? persistSession(key) : Promise.resolve(true)
   }
-  const flushSubModeSession = (key: SubModeKey) =>
-    withManagerSave(() => flushSession(key), true)
+  const flushSubModeSession = async (key: SubModeKey) => {
+    if (restoreAllInFlight.value) await restoreAllInFlight.value
+    return withManagerSave(() => flushSession(key), true)
+  }
 
   const saveSubModeSessionWithStatus = async (key: SubModeKey): Promise<SessionSaveResult> => {
     const isBlocked = () => isRestoring.value || !hasRestoredAllSessions.value || sessionHasConflict(key)
@@ -539,6 +541,7 @@ export const useSessionManager = defineStore('sessionManager', () => {
     key: SubModeKey,
     isBusy = false,
   ): Promise<'synced' | 'conflict' | 'ignored'> => {
+    if (restoreAllInFlight.value) await restoreAllInFlight.value
     if (!hasRestoredAllSessions.value || isRestoring.value || saveInFlight.value) return 'ignored'
     const service = getPiniaServices()?.preferenceService
     if (!service) return 'ignored'
@@ -585,6 +588,7 @@ export const useSessionManager = defineStore('sessionManager', () => {
 
   return {
     // 状态
+    hasRestoredAllSessions,
     hasUnsavedSessions,
     saveFailures,
     isRestoring,

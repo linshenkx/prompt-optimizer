@@ -210,13 +210,24 @@ test('syncs clean windows and offers reload recovery on dirty dual-window confli
   await expect(sideInput).toBeVisible()
   await expect(fullInput).toBeVisible()
 
+  // Wait for both surfaces to finish initial session hydration before editing so
+  // restoreAllSessions cannot race with the first edit/flush on slower CI runners.
+  for (const surface of [sidePanel, fullTab]) {
+    await expect.poll(() => surface.evaluate(() => {
+      const app = (document.querySelector('#app') as any)?.__vue_app__
+      const manager = app?.config?.globalProperties?.$pinia?._s?.get('sessionManager')
+      return Boolean(manager?.hasRestoredAllSessions)
+    })).toBe(true)
+  }
+
   // Edit in full tab and flush -> clean sidepanel auto-syncs via BroadcastChannel.
   await fullInput.fill('Synced from full tab')
-  await fullTab.evaluate(async () => {
+  const flushedFirst = await fullTab.evaluate(async () => {
     const app = (document.querySelector('#app') as any).__vue_app__
     const manager = app.config.globalProperties.$pinia._s.get('sessionManager')
-    await manager.flushSubModeSession('basic-user')
+    return await manager.flushSubModeSession('basic-user')
   })
+  expect(flushedFirst).toBe(true)
   await expect(sideInput).toHaveValue('Synced from full tab')
 
   // Dirty sidepanel + new save from full tab -> conflict banner with reload action.
