@@ -59,6 +59,42 @@ describe('protocol-detect: URL normalization & auto protocol detection', () => {
     expect(localNoScheme.normalizedBaseURL).toBe('http://127.0.0.1:4000')
   })
 
+  it('defaults scheme-less IPv6 loopback URLs to http:// instead of https://', () => {
+    const withPort = analyzeCustomBaseURL('[::1]:11434/v1')
+    expect(withPort.valid).toBe(true)
+    expect(withPort.normalizedBaseURL).toBe('http://[::1]:11434/v1')
+    expect(withPort.schemeAdded).toBe(true)
+
+    const withoutPort = analyzeCustomBaseURL('[::1]/v1')
+    expect(withoutPort.valid).toBe(true)
+    expect(withoutPort.normalizedBaseURL).toBe('http://[::1]/v1')
+    expect(withoutPort.schemeAdded).toBe(true)
+  })
+
+  it('rejects non-HTTP(S) schemes instead of prepending https://', () => {
+    for (const raw of [
+      'ftp://relay.example.com/v1',
+      'ws://localhost:8080/v1',
+      'file:///etc/passwd',
+      'mailto:user@example.com',
+      'javascript:alert(1)',
+    ]) {
+      const result = analyzeCustomBaseURL(raw)
+      expect(result.valid, raw).toBe(false)
+      expect(result.error, raw).toBe('URL must use http:// or https://')
+    }
+
+    const remoteWithPort = analyzeCustomBaseURL('relay.example.com:8443/v1')
+    expect(remoteWithPort.valid).toBe(true)
+    expect(remoteWithPort.normalizedBaseURL).toBe('https://relay.example.com:8443/v1')
+    expect(remoteWithPort.schemeAdded).toBe(true)
+
+    const localWithPort = analyzeCustomBaseURL('localhost:11434/v1')
+    expect(localWithPort.valid).toBe(true)
+    expect(localWithPort.normalizedBaseURL).toBe('http://localhost:11434/v1')
+    expect(localWithPort.schemeAdded).toBe(true)
+  })
+
   it('auto-adds /v1 candidate when missing version segment, and strips /v1 for Anthropic/Gemini', () => {
     const candidates = buildProtocolCandidates('https://relay.example.com')
     expect(candidates[0]).toMatchObject({
