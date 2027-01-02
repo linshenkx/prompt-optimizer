@@ -180,7 +180,7 @@ export function useAppInitializer(): {
         imageAdapterRegistryInstance = createImageAdapterRegistry();
         imageModelManager = new ElectronImageModelManagerProxy();
         imageService = new ElectronImageServiceProxy();
-        const providerConnectionProxy = (window as any).electronAPI?.providerConnections
+        const providerConnectionProxy = (window as Window & { electronAPI?: { providerConnections?: unknown } }).electronAPI?.providerConnections
           ? new ElectronProviderConnectionManagerProxy()
           : undefined;
 

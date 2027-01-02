@@ -202,7 +202,7 @@ const messages = {
       },
       "models": {
         "title": "模型连接说明",
-        "tooltip": "了解文本、图像、视频连接与功能默认的配置方式"
+        "tooltip": "了解文本、图像、视频连接与默认模型的配置方式"
       },
       "templates": {
         "title": "优化模板说明",

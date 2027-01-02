@@ -448,10 +448,10 @@ const messages = {
     "videoUnderstandingModel": "Video Understanding Model",
     "videoUnderstandingModelHint": "Choose the text model that turns a reference video into a prompt. Video input support depends on the model and endpoint.",
     "videoUnderstandingModelUnavailable": "The configured video understanding model was disabled or deleted. Enable it or choose another model.",
-    "noVideoUnderstandingModel": "Please configure a Video Understanding Model in Model Connections → Function Defaults first.",
+    "noVideoUnderstandingModel": "Please configure a Video Understanding Model in Model Connections → Default Models first.",
     "imageRecognitionModelHint": "Used to extract JSON prompts and variable defaults from images, and must be configured separately",
     "imageRecognitionModelUnavailable": "The configured image recognition model is disabled or deleted. Enable it or select another model.",
-    "noImageRecognitionModel": "Please configure an Image Recognition Model in Model Connections → Function Defaults first",
+    "noImageRecognitionModel": "Please configure an Image Recognition Model in Model Connections → Default Models first",
     "unsupportedImageRecognitionModel": "The current image recognition model does not support image extraction: {provider}"
   },
   "model": {

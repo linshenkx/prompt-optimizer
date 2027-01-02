@@ -16,7 +16,7 @@
     <NAlert v-if="session.saveError" type="error">{{ t('arena.saveFailed') + ': ' + translateError(session.saveError) }}</NAlert>
 
     <NCard size="small" class="arena-input">
-      <TestInputSection v-model="session.state.prompt" :label="t('arena.prompt')" :show-header="false" :placeholder="t('arena.promptPlaceholder')" :min-rows="2" :max-rows="4" test-id="arena-prompt">
+      <TestInputSection v-model="session.state.prompt" :label="t('arena.prompt')" :show-header="false" :placeholder="t('arena.promptPlaceholder')" :min-rows="isCompact ? 3 : 2" :max-rows="4" test-id="arena-prompt">
         <template #footer="{ openFullscreen }">
           <TestWorkspaceToolbar class="arena-toolbar" embedded help-topic="arena" :running="session.running" :run-disabled="!canRunAll" run-test-id="arena-run-all" @run="perform(session.runAll)">
             <template #leading>

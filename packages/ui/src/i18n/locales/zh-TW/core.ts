@@ -202,7 +202,7 @@ const messages = {
       },
       "models": {
         "title": "模型連線說明",
-        "tooltip": "了解文字、圖像、影片連線與功能預設的設定方式"
+        "tooltip": "了解文字、圖像、影片連線與預設模型的設定方式"
       },
       "templates": {
         "title": "優化範本說明",

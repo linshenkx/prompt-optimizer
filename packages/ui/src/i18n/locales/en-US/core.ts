@@ -202,7 +202,7 @@ const messages = {
       },
       "models": {
         "title": "Model Connections",
-        "tooltip": "Learn how to configure text, image, video connections and function defaults"
+        "tooltip": "Learn how to configure text, image, video connections and default models"
       },
       "templates": {
         "title": "Optimization Templates",

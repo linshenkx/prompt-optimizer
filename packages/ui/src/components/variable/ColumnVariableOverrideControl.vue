@@ -132,15 +132,15 @@ const formatToken = (name: string) => `{{${name}}}`
   gap: 4px;
   max-width: 100%;
   min-width: 0;
-  height: 22px;
-  padding: 0 7px;
+  min-height: 22px;
+  padding: 2px 7px;
   border: 1px dashed var(--ui-border-strong);
   border-radius: var(--ui-radius-pill);
   background: transparent;
   color: var(--ui-text-2);
   font: inherit;
   font-size: 11px;
-  line-height: 1;
+  line-height: 1.35;
   cursor: pointer;
   transition: border-color var(--ui-duration-fast), background-color var(--ui-duration-fast), color var(--ui-duration-fast);
 }

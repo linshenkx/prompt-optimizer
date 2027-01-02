@@ -23,6 +23,7 @@ import {
   type ProtocolDetectionResult,
   type ProviderConnection,
   type ProviderFamilyId,
+  type TextModelConfig,
   type VideoProviderId,
 } from '@prompt-optimizer/core'
 import type { AppServices } from '../../types/services'
@@ -36,6 +37,21 @@ import {
 } from './useConnectionRuntimeState'
 
 export type { ModelOptionItem }
+
+interface ElectronLocalServicesBridge {
+  discover?: (options?: Record<string, unknown>) => Promise<LocalServiceResult[]>
+  fetchModels?: (options: {
+    kind: string
+    baseURL: string
+    apiKey?: string
+  }) => Promise<Array<{ value?: string; label?: string; id?: string; name?: string }>>
+}
+
+function getElectronLocalServices(): ElectronLocalServicesBridge | undefined {
+  if (typeof window === 'undefined') return undefined
+  return (window as Window & { electronAPI?: { localServices?: ElectronLocalServicesBridge } })
+    .electronAPI?.localServices
+}
 
 function clonePlain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -596,7 +612,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
           snapshot.familyId === 'local-gateway'
         ) {
           const kind = cap.meta?.localServiceKind ?? (snapshot.familyId === 'ollama' ? 'ollama' : snapshot.familyId === 'magpie' ? 'magpie' : 'litellm')
-          const localApi = (window as any)?.electronAPI?.localServices
+          const localApi = getElectronLocalServices()
           try {
             const list = localApi?.fetchModels
               ? await localApi.fetchModels({ kind, baseURL: endpoint.baseURL, apiKey: endpoint.apiKey || undefined })
@@ -615,7 +631,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
             throw err
           }
         } else {
-          const list = await services.llmService.fetchModelList(cap.adapterId, {
+          const customConfig: Partial<TextModelConfig> = {
             providerId: cap.adapterId,
             connectionConfig: {
               apiKey: endpoint.apiKey,
@@ -623,7 +639,8 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
               ...(endpoint.accountId ? { accountId: endpoint.accountId } : {}),
               ...(endpoint.customHeaders ? { customHeaders: endpoint.customHeaders } : {}),
             },
-          } as any)
+          }
+          const list = await services.llmService.fetchModelList(cap.adapterId, customConfig)
           options = list.map((m) => ({ value: m.value, label: m.label }))
         }
       } else if (modality === 'image' && services.imageService) {
@@ -660,7 +677,7 @@ export function useProviderConnectionManager(servicesRef: Ref<AppServices | null
   async function scanLocalServices() {
     isDiscovering.value = true
     try {
-      const electronLocal = (window as any)?.electronAPI?.localServices
+      const electronLocal = getElectronLocalServices()
       const [localRes, chromeRes] = await Promise.allSettled([
         electronLocal?.discover ? electronLocal.discover({}) : discoverLocalServices({}),
         discoverChromeBuiltIn(),

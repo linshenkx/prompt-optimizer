@@ -286,7 +286,10 @@ export interface ILLMService {
    * @throws {RequestConfigError} 当参数无效时
    * @throws {APIError} 当请求失败时
    */
-  fetchModelList(provider: string, customConfig?: Partial<ModelConfig>): Promise<ModelOption[]>;
+  fetchModelList(
+    provider: string,
+    customConfig?: Partial<ModelTextModelConfig> | Partial<ModelConfig>
+  ): Promise<ModelOption[]>;
 }
 
 // === Adapter层接口定义 ===
